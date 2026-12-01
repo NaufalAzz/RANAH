@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../theme/app_theme.dart';
 
@@ -112,60 +113,69 @@ class BrandHeader extends StatelessWidget {
               ),
             ),
           ),
-          Tooltip(
-            message: isOnline ? 'Online' : 'Offline',
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _ConnectionIndicator(isOnline: isOnline),
-                  const SizedBox(width: 5),
-                  Icon(
-                    isOnline ? Icons.wifi_rounded : Icons.wifi_off_rounded,
-                    size: 16,
-                    color: isOnline
-                        ? const Color(0xFF67D391)
-                        : AppColors.danger,
+          RanahTooltip(
+            message: isOnline
+                ? 'Terhubung ke internet. Data dapat diperbarui.'
+                : 'Tidak terhubung ke internet. Data tersimpan mungkin belum terbaru.',
+            child: Focus(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.08),
                   ),
-                ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _ConnectionIndicator(isOnline: isOnline),
+                    const SizedBox(width: 5),
+                    Icon(
+                      isOnline ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+                      size: 16,
+                      color: isOnline
+                          ? const Color(0xFF67D391)
+                          : AppColors.danger,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-          IconButton(
-            tooltip: 'Notifikasi',
-            onPressed:
-                onOpenNotifications ??
-                () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Notifikasi belum tersedia.')),
-                ),
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(
-                  Icons.notifications_none_rounded,
-                  size: AppSizes.iconMedium,
-                ),
-                if (notificationCount != null && notificationCount! > 0)
-                  Positioned(
-                    right: -4,
-                    top: -4,
-                    child: _NotificationBadge(count: notificationCount),
+          RanahTooltip(
+            message: 'Buka notifikasi gempa terbaru',
+            child: IconButton(
+              onPressed:
+                  onOpenNotifications ??
+                  () => ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Notifikasi belum tersedia.')),
                   ),
-              ],
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(
+                    Icons.notifications_none_rounded,
+                    semanticLabel: 'Notifikasi',
+                    size: AppSizes.iconMedium,
+                  ),
+                  if (notificationCount != null && notificationCount! > 0)
+                    Positioned(
+                      right: -4,
+                      top: -4,
+                      child: _NotificationBadge(count: notificationCount),
+                    ),
+                ],
+              ),
+              color: AppColors.onDark,
+              constraints: const BoxConstraints.tightFor(
+                width: AppSizes.minimumTapTarget,
+                height: AppSizes.minimumTapTarget,
+              ),
+              padding: EdgeInsets.zero,
             ),
-            color: AppColors.onDark,
-            constraints: const BoxConstraints.tightFor(
-              width: AppSizes.minimumTapTarget,
-              height: AppSizes.minimumTapTarget,
-            ),
-            padding: EdgeInsets.zero,
           ),
         ],
       ),

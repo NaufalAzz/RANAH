@@ -52,7 +52,10 @@ void main() {
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await tester.pumpAndSettle();
-    expect(find.text('Persetujuan diperlukan sebelum mengirim.'), findsOneWidget);
+    expect(
+      find.text('Persetujuan diperlukan sebelum mengirim.'),
+      findsOneWidget,
+    );
     expect(requests, 0);
 
     await tester.tap(find.byKey(const ValueKey('complaint-consent')));
@@ -61,6 +64,10 @@ void main() {
     await tester.pump();
     expect(requests, 1);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    final categoryFocus = Focus.of(tester.element(find.text('Banjir').first));
+    categoryFocus.requestFocus();
+    await tester.pump();
+    expect(categoryFocus.hasFocus, isFalse);
 
     await tester.tap(submit);
     await tester.pump();
@@ -77,9 +84,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Server menerima pengaduan #73'), findsOneWidget);
+    expect(
+      find.textContaining('Server menerima pengaduan #73'),
+      findsOneWidget,
+    );
     expect(requests, 1);
-    for (final field in tester.widgetList<TextFormField>(find.byType(TextFormField))) {
+    for (final field in tester.widgetList<TextFormField>(
+      find.byType(TextFormField),
+    )) {
       expect(field.controller?.text ?? '', isEmpty);
     }
   });
@@ -93,15 +105,17 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final repository = ComplaintRepository(
       client: RanahApiClient(
-        client: MockClient((_) async => http.Response(
-          jsonEncode({
-            'message': 'The given data was invalid.',
-            'errors': {
-              'lokasi_kejadian': ['Lokasi wajib diisi.'],
-            },
-          }),
-          422,
-        )),
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'message': 'The given data was invalid.',
+              'errors': {
+                'lokasi_kejadian': ['Lokasi wajib diisi.'],
+              },
+            }),
+            422,
+          ),
+        ),
         baseUrl: 'http://localhost:8000/api',
       ),
     );
@@ -130,7 +144,14 @@ void main() {
       find.byKey(const ValueKey('complaint-submit-error')),
       findsOneWidget,
     );
-    expect(tester.widgetList<TextFormField>(find.byType(TextFormField)).first.controller!.text, 'Pelapor Uji');
+    expect(
+      tester
+          .widgetList<TextFormField>(find.byType(TextFormField))
+          .first
+          .controller!
+          .text,
+      'Pelapor Uji',
+    );
     expect(find.text('KIRIM LAPORAN'), findsOneWidget);
   });
 }

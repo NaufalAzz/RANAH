@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../pages/gunung_api_page.dart';
 import '../pages/intro_splash_page.dart';
@@ -46,6 +47,8 @@ class _RanahAppState extends State<RanahApp> {
       title: 'RANAH',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      builder: (_, child) =>
+          RanahTooltipFocus(child: child ?? const SizedBox.shrink()),
       home: Builder(
         builder: (context) {
           final transitionDuration = MediaQuery.of(context).disableAnimations

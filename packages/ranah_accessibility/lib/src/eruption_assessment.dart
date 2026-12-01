@@ -82,9 +82,11 @@ class EruptionLevelLegend extends StatelessWidget {
               size: 18,
             ),
             const SizedBox(width: 4),
-            Text(
-              entry.$1,
-              style: const TextStyle(color: Colors.white, fontSize: 12),
+            Flexible(
+              child: Text(
+                entry.$1,
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+              ),
             ),
           ],
         ),

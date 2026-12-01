@@ -462,7 +462,9 @@ class _MapPageState extends State<MapPage> {
         _mapGuideLoading = true;
       });
       try {
-        final spatial = await _repository.analyze(coordinates);
+        final spatial = await _repository
+            .analyze(coordinates)
+            .timeout(const Duration(seconds: 40));
         final reports = <SiagaGuide>[];
         for (final name
             in spatial.volcanoFeatures.map((f) => f.volcanoName).toSet()) {

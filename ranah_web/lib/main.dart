@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import 'app/ranah_app.dart';
 import 'pages/welcome_page.dart';
 import 'theme/ranah_theme.dart';
+import 'widgets/ranah_viewport.dart';
 
 void main() {
   runApp(const MyApp());
@@ -19,6 +21,12 @@ class _MyAppState extends State<MyApp> {
   double _textScale = 1;
   bool _showTextSizes = false;
   bool _showWelcome = true;
+  bool _voiceSheetOpen = false;
+
+  void _onVoiceVisibilityChanged(bool visible) {
+    if (!mounted || _voiceSheetOpen == visible) return;
+    setState(() => _voiceSheetOpen = visible);
+  }
 
   void _finishWelcome() {
     if (!mounted || !_showWelcome) return;
@@ -51,48 +59,61 @@ class _MyAppState extends State<MyApp> {
                   key: const ValueKey('web-welcome'),
                   onFinished: _finishWelcome,
                 )
-              : const RanahShell(key: ValueKey('ranah-shell')),
+              : RanahShell(
+                  key: const ValueKey('ranah-shell'),
+                  onVoiceVisibilityChanged: _onVoiceVisibilityChanged,
+                ),
         ),
       ),
-      builder: (context, child) {
-        final media = MediaQuery.of(context);
-        return MediaQuery(
-          data: media.copyWith(textScaler: TextScaler.linear(_textScale)),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              child ?? const SizedBox.shrink(),
-              if (!_showWelcome)
-                Positioned(
-                  right: 12,
-                  bottom: media.size.width < 600 ? 80 : 12,
-                  child: SafeArea(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        if (_showTextSizes)
-                          _TextSizeOptions(
-                            selectedScale: _textScale,
-                            onSelected: (scale) => setState(() {
-                              _textScale = scale;
-                              _showTextSizes = false;
-                            }),
+      builder: (context, child) => RanahViewport(
+        builder: (context) {
+          final media = MediaQuery.of(context);
+          return MediaQuery(
+            data: media.copyWith(textScaler: TextScaler.linear(_textScale)),
+            child: RanahTooltipFocus(
+              child: Overlay.wrap(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    child ?? const SizedBox.shrink(),
+                    if (!_showWelcome && !_voiceSheetOpen)
+                      Positioned(
+                        right: 12,
+                        bottom: media.size.width < 600 ? 80 : 12,
+                        child: SafeArea(
+                          child: Semantics(
+                            container: true,
+                            explicitChildNodes: true,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (_showTextSizes)
+                                  _TextSizeOptions(
+                                    selectedScale: _textScale,
+                                    onSelected: (scale) => setState(() {
+                                      _textScale = scale;
+                                      _showTextSizes = false;
+                                    }),
+                                  ),
+                                if (_showTextSizes) const SizedBox(height: 8),
+                                _TextSizeControl(
+                                  onPressed: () => setState(() {
+                                    _showTextSizes = !_showTextSizes;
+                                  }),
+                                ),
+                              ],
+                            ),
                           ),
-                        if (_showTextSizes) const SizedBox(height: 8),
-                        _TextSizeControl(
-                          onPressed: () => setState(() {
-                            _showTextSizes = !_showTextSizes;
-                          }),
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
-        );
-      },
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -108,14 +129,19 @@ class _TextSizeControl extends StatelessWidget {
       color: RanahColors.primary,
       shape: const CircleBorder(),
       elevation: 5,
-      child: Semantics(
+      child: KeyedSubtree(
         key: const ValueKey('text-size-control'),
-        button: true,
-        label: 'Atur ukuran teks',
-        child: IconButton(
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-          onPressed: onPressed,
-          icon: const Icon(Icons.text_fields, color: Colors.white),
+        child: RanahTooltip(
+          message: 'Pilih ukuran teks agar lebih mudah dibaca',
+          child: IconButton(
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+            onPressed: onPressed,
+            icon: const Icon(
+              Icons.text_fields,
+              color: Colors.white,
+              semanticLabel: 'Atur ukuran teks',
+            ),
+          ),
         ),
       ),
     );

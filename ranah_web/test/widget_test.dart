@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 import 'package:ranah_web/main.dart';
@@ -63,6 +65,10 @@ void main() {
   testWidgets('header navigation fits supported and collapsed widths', (
     tester,
   ) async {
+    final fonts = FontLoader('Roboto')
+      ..addFont(rootBundle.load('assets/fonts/roboto-regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/roboto-medium.ttf'));
+    await fonts.load();
     const sizes = [
       Size(320, 720),
       Size(375, 800),
@@ -107,6 +113,15 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull, reason: 'viewport $size');
+      if (!collapsed) {
+        expect(
+          tester
+              .renderObject<RenderParagraph>(find.text('Suara'))
+              .didExceedMaxLines,
+          isFalse,
+          reason: 'full voice label at 130% in viewport $size',
+        );
+      }
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });

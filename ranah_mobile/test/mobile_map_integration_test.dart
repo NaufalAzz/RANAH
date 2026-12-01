@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart';
@@ -11,6 +13,58 @@ import 'package:ranah_mobile/services/mobile_location_provider.dart';
 import 'package:ranah_mobile/services/mobile_map_repository.dart';
 
 void main() {
+  for (final stalled in [false, true]) {
+    testWidgets(
+      'Siaga mobile ${stalled ? 'timeout' : 'service failure'} keeps location and reports unknown',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 1600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repository = _UnavailableMapRepository(stalled: stalled);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MapPage(
+              repository: repository,
+              locationProvider: const _FakeLocationProvider(),
+              gunungRepository: _FakeGunungRepository(),
+              tilesEnabled: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(repository.hazardCalls, 0);
+        await tester.tap(find.text('Temukan Lokasi Saya'));
+        await tester.pump(const Duration(milliseconds: 300));
+        if (stalled) {
+          expect(
+            tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).loading,
+            isTrue,
+          );
+          await tester.pump(const Duration(seconds: 41));
+        }
+        await tester.pumpAndSettle();
+        expect(repository.hazardCalls, 1);
+        expect(repository.addressCalls, 1);
+        expect(repository.osmCalls, 0);
+        expect(repository.routeCalls, 0);
+        expect(
+          find.text('Paparan erupsi belum dapat ditentukan'),
+          findsOneWidget,
+        );
+        final card = tester.widget<SiagaMapCard>(find.byType(SiagaMapCard));
+        expect(card.loading, isFalse);
+        expect(card.assessment!.kind, EruptionAssessmentKind.unknown);
+        final markers = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
+        expect(
+          markers.markers.map((m) => m.point),
+          contains(const LatLng(-0.91, 100.46)),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   test(
     'mobile hazard parser keeps KRB identities for the Siaga assessment',
     () {
@@ -203,39 +257,41 @@ void main() {
     );
   });
 
-  testWidgets('approved location plus route calculates one Laravel route', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 1600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final repository = _FakeMapRepository();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: MapPage(
-          repository: repository,
-          locationProvider: const _FakeLocationProvider(),
-          gunungRepository: _FakeGunungRepository(),
-          tilesEnabled: false,
+  testWidgets(
+    'approved location plus route calculates one Laravel route',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = _FakeMapRepository();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MapPage(
+            repository: repository,
+            locationProvider: const _FakeLocationProvider(),
+            gunungRepository: _FakeGunungRepository(),
+            tilesEnabled: false,
+          ),
         ),
-      ),
-    );
-    expect(find.byType(MapPage), findsOneWidget);
-    expect(find.byType(ListView), findsOneWidget);
+      );
+      expect(find.byType(MapPage), findsOneWidget);
+      expect(find.byType(ListView), findsOneWidget);
 
-    final locationButton = find.text('Temukan Lokasi Saya');
-    await tester.tap(locationButton);
-    await tester.pumpAndSettle();
+      final locationButton = find.text('Temukan Lokasi Saya');
+      await tester.tap(locationButton);
+      await tester.pumpAndSettle();
 
-    expect(repository.addressCalls, 1);
-    expect(repository.hazardCalls, 1);
-    expect(repository.osmCalls, 1);
-    expect(repository.routeCalls, 1);
-    expect(find.textContaining('1.50 km'), findsOneWidget);
-    expect(find.textContaining('bukan panduan evakuasi'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  }, skip: true);
+      expect(repository.addressCalls, 1);
+      expect(repository.hazardCalls, 1);
+      expect(repository.osmCalls, 1);
+      expect(repository.routeCalls, 1);
+      expect(find.textContaining('1.50 km'), findsOneWidget);
+      expect(find.textContaining('bukan panduan evakuasi'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    skip: true /* QA-MAP-25: automatic routing is not connected to the Siaga flow; see docs/qa/MAP_SKIP_AUDIT.md */,
+  );
 }
 
 Map<String, dynamic> _osmFeature({
@@ -346,6 +402,18 @@ class _FakeMapRepository implements MobileMapRepository {
 
   @override
   void close() {}
+}
+
+class _UnavailableMapRepository extends _FakeMapRepository {
+  _UnavailableMapRepository({required this.stalled});
+  final bool stalled;
+
+  @override
+  Future<MapHazardResult> analyze(DeviceCoordinates location) {
+    hazardCalls++;
+    if (stalled) return Completer<MapHazardResult>().future;
+    return Future.error(Exception('HTTP 503'));
+  }
 }
 
 class _FakeGunungRepository extends GunungRepository {

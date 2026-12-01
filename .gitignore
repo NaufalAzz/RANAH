@@ -23,3 +23,11 @@
 .idea/
 .DS_Store
 Thumbs.db
+
+# QA artifacts
+node_modules/
+qa-results/
+playwright-report/
+test-results/
+qa-baseline-*
+qa-analyze-*

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 /// Palette sampled from the supplied mockups and the existing app surfaces.
 abstract final class AppColors {
@@ -187,6 +188,7 @@ abstract final class AppTheme {
     );
 
     return ThemeData(
+      tooltipTheme: RanahTooltip.theme,
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.canvas,

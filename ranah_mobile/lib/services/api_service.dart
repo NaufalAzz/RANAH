@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import 'complaint_api.dart';
 import 'gunung_api.dart';
@@ -19,16 +20,26 @@ class ApiService
         WeatherForecastApi,
         ComplaintApi,
         MobileMapApi {
+  ApiService({http.Client? client, String? apiBaseUrl})
+    : _client = client ?? http.Client(),
+      _baseUrl = apiBaseUrl ?? baseUrl;
+
+  final http.Client _client;
+  final String _baseUrl;
   static const String baseUrl = String.fromEnvironment('RANAH_API_BASE_URL');
+  final _complaintAttempt = ComplaintAttempt();
   static const Duration requestTimeout = Duration(seconds: 15);
 
   Uri _endpoint(String path) {
-    final configuredUrl = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+    final configuredUrl = _baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
     final parsed = Uri.tryParse(configuredUrl);
     if (parsed == null ||
         !parsed.hasScheme ||
         parsed.host.isEmpty ||
-        (parsed.scheme != 'http' && parsed.scheme != 'https')) {
+        (parsed.scheme != 'http' && parsed.scheme != 'https') ||
+        parsed.userInfo.isNotEmpty ||
+        parsed.hasFragment ||
+        parsed.hasQuery) {
       throw Exception(
         'Base URL API belum valid. Atur RANAH_API_BASE_URL saat menjalankan aplikasi.',
       );
@@ -38,7 +49,7 @@ class ApiService
 
   Future<http.Response> _get(Uri uri) async {
     try {
-      return await http.get(uri).timeout(requestTimeout);
+      return await _client.get(uri).timeout(requestTimeout);
     } on TimeoutException {
       throw Exception('Permintaan API melewati batas waktu.');
     } on SocketException {
@@ -58,7 +69,7 @@ class ApiService
     Map<String, dynamic> body,
   ) async {
     try {
-      final response = await http
+      final response = await _client
           .post(
             _endpoint(path),
             headers: const {
@@ -156,11 +167,18 @@ class ApiService
         ..fields.addAll(fields);
       for (final file in attachments) {
         request.files.add(
-          await http.MultipartFile.fromPath('media[]', file.path),
+          http.MultipartFile.fromBytes(
+            'media[]',
+            await file.readAsBytes(),
+            filename: file.name,
+          ),
         );
       }
-      final streamedResponse = await request.send().timeout(requestTimeout);
-      return await http.Response.fromStream(streamedResponse);
+      final streamedResponse = await _client
+          .send(request)
+          .timeout(requestTimeout);
+      return await http.Response.fromStream(streamedResponse)
+          .timeout(requestTimeout);
     } on TimeoutException {
       throw const ComplaintApiException(
         'Pengiriman melewati batas waktu. Periksa status laporan sebelum mengirim ulang.',
@@ -324,11 +342,39 @@ class ApiService
       'lokasi_kejadian': location,
       'deskripsi': description,
       'persetujuan': consented.toString(),
+      'submission_key': _complaintAttempt.keyFor(
+        jsonEncode([
+          reporterName,
+          phoneNumber,
+          category,
+          location,
+          description,
+          consented,
+          for (final file in attachments)
+            [file.name, base64Encode(await file.readAsBytes())],
+        ]),
+      ),
     }, attachments);
 
     if (response.statusCode == 422) {
-      throw const ComplaintApiException(
+      final errors = <String, String>{};
+      try {
+        final body = jsonDecode(response.body);
+        final raw = body is Map ? body['errors'] : null;
+        if (raw is Map) {
+          for (final entry in raw.entries) {
+            if (entry.value is List && (entry.value as List).isNotEmpty) {
+              errors[entry.key.toString()] = (entry.value as List).first
+                  .toString();
+            }
+          }
+        }
+      } on FormatException {
+        // A proxy can return HTML even when the API expects JSON.
+      }
+      throw ComplaintApiException(
         'Data pengaduan ditolak server. Periksa kembali isian.',
+        fieldErrors: errors,
       );
     }
     if (response.statusCode == 429) {
@@ -368,6 +414,7 @@ class ApiService
       );
     }
 
+    _complaintAttempt.complete();
     return ComplaintSubmissionReceipt(id: id, receivedAt: receivedAt);
   }
 }

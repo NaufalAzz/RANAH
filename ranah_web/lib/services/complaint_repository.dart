@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import 'ranah_api_client.dart';
 
@@ -45,6 +46,7 @@ class ComplaintRepository {
     : _client = client ?? RanahApiClient();
 
   final RanahApiClient _client;
+  final _attempt = ComplaintAttempt();
 
   Future<ComplaintReceipt> submit({
     required String reporterName,
@@ -59,7 +61,8 @@ class ComplaintRepository {
       throw const ComplaintSubmissionException('Pilih maksimal tiga foto.');
     }
     for (final attachment in attachments) {
-      if (attachment.bytes.isEmpty || attachment.bytes.length > 5 * 1024 * 1024) {
+      if (attachment.bytes.isEmpty ||
+          attachment.bytes.length > 5 * 1024 * 1024) {
         throw const ComplaintSubmissionException(
           'Foto harus berukuran lebih dari 0 dan maksimal 5 MB.',
         );
@@ -72,6 +75,18 @@ class ComplaintRepository {
     }
 
     late final http.Response response;
+    final submissionKey = _attempt.keyFor(
+      jsonEncode([
+        reporterName,
+        phoneNumber,
+        category,
+        location,
+        description,
+        consented,
+        for (final file in attachments)
+          [file.name, file.contentType, base64Encode(file.bytes)],
+      ]),
+    );
     try {
       response = await _client.postMultipart(
         'pengaduan',
@@ -82,6 +97,7 @@ class ComplaintRepository {
           'lokasi_kejadian': location,
           'deskripsi': description,
           'persetujuan': consented.toString(),
+          'submission_key': submissionKey,
         },
         files: [
           for (final attachment in attachments)
@@ -143,6 +159,7 @@ class ComplaintRepository {
         statusCode: 201,
       );
     }
+    _attempt.complete();
     return ComplaintReceipt(id: id, receivedAt: receivedAt);
   }
 
@@ -165,6 +182,9 @@ class ComplaintRepository {
     return MediaType(parts[0].trim(), parts[1].trim());
   }
 
-  bool _isAllowedImageType(String value) =>
-      const {'image/jpeg', 'image/png', 'image/webp'}.contains(value.toLowerCase());
+  bool _isAllowedImageType(String value) => const {
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+  }.contains(value.toLowerCase());
 }

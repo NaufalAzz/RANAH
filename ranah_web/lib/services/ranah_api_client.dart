@@ -81,6 +81,12 @@ class RanahApiClient {
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (response.statusCode >= 500) {
+        throw RanahApiException(
+          'Layanan sementara bermasalah. Silakan coba lagi beberapa saat.',
+          statusCode: response.statusCode,
+        );
+      }
       final message = decoded is Map<String, dynamic>
           ? decoded['message']?.toString()
           : null;
@@ -137,6 +143,12 @@ class RanahApiClient {
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (response.statusCode >= 500) {
+        throw RanahApiException(
+          'Layanan sementara bermasalah. Silakan coba lagi beberapa saat.',
+          statusCode: response.statusCode,
+        );
+      }
       final message = decoded is Map<String, dynamic>
           ? decoded['message']?.toString()
           : null;

@@ -289,7 +289,14 @@ class _FakeMediaPicker implements ComplaintMediaPicker {
   @override
   Future<List<XFile>> pickImages() async {
     pickCount++;
-    return [XFile('/tmp/dokumentasi-uji.jpg', name: 'dokumentasi-uji.jpg')];
+    return [
+      XFile.fromData(
+        Uint8List.fromList([1, 2, 3]),
+        name: 'dokumentasi-uji.jpg',
+        path: 'dokumentasi-uji.jpg',
+        mimeType: 'image/jpeg',
+      ),
+    ];
   }
 }
 

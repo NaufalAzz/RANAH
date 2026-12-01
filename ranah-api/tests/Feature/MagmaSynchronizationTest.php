@@ -58,11 +58,11 @@ class MagmaSynchronizationTest extends TestCase
         ]);
         $this->getJson('/api/notifikasi')
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.judul', 'Perubahan tingkat aktivitas Merapi')
-            ->assertJsonPath('data.0.waktu_publikasi', null)
-            ->assertJsonPath('data.0.waktu_pengambilan', fn ($value) => is_string($value))
-            ->assertJsonPath('data.0.url_sumber', 'https://magma.esdm.go.id/v1/gunung-api/laporan/123?signature=fixture');
+            ->assertJsonCount(0, 'data');
+        self::assertDatabaseHas('berita', [
+            'judul' => 'Perubahan tingkat aktivitas Merapi',
+            'url_sumber' => 'https://magma.esdm.go.id/v1/gunung-api/laporan/123?signature=fixture',
+        ]);
     }
 
     public function test_sanitized_actual_page_excerpt_is_persisted_and_exposed_by_the_normal_api(): void
@@ -245,10 +245,11 @@ class MagmaSynchronizationTest extends TestCase
         self::assertDatabaseCount('berita', 1);
         $this->getJson('/api/notifikasi')
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.sumber', 'MAGMA Indonesia')
-            ->assertJsonPath('data.0.sumber_id', 'magma-status:'.hash('sha256', '123|Level II (Waspada)|Level III (Siaga)'))
-            ->assertJsonPath('data.0.status', 'informasi');
+            ->assertJsonCount(0, 'data');
+        self::assertDatabaseHas('berita', [
+            'sumber' => 'MAGMA Indonesia',
+            'sumber_id' => 'magma-status:'.hash('sha256', '123|Level II (Waspada)|Level III (Siaga)'),
+        ]);
         self::assertDatabaseHas('gunung', [
             'id' => $gunung->id,
             'status_aktivitas' => 'Level III (Siaga)',

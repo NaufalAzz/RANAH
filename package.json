@@ -1,0 +1,20 @@
+{
+  "name": "ranah-qa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1",
+    "test:api": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 -Category api",
+    "test:flutter": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 -Category flutter",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui --reporter=line --trace=on --output=qa-results/ui/test-results",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:debug": "playwright test --debug --project=desktop",
+    "test:e2e:report": "playwright show-report",
+    "qa:report": "node scripts/qa-report.mjs",
+    "build:qa": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 -Category build"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2"
+  }
+}

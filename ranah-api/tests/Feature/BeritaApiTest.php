@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Berita;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -108,9 +109,8 @@ class BeritaApiTest extends TestCase
     public function test_local_image_endpoint_streams_public_image_with_web_cors(): void
     {
         $path = 'news/bnpb/bnpb-2026-05-agam-p20.jpeg';
-        $source = base_path('storage/app/public/'.$path);
-        self::assertFileExists($source);
-        $contents = file_get_contents($source);
+        $photo = UploadedFile::fake()->image('berita.jpg');
+        $contents = file_get_contents($photo->getRealPath());
         self::assertNotFalse($contents);
 
         Storage::fake('public');

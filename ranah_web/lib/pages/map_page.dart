@@ -604,10 +604,9 @@ class _MapPageState extends State<MapPage> {
         _mapGuideLoading = true;
       });
       try {
-        final spatial = await _hazardRepository.analyze(
-          latitude: location.latitude,
-          longitude: location.longitude,
-        );
+        final spatial = await _hazardRepository
+            .analyze(latitude: location.latitude, longitude: location.longitude)
+            .timeout(const Duration(seconds: 40));
         final features = spatial.volcano.features
             .map(
               (feature) => EruptionKrbFeature(

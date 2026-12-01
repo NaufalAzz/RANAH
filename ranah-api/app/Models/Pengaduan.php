@@ -18,6 +18,8 @@ class Pengaduan extends Model
         'deskripsi',
         'media',
         'waktu_pengaduan',
+        'submission_key',
+        'submission_hash',
     ];
 
     protected $hidden = [
@@ -28,6 +30,8 @@ class Pengaduan extends Model
         'longitude',
         'deskripsi',
         'media',
+        'submission_key',
+        'submission_hash',
     ];
 
     protected function casts(): array

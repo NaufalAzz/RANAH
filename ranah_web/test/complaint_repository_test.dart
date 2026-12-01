@@ -9,6 +9,41 @@ import 'package:ranah_web/services/complaint_repository.dart';
 import 'package:ranah_web/services/ranah_api_client.dart';
 
 void main() {
+  test('web uncertain retry reuses key until receipt is confirmed', () async {
+    final keys = <String>[];
+    var status = 503;
+    final repository = ComplaintRepository(
+      client: RanahApiClient(
+        baseUrl: 'http://localhost/api',
+        client: MockClient((request) async {
+          final body = latin1.decode(request.bodyBytes);
+          keys.add(
+            RegExp('name="submission_key"\\r\\n\\r\\n([a-f0-9]{32})')
+                .firstMatch(body)!
+                .group(1)!,
+          );
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {'id': 9, 'waktu_pengaduan': '2026-11-30T00:00:00Z'},
+            }),
+            status,
+          );
+        }),
+      ),
+    );
+    addTearDown(repository.close);
+    await expectLater(
+      _submitValid(repository),
+      throwsA(isA<ComplaintSubmissionException>()),
+    );
+    status = 201;
+    expect((await _submitValid(repository)).id, 9);
+    await _submitValid(repository);
+    expect(keys[0], keys[1]);
+    expect(keys[2], isNot(keys[1]));
+  });
+
   test('posts contract fields and image bytes as multipart', () async {
     final client = MockClient((request) async {
       expect(request.method, 'POST');
@@ -81,9 +116,9 @@ void main() {
     final repository = ComplaintRepository(
       client: RanahApiClient(
         client: MockClient((request) async {
-          hasFiles = latin1.decode((request).bodyBytes).contains(
-            'name="media[]"',
-          );
+          hasFiles = latin1
+              .decode((request).bodyBytes)
+              .contains('name="media[]"');
           return http.Response(
             jsonEncode({
               'message': 'The given data was invalid.',
@@ -133,20 +168,24 @@ void main() {
 
     await expectLater(
       _submitValid(repository),
-      throwsA(isA<ComplaintSubmissionException>().having(
-        (error) => error.statusCode,
-        'status',
-        429,
-      )),
+      throwsA(
+        isA<ComplaintSubmissionException>().having(
+          (error) => error.statusCode,
+          'status',
+          429,
+        ),
+      ),
     );
     status = 500;
     await expectLater(
       _submitValid(repository),
-      throwsA(isA<ComplaintSubmissionException>().having(
-        (error) => error.statusCode,
-        'status',
-        500,
-      )),
+      throwsA(
+        isA<ComplaintSubmissionException>().having(
+          (error) => error.statusCode,
+          'status',
+          500,
+        ),
+      ),
     );
   });
 

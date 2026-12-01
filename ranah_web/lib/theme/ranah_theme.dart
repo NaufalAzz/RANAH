@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 abstract final class RanahColors {
   static const headerStart = Color(0xFF101B37);
@@ -91,6 +92,7 @@ abstract final class RanahRadii {
 abstract final class RanahTheme {
   static ThemeData get light => ThemeData(
     useMaterial3: true,
+    tooltipTheme: RanahTooltip.theme,
     fontFamily: 'Roboto',
     scaffoldBackgroundColor: RanahColors.backgroundMiddle,
     visualDensity: VisualDensity.standard,

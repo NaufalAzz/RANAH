@@ -23,9 +23,10 @@ abstract interface class ComplaintApi {
 }
 
 class ComplaintApiException implements Exception {
-  const ComplaintApiException(this.message);
+  const ComplaintApiException(this.message, {this.fieldErrors = const {}});
 
   final String message;
+  final Map<String, String> fieldErrors;
 
   @override
   String toString() => message;

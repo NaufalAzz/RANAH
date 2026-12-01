@@ -1,0 +1,55 @@
+# Skenario pengujian
+
+Hasil aktual per test berada pada `TEST_RESULTS.md`, dibangkitkan dari runner. Tabel ini mendefinisikan input dan expected result, bukan mencatat PASS sebelum eksekusi. `QA-E01` sampai `QA-E06` juga merupakan awalan nama test Playwright.
+
+| ID | Fitur / jenis | Skenario dan input | Expected result | Bukti actual / status |
+| --- | --- | --- | --- | --- |
+| QA-P01 | Pengaduan / positif | Nama, 12 digit telepon, Banjir, lokasi, deskripsi, persetujuan benar | HTTP 201, record ada, ID/waktu server, identitas tidak dikembalikan | PHPUnit PengaduanApiTest; hasil runner |
+| QA-P02 | Pengaduan / required | Payload kosong, spasi saja, persetujuan false | 422, field errors Indonesia, tidak ada record | PengaduanApiTest + PengaduanValidationTest |
+| QA-P03 | Pengaduan / format | `abc08123456789`, `0812+3456789`, `+().-`, 7 digit, array sebagai telepon | Ditolak frontend/API, tanpa penyimpanan | Shared validator + PengaduanValidationTest |
+| QA-P04 | Pengaduan / boundary | Nama 150/151, lokasi 255/256, deskripsi 9/10/10000/10001, Unicode | Batas inklusif diterima, di luar batas ditolak | Shared validator + PengaduanValidationTest |
+| QA-P05 | Koordinat / negatif | Latitude saja, longitude saja, 91/-181, nonangka | 422, pasangan/rentang dijelaskan, tidak ada record | PengaduanValidationTest + PengaduanApiTest |
+| QA-P06 | Koordinat / boundary | Latitude -90 dan longitude 180 | Disimpan sesuai input | PengaduanValidationTest |
+| QA-P07 | Upload / positif | Foto JPG valid | File privat ada dan metadata terhubung pada record | PengaduanApiTest |
+| QA-P08 | Upload / negatif | PDF, 4 foto, foto 5121 KB | 422, file/record tidak dibuat | PengaduanApiTest + PengaduanValidationTest |
+| QA-P09 | Transaksi / gagal | Exception saat insert setelah foto tersimpan | 500 aman, record dan file sementara tidak tersisa; retry dapat berhasil | PengaduanValidationTest |
+| QA-P10 | Retry / positif | Dua request berisi kunci dan payload/foto sama | Kuitansi sama; tepat satu record dan satu foto | PengaduanValidationTest |
+| QA-P11 | Retry / konflik | Kunci sama, deskripsi berubah | HTTP 409, record awal tidak berubah | PengaduanValidationTest |
+| QA-P12 | Retry / frontend | 503 lalu 201 dengan data sama, kirim lagi setelah sukses | Dua pertama memakai kunci sama, setelah sukses kunci baru | complaint_repository_test + complaint_api_test |
+| QA-P13 | Privasi / unauthorized | GET pengaduan, DELETE /pengaduan/id, GET /user tanpa token | Tidak membuka data, tidak menghapus data, user 401 | PengaduanApiTest + PengaduanValidationTest |
+| QA-P14 | Keamanan input | Kirim ID/status/waktu penerimaan sendiri | Server tidak menerima perubahan field milik server | PengaduanValidationTest |
+| QA-P15 | Batas frekuensi | Enam POST dalam semenit/IP | Lima diterima, keenam 429 | PengaduanApiTest |
+| QA-F01 | Form / negatif | Submit gagal 422/500/timeout/respons rusak | Tidak ada sukses palsu; isian terpelihara; field errors tersedia | Tes formulir/repository kedua aplikasi |
+| QA-F02 | Form / proses | Submit saat request atau pemilih foto berjalan | Request tidak berulang; kontrol kirim dinonaktifkan | Tes formulir + QA-E05 |
+| QA-T01 | Tooltip / desktop | Hover ikon lalu klik | Petunjuk muncul, aksi asli tetap bekerja | ranah_tooltip_test |
+| QA-T02 | Tooltip / keyboard | Fokus via keyboard lalu Escape | Petunjuk tampil lalu hilang; tooltip IconButton lama ikut bekerja | ranah_tooltip_test |
+| QA-T03 | Tooltip / mobile | Tekan lama pada layar 320×640 | Petunjuk muncul, tidak ada exception layout | ranah_tooltip_test |
+| QA-B01 | Berita / publikasi | Draft, tanggal mendatang, kedaluwarsa, ID hilang | Tidak tampil sebagai berita aktif; detail 404 sesuai kontrak | BeritaApiTest + BmkgInformationTest |
+| QA-B02 | Berita / gambar | Gambar fake lokal, MIME/path tidak aman, host LAN | Stream gambar sah dengan CORS; path/MIME tak sah ditolak; URL mengikuti host API | BeritaApiTest |
+| QA-B03 | Berita / filter | Kata kunci, kategori, wilayah, rentang tanggal, hasil kosong | Hanya item sesuai filter; keadaan kosong jelas | news_filters_test + tes news web/mobile |
+| QA-N01 | Notifikasi / waktu | BMKG Sumbar baru/lama, peringatan aktif/expired/future/draft | Hanya kejadian relevan dan peringatan aktif tampil | NotificationFeedTest |
+| QA-N02 | Notifikasi / sumber | Perubahan status MAGMA berulang | Record sumber tidak duplikat; feed BMKG tidak dicampur | MagmaSynchronizationTest |
+| QA-M01 | Peta / lokasi | Koordinat tidak valid, izin ditolak, timeout lokasi | Error yang dapat dipulihkan, tidak membuat lokasi palsu | Tes map dan mobile_map_integration |
+| QA-M02 | Peta / analisis | Respons BIG/InaRISK valid, kosong, NoData, timeout | Status hasil menjelaskan ketersediaan dan sumber | HazardSpatialAnalysisTest + InaRiskRasterAnalysisTest |
+| QA-M03 | Routing / tujuan | Tujuan Point, ID hilang, polygon tanpa akses, provider gagal | Rute hanya untuk data layak; kegagalan tidak dianggap sukses | RouteSimulationApiTest + tes route repository |
+| QA-M04 | Siaga / proses | Analisis gagal 503, timeout 40 detik, respons lama setelah refresh | Unknown, loading selesai, lokasi dipertahankan, hasil lama tidak menimpa lokasi baru | map_page_test + mobile_map_integration_test |
+| QA-M05 | Peta / aksesibilitas | Lebar 320/390/768/1280, teks 170%, alamat parsial | Peta dan kartu Siaga tersedia, teks legenda membungkus, tidak ada overflow/exception | map_page_test |
+| QA-C01 | Kontak / konfirmasi | Nomor terverifikasi dan belum terverifikasi | Konfirmasi sebelum telepon; nomor tak terverifikasi tidak ditelepon otomatis | contact_complaint_page_test + emergency_contacts_test |
+| QA-G01 | Panduan / navigasi | Buka tahap mitigasi/Siaga, kembali, pilih perintah suara | Tujuan benar, tidak menghapus fitur lama | Tes widget/voice/mitigation kedua aplikasi |
+| QA-O01 | Offline / regresi | Cache tersedia/kosong, API putus, data lama | Data tersimpan diberi penanda; tidak mengganti data resmi dengan contoh diam-diam | news_offline + gunung_offline + notification cache tests |
+| QA-E01 | Browser / navigasi & tooltip | Buka Berita, fokus ukuran teks, Escape dan buka pilihan | Empty state, tooltip dan pilihan ukuran berfungsi | Chromium desktop + Pixel 7, hasil Playwright |
+| QA-E02 | Browser / validasi | Form kosong lalu telepon berhuruf | Error terlihat; jumlah POST pengaduan tetap nol | Chromium desktop + Pixel 7 |
+| QA-E03 | Browser / integrasi nyata | Form valid tanpa/lalu dengan persetujuan | Cegah kirim tanpa persetujuan; Laravel memberi 201 dan referensi; form reset | Chromium desktop + Pixel 7, SQLite QA |
+| QA-E04 | Browser / kegagalan | Simulasi 422 lokasi | Error dekat input, nama tetap tersimpan, tidak ada sukses | Chromium desktop + Pixel 7, route fake eksplisit |
+| QA-E05 | Browser / double submit | Klik ganda, tahan respons, cek tombol dan kategori lalu lepaskan dengan 503 | Satu request; tombol/kategori disabled saat proses, tombol aktif sesudah gagal | Chromium desktop + Pixel 7, route fake eksplisit |
+| QA-E06 | Browser / admin | Form kosong lalu kredensial sembarang | Validasi required, pemberitahuan autentikasi belum tersedia, tidak memberi akses | Chromium desktop + Pixel 7 |
+| QA-E07 | Browser / pencarian berita | Fixture API berita, kata kunci tanpa hasil lalu `banjir` | Empty state benar, berita dan isi detail sesuai respons | Chromium desktop + Pixel 7, route fake eksplisit |
+| QA-E08 | Browser / peta | Izin lokasi disimulasikan ditolak lalu buka aktivitas gunung | Pesan izin, navigasi berhasil dan empty state API | Chromium desktop + Pixel 7 |
+| QA-E09 | Browser / panduan & kontak | Buka mitigasi, kembali Home, pilih kontak lalu batal | Materi tersedia, dialog konfirmasi muncul dan dapat dibatalkan | Chromium desktop + Pixel 7 |
+| QA-E10 | Browser / peta gagal | Geolocation diizinkan dengan koordinat fixture, tile OSM di-abort, API peta 503, refresh lalu Home | Ada request tile yang gagal; koordinat tepat, pesan unknown, refresh dan navigasi tetap bekerja | Chromium desktop + Pixel 7, kegagalan disimulasikan |
+| QA-D01 | Demo / UI Mode | Filter QA-E10, klik Run, pilih hasil lulus | 1/1 passed, Actions menampilkan langkah/trace; hash JSON/HTML suite penuh tidak berubah | Browser otomatis; ui-demo-snapshot.txt dan ui-smoke.txt |
+| QA-D02 | Demo / HTML report | Buka report, pilih QA-E10 | Passed20/Failed0 tampil, detail dan Test Steps dapat dibuka | Browser otomatis; html-demo-snapshot.txt dan html-smoke.txt |
+
+Suite lama tetap menjadi bagian regresi. Semua test memiliki assertion hasil; tidak hanya memeriksa bahwa halaman dapat dibuka. Untuk kasus E2E respons buatan, hasil tidak dianggap bukti ketersediaan layanan eksternal. Untuk login/logout dan CRUD admin sebenarnya, hasilnya belum terverifikasi karena endpoint belum tersedia.
+
+Audit setiap 25 SKIP awal ada di [MAP_SKIP_AUDIT.md](MAP_SKIP_AUDIT.md): 15 aktif kembali dan 10 legacy tetap dilewati. Checklist kasus Android fisik A01–A21 ada di [ANDROID_MANUAL_CHECKLIST.md](ANDROID_MANUAL_CHECKLIST.md), semuanya belum dieksekusi. Cara demo dan eksekusi ada di [RUNNING_TESTS.md](RUNNING_TESTS.md).

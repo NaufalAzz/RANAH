@@ -7,11 +7,13 @@ import 'package:flutter/material.dart';
 import '../data/home_stories.dart';
 import '../theme/ranah_theme.dart';
 import '../widgets/home_story_image.dart';
+import '../widgets/voice_navigation_hint.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
     required this.onStoryTap,
     this.onOpenContacts,
+    this.onOpenVoice,
     this.stories = homeStories,
     this.isLoading = false,
     this.error,
@@ -20,6 +22,7 @@ class HomePage extends StatefulWidget {
   });
 
   final VoidCallback? onOpenContacts;
+  final VoidCallback? onOpenVoice;
 
   final ValueChanged<HomeStory> onStoryTap;
   final List<HomeStory> stories;
@@ -83,6 +86,8 @@ class _HomePageState extends State<HomePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (widget.onOpenVoice != null)
+                    VoiceNavigationHint(onOpen: widget.onOpenVoice!),
                   EmergencyContactsCard(
                     onOpenAll: widget.onOpenContacts,
                     contacts: [
@@ -123,10 +128,7 @@ class _HomePageState extends State<HomePage> {
                           color: const Color(0xFF00C6FF),
                           borderRadius: BorderRadius.circular(4),
                           boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x6600C6FF),
-                              blurRadius: 6,
-                            ),
+                            BoxShadow(color: Color(0x6600C6FF), blurRadius: 6),
                           ],
                         ),
                       ),

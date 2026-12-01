@@ -152,7 +152,7 @@ void main() {
               .having(
                 (error) => error.message,
                 'message',
-                'Server unavailable',
+                'Layanan sementara bermasalah. Silakan coba lagi beberapa saat.',
               ),
         ),
       );

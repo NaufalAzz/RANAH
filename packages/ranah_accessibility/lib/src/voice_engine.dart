@@ -13,14 +13,20 @@ abstract class VoiceEngine {
   Future<void> stopSpeaking();
 }
 
+abstract interface class VoiceCaptureActivity {
+  ValueListenable<bool> get captureActive;
+}
+
 /// SpeechToText initializes once per process. Forward callbacks to the current
 /// sheet so subsequent openings do not retain callbacks into disposed widgets.
-class DeviceVoiceEngine implements VoiceEngine {
+class DeviceVoiceEngine implements VoiceEngine, VoiceCaptureActivity {
   DeviceVoiceEngine._();
   static final DeviceVoiceEngine _instance = DeviceVoiceEngine._();
   factory DeviceVoiceEngine() => _instance;
 
   final _speech = SpeechToText();
+  @override
+  final ValueNotifier<bool> captureActive = ValueNotifier<bool>(false);
   FlutterTts? _tts;
   int _ttsGeneration = 0;
   void Function(String, bool)? _onText;
@@ -45,6 +51,10 @@ class DeviceVoiceEngine implements VoiceEngine {
             : 'Ucapan belum dapat dikenali. Coba lagi di tempat lebih tenang atau kembali ke navigasi aplikasi.',
       ),
       onStatus: (status) {
+        if (status == 'listening') captureActive.value = true;
+        if (status == 'notListening' || status == 'done') {
+          captureActive.value = false;
+        }
         if (status == 'done') _onDone?.call();
       },
     );
@@ -91,6 +101,7 @@ class DeviceVoiceEngine implements VoiceEngine {
     _onText = null;
     _onError = null;
     _onDone = null;
+    captureActive.value = false;
     await _speech.cancel();
   }
 

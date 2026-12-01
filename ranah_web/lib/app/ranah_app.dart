@@ -46,6 +46,7 @@ class RanahShell extends StatefulWidget {
   const RanahShell({
     this.newsRepository,
     this.voiceEngine,
+    this.onVoiceVisibilityChanged,
     this.gunungRepository,
     this.locationReader,
     this.areaLookup,
@@ -57,6 +58,7 @@ class RanahShell extends StatefulWidget {
 
   final NewsRepository? newsRepository;
   final VoiceEngine? voiceEngine;
+  final ValueChanged<bool>? onVoiceVisibilityChanged;
   final GunungDataRepository? gunungRepository;
   final BrowserLocationReader? locationReader;
   final AdministrativeAreaLookup? areaLookup;
@@ -262,10 +264,17 @@ class _RanahShellState extends State<RanahShell> {
 
   Future<void> _openVoice() async {
     setState(() => _menuOpen = false);
-    final destination = await showVoiceNavigation(
-      context,
-      engine: widget.voiceEngine,
-    );
+    widget.onVoiceVisibilityChanged?.call(true);
+    final VoiceDestination? destination;
+    try {
+      destination = await showVoiceNavigation(
+        context,
+        engine: widget.voiceEngine,
+        explainNavigation: true,
+      );
+    } finally {
+      widget.onVoiceVisibilityChanged?.call(false);
+    }
     if (!mounted || destination == null) return;
     switch (destination) {
       case VoiceDestination.home:
@@ -462,6 +471,7 @@ class _RanahShellState extends State<RanahShell> {
   Widget _buildOtherPage() {
     if (_page == _Page.home) {
       return HomePage(
+        onOpenVoice: _openVoice,
         onOpenContacts: _openContacts,
         stories: _newsStories,
         isLoading: _newsLoading,

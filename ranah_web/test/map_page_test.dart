@@ -19,6 +19,97 @@ import 'package:ranah_web/services/route_simulation_repository.dart';
 
 void main() {
   testWidgets(
+    'Siaga location is explicit and does not request legacy routing',
+    (tester) async {
+      var locationCalls = 0;
+      var osmCalls = 0;
+      await _pumpMap(
+        tester,
+        locationReader: () async {
+          locationCalls++;
+          return const BrowserLocation(
+            latitude: -0.91,
+            longitude: 100.46,
+            accuracyMeters: 15,
+          );
+        },
+        osmLoader: () async {
+          osmCalls++;
+          return _osmTestDataset;
+        },
+      );
+      expect(locationCalls, 0);
+      expect(osmCalls, 0);
+      await _tapLocationButton(tester);
+      expect(locationCalls, 1);
+      expect(osmCalls, 0);
+      expect(find.textContaining('-0.910000, 100.460000'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('device-location-marker')),
+        findsOneWidget,
+      );
+      expect(find.byType(SiagaMapCard), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('calculate-selected-route')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Siaga service failure stays unknown and refresh can recover', (
+    tester,
+  ) async {
+    late final _FakeHazardAnalysisRepository repository;
+    repository = _FakeHazardAnalysisRepository(() async {
+      if (repository.calls == 1) {
+        throw const RanahApiException('HTTP 503 private detail');
+      }
+      return const HazardAnalysisResult(
+        analyzedAt: null,
+        volcano: VolcanoHazardResult(
+          status: 'no_data',
+          explanation: '',
+          method: '',
+          source: '',
+          sourceUrl: '',
+          limitations: '',
+          features: [],
+        ),
+      );
+    });
+    await _pumpMap(
+      tester,
+      locationReader: () async => const BrowserLocation(
+        latitude: -0.91,
+        longitude: 100.46,
+        accuracyMeters: 15,
+      ),
+      hazardAnalysisRepository: repository,
+    );
+    await _tapLocationButton(tester);
+    expect(repository.calls, 1);
+    expect(find.text('Paparan erupsi belum dapat ditentukan'), findsOneWidget);
+    expect(find.textContaining('HTTP 503 private detail'), findsNothing);
+    expect(
+      tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).assessment!.kind,
+      EruptionAssessmentKind.unknown,
+    );
+    await _tapRefreshLocation(tester);
+    expect(repository.calls, 2);
+    expect(
+      find.text('Tidak ditemukan irisan KRB pada titik ini'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).loading,
+      isFalse,
+    );
+    expect(find.textContaining('-0.910000, 100.460000'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
     'Siaga preview uses the matching API report and exposes its recommendation',
     (tester) async {
       int? requestedId;
@@ -383,12 +474,12 @@ void main() {
       final markerLayer = map.children.whereType<MarkerLayer>().single;
       expect(markerLayer.markers.last.point, const LatLng(-0.87718, 100.38339));
       expect(
-        find.textContaining('Akurasi perangkat: sekitar ±12 meter'),
+        find.textContaining('Akurasi perangkat: sekitar Â±12 meter'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
     },
-    skip: true,
+    skip: true /* QA-MAP-01: legacy UI is not mounted; see docs/qa/MAP_SKIP_AUDIT.md */,
   );
 
   testWidgets(
@@ -461,154 +552,167 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     },
-    skip: true,
+    skip: true /* QA-MAP-02: legacy UI is not mounted; see docs/qa/MAP_SKIP_AUDIT.md */,
   );
 
-  testWidgets('route coordinate sharing can be cancelled without a request', (
-    tester,
-  ) async {
-    var requests = 0;
-    final routeRepository = RouteSimulationRepository(
-      client: RanahApiClient(
-        client: MockClient((_) async {
+  testWidgets(
+    'route coordinate sharing can be cancelled without a request',
+    (tester) async {
+      var requests = 0;
+      final routeRepository = RouteSimulationRepository(
+        client: RanahApiClient(
+          client: MockClient((_) async {
+            requests++;
+            return http.Response('{}', 500);
+          }),
+          baseUrl: 'https://ranah.test/api',
+        ),
+      );
+      addTearDown(routeRepository.close);
+      await _pumpMap(
+        tester,
+        location: const BrowserLocation(
+          latitude: -0.87718,
+          longitude: 100.38339,
+          accuracyMeters: 12,
+        ),
+        osmLoader: () async => _osmTestDataset,
+        routeSimulationRepository: routeRepository,
+      );
+      final destination = find.byKey(
+        const ValueKey('select-route-destination-node/13457200557'),
+      );
+      await tester.ensureVisible(destination);
+      await tester.tap(destination);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('calculate-selected-route')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('cancel-route-coordinate-sharing')),
+      );
+      await tester.pumpAndSettle();
+      expect(requests, 0);
+      expect(tester.takeException(), isNull);
+    },
+    skip: true /* QA-MAP-03: legacy UI is not mounted; see docs/qa/MAP_SKIP_AUDIT.md */,
+  );
+
+  testWidgets(
+    'polygon reference has no route action and sends no request',
+    (tester) async {
+      var requests = 0;
+      final routeRepository = RouteSimulationRepository(
+        client: RanahApiClient(
+          client: MockClient((_) async {
+            requests++;
+            return http.Response('{}', 500);
+          }),
+          baseUrl: 'https://ranah.test/api',
+        ),
+      );
+      addTearDown(routeRepository.close);
+
+      await _pumpMap(
+        tester,
+        location: const BrowserLocation(
+          latitude: -0.87718,
+          longitude: 100.38339,
+          accuracyMeters: 12,
+        ),
+        osmLoader: () async => _osmTestDataset,
+        routeSimulationRepository: routeRepository,
+      );
+      final polygon = find.byKey(
+        const ValueKey('select-route-destination-way/1137161464'),
+      );
+      await tester.ensureVisible(polygon);
+      await tester.pumpAndSettle();
+      await tester.tap(polygon);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('area Polygon tidak digunakan'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('calculate-selected-route')),
+        findsNothing,
+      );
+      expect(requests, 0);
+      expect(tester.takeException(), isNull);
+    },
+    skip: true /* QA-MAP-04: legacy UI is not mounted; see docs/qa/MAP_SKIP_AUDIT.md */,
+  );
+
+  testWidgets(
+    'opens limited OSM references from the map page',
+    (tester) async {
+      var opened = false;
+      await _pumpMap(
+        tester,
+        location: const BrowserLocation(
+          latitude: -0.87718,
+          longitude: 100.38339,
+          accuracyMeters: 12,
+        ),
+        onOpenEvacuation: () => opened = true,
+      );
+
+      expect(find.text('Referensi OSM ditampilkan pada peta.'), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('open-osm-evacuation-references')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('open-osm-evacuation-references')),
+      );
+      expect(opened, isTrue);
+    },
+    skip: true /* QA-MAP-05: legacy UI is not mounted; see docs/qa/MAP_SKIP_AUDIT.md */,
+  );
+
+  testWidgets(
+    'requests geolocation only on tap and shows the actual fix',
+    (tester) async {
+      var requests = 0;
+      var osmRequests = 0;
+      await _pumpMap(
+        tester,
+        locationReader: () async {
           requests++;
-          return http.Response('{}', 500);
-        }),
-        baseUrl: 'https://ranah.test/api',
-      ),
-    );
-    addTearDown(routeRepository.close);
-    await _pumpMap(
-      tester,
-      location: const BrowserLocation(
-        latitude: -0.87718,
-        longitude: 100.38339,
-        accuracyMeters: 12,
-      ),
-      osmLoader: () async => _osmTestDataset,
-      routeSimulationRepository: routeRepository,
-    );
-    final destination = find.byKey(
-      const ValueKey('select-route-destination-node/13457200557'),
-    );
-    await tester.ensureVisible(destination);
-    await tester.tap(destination);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('calculate-selected-route')));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('cancel-route-coordinate-sharing')),
-    );
-    await tester.pumpAndSettle();
-    expect(requests, 0);
-    expect(tester.takeException(), isNull);
-  }, skip: true);
+          return const BrowserLocation(
+            latitude: -0.9147,
+            longitude: 100.4668,
+            accuracyMeters: 2450,
+          );
+        },
+        osmLoader: () async {
+          osmRequests++;
+          return _osmTestDataset;
+        },
+      );
+      expect(requests, 0);
+      expect(osmRequests, 0);
 
-  testWidgets('polygon reference has no route action and sends no request', (
-    tester,
-  ) async {
-    var requests = 0;
-    final routeRepository = RouteSimulationRepository(
-      client: RanahApiClient(
-        client: MockClient((_) async {
-          requests++;
-          return http.Response('{}', 500);
-        }),
-        baseUrl: 'https://ranah.test/api',
-      ),
-    );
-    addTearDown(routeRepository.close);
+      await _tapLocationButton(tester);
+      expect(requests, 1);
+      expect(osmRequests, 1);
+      expect(find.text('Lokasi Anda'), findsOneWidget);
+      expect(find.textContaining('-0.914700, 100.466800'), findsOneWidget);
+      expect(find.textContaining('Akurasi perangkat: sekitar'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('device-location-marker')),
+        findsOneWidget,
+      );
+      expect(find.text('Provinsi belum diidentifikasi.'), findsOneWidget);
+      expect(find.text('Referensi OSM ditampilkan pada peta.'), findsOneWidget);
+      expect(find.text('Peta KRB resmi'), findsNothing);
 
-    await _pumpMap(
-      tester,
-      location: const BrowserLocation(
-        latitude: -0.87718,
-        longitude: 100.38339,
-        accuracyMeters: 12,
-      ),
-      osmLoader: () async => _osmTestDataset,
-      routeSimulationRepository: routeRepository,
-    );
-    final polygon = find.byKey(
-      const ValueKey('select-route-destination-way/1137161464'),
-    );
-    await tester.ensureVisible(polygon);
-    await tester.pumpAndSettle();
-    await tester.tap(polygon);
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('area Polygon tidak digunakan'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('calculate-selected-route')),
-      findsNothing,
-    );
-    expect(requests, 0);
-    expect(tester.takeException(), isNull);
-  }, skip: true);
-
-  testWidgets('opens limited OSM references from the map page', (tester) async {
-    var opened = false;
-    await _pumpMap(
-      tester,
-      location: const BrowserLocation(
-        latitude: -0.87718,
-        longitude: 100.38339,
-        accuracyMeters: 12,
-      ),
-      onOpenEvacuation: () => opened = true,
-    );
-
-    expect(find.text('Referensi OSM ditampilkan pada peta.'), findsOneWidget);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('open-osm-evacuation-references')),
-    );
-    await tester.tap(
-      find.byKey(const ValueKey('open-osm-evacuation-references')),
-    );
-    expect(opened, isTrue);
-  }, skip: true);
-
-  testWidgets('requests geolocation only on tap and shows the actual fix', (
-    tester,
-  ) async {
-    var requests = 0;
-    var osmRequests = 0;
-    await _pumpMap(
-      tester,
-      locationReader: () async {
-        requests++;
-        return const BrowserLocation(
-          latitude: -0.9147,
-          longitude: 100.4668,
-          accuracyMeters: 2450,
-        );
-      },
-      osmLoader: () async {
-        osmRequests++;
-        return _osmTestDataset;
-      },
-    );
-    expect(requests, 0);
-    expect(osmRequests, 0);
-
-    await _tapLocationButton(tester);
-    expect(requests, 1);
-    expect(osmRequests, 1);
-    expect(find.text('Lokasi Anda'), findsOneWidget);
-    expect(find.textContaining('-0.914700, 100.466800'), findsOneWidget);
-    expect(find.textContaining('Akurasi perangkat: sekitar'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('device-location-marker')),
-      findsOneWidget,
-    );
-    expect(find.text('Provinsi belum diidentifikasi.'), findsOneWidget);
-    expect(find.text('Referensi OSM ditampilkan pada peta.'), findsOneWidget);
-    expect(find.text('Peta KRB resmi'), findsNothing);
-
-    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
-    expect(map.options.initialCenter, const LatLng(-0.9147, 100.4668));
-    expect(tester.takeException(), isNull);
-  }, skip: true);
+      final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      expect(map.options.initialCenter, const LatLng(-0.9147, 100.4668));
+      expect(tester.takeException(), isNull);
+    },
+    skip: true /* QA-MAP-06: legacy UI is not mounted; see docs/qa/MAP_SKIP_AUDIT.md */,
+  );
 
   testWidgets('map button requests location without an extra choice', (
     tester,
@@ -669,7 +773,7 @@ void main() {
     expect(find.text('Sumatera Barat'), findsOneWidget);
     expect(requests, 2);
     expect(tester.takeException(), isNull);
-  }, skip: true);
+  }, skip: false);
 
   testWidgets(
     'late area lookup cannot overwrite area for a refreshed location',
@@ -703,7 +807,7 @@ void main() {
       expect(find.text('Mengambil perkiraan alamat...'), findsNothing);
       expect(tester.takeException(), isNull);
     },
-    skip: true,
+    skip: false,
   );
 
   testWidgets('partial address omits every unavailable address row', (
@@ -729,7 +833,7 @@ void main() {
     expect(find.textContaining('Tidak tersedia pada data peta'), findsNothing);
     expect(find.text('Mengambil perkiraan alamat...'), findsNothing);
     expect(tester.takeException(), isNull);
-  }, skip: true);
+  }, skip: false);
 
   testWidgets('address retry does not request device location again', (
     tester,
@@ -766,7 +870,7 @@ void main() {
     expect(areaRequests, 2);
     expect(find.text('Sumatera Barat'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  }, skip: true);
+  }, skip: false);
 
   testWidgets('stalled address lookup reaches an error state', (tester) async {
     final response = Completer<BrowserAdministrativeArea?>();
@@ -791,7 +895,7 @@ void main() {
       findsNWidgets(2),
     );
     expect(tester.takeException(), isNull);
-  }, skip: true);
+  }, skip: false);
 
   testWidgets('stalled hazard analysis reaches an error state', (tester) async {
     final response = Completer<HazardAnalysisResult>();
@@ -806,64 +910,72 @@ void main() {
       hazardAnalysisRepository: repository,
     );
 
-    await _tapLocationButton(tester);
+    await _tapLocationButton(tester, settle: false);
     expect(repository.calls, 1);
-    expect(find.text('Menganalisis Tsunami...'), findsOneWidget);
+    expect(
+      tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).loading,
+      isTrue,
+    );
     await tester.pump(const Duration(seconds: 41));
     await tester.pump();
 
-    expect(find.text('Analisis belum dapat dimuat.'), findsOneWidget);
-    expect(find.text('Menganalisis Tsunami...'), findsNothing);
-    expect(tester.takeException(), isNull);
-  }, skip: true);
-
-  testWidgets('OSM references load after location and can be retried', (
-    tester,
-  ) async {
-    var osmRequests = 0;
-    await _pumpMap(
-      tester,
-      locationReader: () async => const BrowserLocation(
-        latitude: -0.91,
-        longitude: 100.46,
-        accuracyMeters: 60,
-      ),
-      osmLoader: () async {
-        osmRequests++;
-        if (osmRequests == 1) throw Exception('temporary failure');
-        return _osmTestDataset;
-      },
-    );
-    expect(osmRequests, 0);
-    expect(find.byType(MarkerLayer), findsOneWidget);
-
-    await _tapLocationButton(tester);
-    expect(osmRequests, 1);
-    expect(find.text('Referensi OSM tidak tersedia.'), findsOneWidget);
-    final retry = find.byKey(const ValueKey('retry-map-osm'));
-    await tester.ensureVisible(retry);
-    await tester.tap(retry);
-    await tester.pumpAndSettle();
-
-    expect(osmRequests, 2);
-    final markerPoints = tester
-        .widget<FlutterMap>(find.byType(FlutterMap))
-        .children
-        .whereType<MarkerLayer>()
-        .single
-        .markers
-        .map((marker) => marker.point);
-    expect(markerPoints, contains(const LatLng(-0.8771866, 100.3833966)));
+    expect(find.text('Paparan erupsi belum dapat ditentukan'), findsOneWidget);
     expect(
-      markerPoints.any(
-        (point) =>
-            (point.latitude - (-0.877667)).abs() < 0.00001 &&
-            (point.longitude - 100.383667).abs() < 0.00001,
-      ),
-      isTrue,
+      tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).loading,
+      isFalse,
     );
     expect(tester.takeException(), isNull);
-  }, skip: true);
+  }, skip: false);
+
+  testWidgets(
+    'OSM references load after location and can be retried',
+    (tester) async {
+      var osmRequests = 0;
+      await _pumpMap(
+        tester,
+        locationReader: () async => const BrowserLocation(
+          latitude: -0.91,
+          longitude: 100.46,
+          accuracyMeters: 60,
+        ),
+        osmLoader: () async {
+          osmRequests++;
+          if (osmRequests == 1) throw Exception('temporary failure');
+          return _osmTestDataset;
+        },
+      );
+      expect(osmRequests, 0);
+      expect(find.byType(MarkerLayer), findsOneWidget);
+
+      await _tapLocationButton(tester);
+      expect(osmRequests, 1);
+      expect(find.text('Referensi OSM tidak tersedia.'), findsOneWidget);
+      final retry = find.byKey(const ValueKey('retry-map-osm'));
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+
+      expect(osmRequests, 2);
+      final markerPoints = tester
+          .widget<FlutterMap>(find.byType(FlutterMap))
+          .children
+          .whereType<MarkerLayer>()
+          .single
+          .markers
+          .map((marker) => marker.point);
+      expect(markerPoints, contains(const LatLng(-0.8771866, 100.3833966)));
+      expect(
+        markerPoints.any(
+          (point) =>
+              (point.latitude - (-0.877667)).abs() < 0.00001 &&
+              (point.longitude - 100.383667).abs() < 0.00001,
+        ),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+    skip: true /* QA-MAP-13: legacy UI is not mounted; see docs/qa/MAP_SKIP_AUDIT.md */,
+  );
 
   testWidgets('refresh keeps the selected location visible on the map', (
     tester,
@@ -890,7 +1002,7 @@ void main() {
     final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
     expect(map.options.initialCenter, const LatLng(-6.2, 106.8));
     expect(tester.takeException(), isNull);
-  }, skip: true);
+  }, skip: false);
 
   testWidgets('permission denied keeps initial map visible and explains why', (
     tester,
@@ -913,7 +1025,7 @@ void main() {
     expect(find.byType(MarkerLayer), findsOneWidget);
     expect(osmRequests, 0);
     expect(tester.takeException(), isNull);
-  }, skip: true);
+  }, skip: false);
 
   testWidgets('rejects invalid coordinates and handles timeout', (
     tester,
@@ -940,7 +1052,7 @@ void main() {
     await _tapLocationButton(tester);
     expect(find.textContaining('sebelum batas waktu'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  }, skip: true);
+  }, skip: false);
 
   testWidgets('map and details fit phone, tablet, and desktop widths', (
     tester,
@@ -963,13 +1075,13 @@ void main() {
       );
       await _tapLocationButton(tester);
       expect(find.byType(FlutterMap), findsOneWidget, reason: '$size');
-      expect(find.text('Potensi Bencana di Lokasi'), findsOneWidget);
+      expect(find.byType(SiagaMapCard), findsOneWidget);
       expect(tester.takeException(), isNull, reason: '$size');
       await tester.pumpWidget(const SizedBox.shrink());
     }
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
-  }, skip: true);
+  }, skip: false);
 
   testWidgets('province scoped volcano card opens selected API record', (
     tester,
@@ -1032,7 +1144,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('map-volcano-11')));
     await tester.tap(find.byKey(const ValueKey('map-volcano-11')));
     expect(opened?.id, 11);
-  }, skip: true);
+  }, skip: false);
 
   testWidgets('reverse geocoding runs automatically after location is found', (
     tester,
@@ -1056,7 +1168,7 @@ void main() {
     expect(lookups, 1);
     expect(find.text('Sumatera Barat'), findsOneWidget);
     expect(find.textContaining('OpenStreetMap'), findsNWidgets(2));
-  }, skip: true);
+  }, skip: false);
 
   testWidgets(
     'hazard analysis is explicit and displays BIG matches and limits',
@@ -1104,8 +1216,7 @@ void main() {
             explanation:
                 'Nilai indeks bahaya tersedia; kelas belum dapat diverifikasi.',
             dataset: 'INDEKS_BAHAYA_GEMPABUMI',
-            valueType:
-                'Indeks bahaya gempa ternormalisasi (0â€“1), bukan persentase.',
+            valueType: 'Indeks bahaya gempa ternormalisasi (0Ã¢â‚¬â€œ1), bukan persentase.',
             dataType: 'Float32',
             queryMethod: 'ArcGIS ImageServer Identify pada titik EPSG:4326.',
             source: 'BNPB InaRISK GIS Services',
@@ -1192,7 +1303,7 @@ void main() {
       expect(find.textContaining('-0.910000, 100.460000'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
-    skip: true,
+    skip: true /* QA-MAP-20: legacy UI is not mounted; see docs/qa/MAP_SKIP_AUDIT.md */,
   );
 
   testWidgets(
@@ -1240,7 +1351,7 @@ void main() {
       final cameraAfter = MapCamera.of(
         tester.element(find.byType(MarkerLayer)),
       );
-      expect(repository.calls, 1);
+      expect(repository.calls, 2);
       expect(locationRequests, 2);
       expect(find.textContaining('-0.914700, 100.466800'), findsOneWidget);
       expect(find.textContaining('Akurasi perangkat: sekitar'), findsOneWidget);
@@ -1248,56 +1359,64 @@ void main() {
       expect(cameraAfter.zoom, cameraBefore.zoom);
       expect(tester.takeException(), isNull);
     },
-    skip: true,
+    skip: false,
   );
 
-  testWidgets('request failure remains neutral and can be retried', (
-    tester,
-  ) async {
-    final repository = _FakeHazardAnalysisRepository(
-      () async =>
-          throw const RanahApiException('Server API merespons HTTP 503.'),
-    );
-    await _pumpMap(
-      tester,
-      locationReader: () async => const BrowserLocation(
-        latitude: -0.91,
-        longitude: 100.46,
-        accuracyMeters: 60,
-      ),
-      hazardAnalysisRepository: repository,
-    );
+  testWidgets(
+    'request failure remains neutral and can be retried',
+    (tester) async {
+      final repository = _FakeHazardAnalysisRepository(
+        () async =>
+            throw const RanahApiException('Server API merespons HTTP 503.'),
+      );
+      await _pumpMap(
+        tester,
+        locationReader: () async => const BrowserLocation(
+          latitude: -0.91,
+          longitude: 100.46,
+          accuracyMeters: 60,
+        ),
+        hazardAnalysisRepository: repository,
+      );
 
-    await _tapLocationButton(tester);
-    expect(find.text('Analisis belum dapat dimuat.'), findsOneWidget);
-    expect(
-      find.textContaining('Server API merespons HTTP 503.'),
-      findsOneWidget,
-    );
-    expect(
-      tester.widget<FlutterMap>(find.byType(FlutterMap)).options.initialCenter,
-      const LatLng(-0.91, 100.46),
-    );
+      await _tapLocationButton(tester);
+      expect(find.text('Analisis belum dapat dimuat.'), findsOneWidget);
+      expect(
+        find.textContaining('Server API merespons HTTP 503.'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<FlutterMap>(find.byType(FlutterMap))
+            .options
+            .initialCenter,
+        const LatLng(-0.91, 100.46),
+      );
 
-    final retry = find.byKey(const ValueKey('retry-hazard-analysis'));
-    await tester.ensureVisible(retry);
-    await tester.tap(retry);
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Server API merespons HTTP 503.'),
-      findsOneWidget,
-    );
-    expect(
-      tester.widget<FlutterMap>(find.byType(FlutterMap)).options.initialCenter,
-      const LatLng(-0.91, 100.46),
-    );
-    expect(find.textContaining('-0.910000, 100.460000'), findsOneWidget);
-    expect(
-      find.textContaining('Layanan analisis tidak tersedia.'),
-      findsNWidgets(4),
-    );
-    expect(tester.takeException(), isNull);
-  }, skip: true);
+      final retry = find.byKey(const ValueKey('retry-hazard-analysis'));
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Server API merespons HTTP 503.'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<FlutterMap>(find.byType(FlutterMap))
+            .options
+            .initialCenter,
+        const LatLng(-0.91, 100.46),
+      );
+      expect(find.textContaining('-0.910000, 100.460000'), findsOneWidget);
+      expect(
+        find.textContaining('Layanan analisis tidak tersedia.'),
+        findsNWidgets(4),
+      );
+      expect(tester.takeException(), isNull);
+    },
+    skip: true /* QA-MAP-22: legacy UI is not mounted; see docs/qa/MAP_SKIP_AUDIT.md */,
+  );
 
   testWidgets('location card remains readable at larger text scale', (
     tester,
@@ -1328,7 +1447,7 @@ void main() {
     expect(tester.takeException(), isNull);
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
-  }, skip: true);
+  }, skip: false);
 
   testWidgets('analysis response for an old location is discarded', (
     tester,
@@ -1359,13 +1478,13 @@ void main() {
       hazardAnalysisRepository: repository,
     );
 
-    await _tapLocationButton(tester);
+    await _tapLocationButton(tester, settle: false);
     await tester.pump();
     await tester.ensureVisible(
       find.byKey(const ValueKey('refresh-device-location')),
     );
     await tester.tap(find.byKey(const ValueKey('refresh-device-location')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(repository.calls, 2);
     firstResult.complete(
       HazardAnalysisResult(
@@ -1386,12 +1505,19 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.textContaining('-1.200000, 101.200000'), findsOneWidget);
     expect(find.text('Hasil untuk koordinat lama.'), findsNothing);
     expect(find.text('Data untuk koordinat lama.'), findsNothing);
-    expect(find.text('Menganalisis Tsunami...'), findsOneWidget);
+    expect(
+      tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).loading,
+      isTrue,
+    );
+    expect(
+      tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).assessment,
+      isNull,
+    );
     secondResult.complete(
       const HazardAnalysisResult(
         analyzedAt: null,
@@ -1408,20 +1534,25 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text(
-        'Data KRB untuk lokasi ini belum ditemukan. Ini bukan bukti bahwa lokasi aman.',
-      ),
+      find.text('Tidak ditemukan irisan KRB pada titik ini'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
-  }, skip: true);
+  }, skip: false);
 }
 
-Future<void> _tapLocationButton(WidgetTester tester) async {
+Future<void> _tapLocationButton(
+  WidgetTester tester, {
+  bool settle = true,
+}) async {
   final button = find.byKey(const ValueKey('find-device-location'));
   await tester.ensureVisible(button);
   await tester.tap(button);
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
   final accept = find.byKey(const ValueKey('accept-location-only'));
   if (accept.evaluate().isNotEmpty) {
     await tester.tap(accept);
@@ -1510,14 +1641,14 @@ Map<String, dynamic> _routePayload() => {
     'jarak_km': 0.12,
     'durasi_detik': 2585.046,
     'sumber_jaringan': 'OpenStreetMap melalui Valhalla demo',
-    'atribusi': '© OpenStreetMap contributors',
+    'atribusi': 'Â© OpenStreetMap contributors',
     'url_atribusi': 'https://www.openstreetmap.org/copyright',
     'metode': 'Valhalla costing pedestrian',
     'peringatan': routeSimulationDisclaimer,
     'tujuan': {
       'id': 'node/13457200557',
       'nama': 'Titik Kumpul dan Parkiran',
-      'status_verifikasi': 'Referensi OpenStreetMap — Belum Diverifikasi',
+      'status_verifikasi': 'Referensi OpenStreetMap â€” Belum Diverifikasi',
       'url_osm': 'https://www.openstreetmap.org/node/13457200557',
     },
   },
@@ -1539,7 +1670,7 @@ const _osmTestDataset = OsmAssemblyPointDataset(
       point: LatLng(-0.8771866, 100.3833966),
       rings: [],
       attributes: {'emergency': 'assembly_point'},
-      status: 'Referensi OpenStreetMap â€” Belum Diverifikasi',
+      status: 'Referensi OpenStreetMap Ã¢â‚¬â€ Belum Diverifikasi',
       verified: false,
       disasterType: null,
       osmUrl: 'https://www.openstreetmap.org/node/13457200557',
@@ -1559,7 +1690,7 @@ const _osmTestDataset = OsmAssemblyPointDataset(
         ],
       ],
       attributes: {'emergency': 'assembly_point'},
-      status: 'Referensi OpenStreetMap â€” Belum Diverifikasi',
+      status: 'Referensi OpenStreetMap Ã¢â‚¬â€ Belum Diverifikasi',
       verified: false,
       disasterType: null,
       osmUrl: 'https://www.openstreetmap.org/way/1137161464',

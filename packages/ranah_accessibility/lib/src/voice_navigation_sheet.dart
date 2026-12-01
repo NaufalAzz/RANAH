@@ -2,13 +2,16 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import 'voice_command.dart';
 import 'voice_engine.dart';
+import 'voice_microphone.dart';
 
 Future<VoiceDestination?> showVoiceNavigation(
   BuildContext context, {
   VoiceEngine? engine,
+  bool explainNavigation = false,
 }) => showModalBottomSheet<VoiceDestination>(
   context: context,
   isScrollControlled: true,
@@ -27,13 +30,21 @@ Future<VoiceDestination?> showVoiceNavigation(
         displayColor: Theme.of(context).colorScheme.onSurface,
       ),
     ),
-    child: VoiceNavigationSheet(engine: engine ?? DeviceVoiceEngine()),
+    child: VoiceNavigationSheet(
+      engine: engine ?? DeviceVoiceEngine(),
+      explainNavigation: explainNavigation,
+    ),
   ),
 );
 
 class VoiceNavigationSheet extends StatefulWidget {
-  const VoiceNavigationSheet({required this.engine, super.key});
+  const VoiceNavigationSheet({
+    required this.engine,
+    this.explainNavigation = false,
+    super.key,
+  });
   final VoiceEngine engine;
+  final bool explainNavigation;
 
   @override
   State<VoiceNavigationSheet> createState() => _VoiceNavigationSheetState();
@@ -44,6 +55,8 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
   bool _busy = false;
   bool _listening = false;
   bool _opening = false;
+  bool _captureStarted = false;
+  VoiceMicrophoneState _outcome = VoiceMicrophoneState.idle;
   String _words = '';
   String _message = 'Tekan mikrofon, lalu sebutkan fitur yang ingin dicari.';
   List<VoiceDestination> _choices = [];
@@ -54,7 +67,33 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.explainNavigation) _capture?.addListener(_captureChanged);
   }
+
+  ValueListenable<bool>? get _capture => widget.engine is VoiceCaptureActivity
+      ? (widget.engine as VoiceCaptureActivity).captureActive
+      : null;
+
+  void _captureChanged() {
+    if (!mounted || !_busy || _opening) return;
+    final active = _capture!.value;
+    if (!active && !_captureStarted) return;
+    setState(() {
+      _listening = active;
+      _captureStarted = _captureStarted || active;
+      _message = active
+          ? 'Sedang mendengarkan. Silakan sebutkan nama fitur.'
+          : 'Ucapan diterima. Sedang mencari fitur yang sesuai.';
+    });
+  }
+
+  VoiceMicrophoneState get _micState => _opening
+      ? VoiceMicrophoneState.found
+      : _busy
+      ? (_listening
+            ? VoiceMicrophoneState.listening
+            : VoiceMicrophoneState.processing)
+      : _outcome;
 
   Future<void> _silence() async {
     // Cancellation is best effort on unsupported browsers/platforms.
@@ -75,6 +114,8 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
         _busy = false;
         _listening = false;
         _opening = false;
+        _captureStarted = false;
+        _outcome = VoiceMicrophoneState.idle;
         _choices = [];
         _message = 'Sesi dihentikan. Tekan mikrofon untuk mencoba lagi.';
       });
@@ -92,6 +133,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (widget.explainNavigation) _capture?.removeListener(_captureChanged);
     _session++;
     _timeout?.cancel();
     unawaited(_silence());
@@ -103,6 +145,8 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
     final session = ++_session;
     setState(() {
       _busy = true;
+      _captureStarted = false;
+      _outcome = VoiceMicrophoneState.idle;
       _words = '';
       _choices = [];
       _message = 'Menyiapkan mikrofon. Izinkan akses jika diminta perangkat.';
@@ -131,6 +175,9 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                 _busy = false;
                 _listening = false;
                 _choices = choices;
+                _outcome = choices.isEmpty
+                    ? VoiceMicrophoneState.notFound
+                    : VoiceMicrophoneState.choices;
                 _message = choices.isEmpty
                     ? 'Perintah belum dikenali. Coba ucapkan “panduan” atau “gunung” lagi.'
                     : 'Ada beberapa fitur yang cocok. Pilih yang Anda maksud.';
@@ -141,30 +188,40 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
         onError: (message) {
           if (!mounted || session != _session || _opening) return;
           _cancel();
-          setState(() => _message = message);
+          setState(() {
+            _outcome = VoiceMicrophoneState.error;
+            _message = message;
+          });
         },
         onDone: () {
           if (!mounted || session != _session || _opening) return;
           setState(() {
             _listening = false;
             _busy = false;
+            _outcome = VoiceMicrophoneState.notFound;
             _message = 'Sesi selesai. Tekan mikrofon untuk mencoba lagi.';
           });
         },
       );
       if (!mounted || session != _session || !_busy || _opening) return;
       setState(() {
-        _listening = true;
-        _message = 'Sedang mendengarkan. Silakan sebutkan nama fitur.';
+        _listening = widget.explainNavigation
+            ? (_capture?.value ?? true)
+            : true;
+        _captureStarted = _captureStarted || _listening;
+        _message = _listening
+            ? 'Sedang mendengarkan. Silakan sebutkan nama fitur.'
+            : 'Ucapan diterima. Sedang mencari fitur yang sesuai.';
       });
     } catch (error) {
       if (!mounted || session != _session) return;
       _cancel();
-      setState(
-        () => _message = error is UnsupportedError
+      setState(() {
+        _outcome = VoiceMicrophoneState.error;
+        _message = error is UnsupportedError
             ? error.message ?? 'Pengenalan suara tidak tersedia.'
-            : 'Mikrofon belum dapat digunakan. Periksa izin dan koneksi, atau kembali ke navigasi aplikasi.',
-      );
+            : 'Mikrofon belum dapat digunakan. Periksa izin dan koneksi, atau kembali ke navigasi aplikasi.';
+      });
     }
   }
 
@@ -230,11 +287,11 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'NAVIGASI SUARA',
                         style: TextStyle(
                           color: Color(0xFF9FDCE6),
@@ -243,10 +300,12 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      SizedBox(height: 6),
+                      const SizedBox(height: 6),
                       Text(
-                        'Bicara ke RANAH',
-                        style: TextStyle(
+                        widget.explainNavigation
+                            ? 'Mau buka fitur apa?'
+                            : 'Bicara ke RANAH',
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
@@ -266,41 +325,93 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                 ),
               ],
             ),
+            if (widget.explainNavigation) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Tekan mikrofon, lalu sebutkan tujuan Anda. Misalnya, “buka peta” atau “buka panduan”.',
+                style: TextStyle(color: Color(0xFFC5D6E4), height: 1.5),
+              ),
+            ],
             const SizedBox(height: 26),
-            Center(
-              child: AnimatedContainer(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0x1133C5D3),
-                  border: Border.all(
-                    color: _listening
-                        ? const Color(0xFF8DE5EC)
-                        : const Color(0x554F899F),
-                    width: 2,
-                  ),
-                ),
-                child: Container(
-                  width: 94,
-                  height: 94,
-                  decoration: const BoxDecoration(
+            if (widget.explainNavigation)
+              Center(child: VoiceMicrophone(state: _micState))
+            else
+              Center(
+                child: AnimatedContainer(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF32687C), Color(0xFF253A62)],
+                    color: const Color(0x1133C5D3),
+                    border: Border.all(
+                      color: _listening
+                          ? const Color(0xFF8DE5EC)
+                          : const Color(0x554F899F),
+                      width: 2,
                     ),
                   ),
-                  child: Icon(
-                    _listening ? Icons.mic_rounded : Icons.mic_none_rounded,
-                    size: 48,
-                    color: Colors.white,
+                  child: Container(
+                    width: 94,
+                    height: 94,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF32687C), Color(0xFF253A62)],
+                      ),
+                    ),
+                    child: Icon(
+                      _listening ? Icons.mic_rounded : Icons.mic_none_rounded,
+                      size: 48,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),
-            ),
             const SizedBox(height: 22),
+            if (widget.explainNavigation && _busy) ...[
+              Semantics(
+                key: const ValueKey('voice-activity'),
+                liveRegion: true,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ExcludeSemantics(
+                      child: SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          value: MediaQuery.disableAnimationsOf(context)
+                              ? 1
+                              : null,
+                          strokeWidth: 2.5,
+                          color: const Color(0xFF8DE5EC),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        _opening
+                            ? 'Membuka fitur…'
+                            : _listening
+                            ? (_words.isEmpty
+                                  ? 'Mendengarkan…'
+                                  : 'Mengenali ucapan…')
+                            : _captureStarted
+                            ? 'Mencari fitur…'
+                            : 'Menyiapkan mikrofon…',
+                        style: const TextStyle(
+                          color: Color(0xFF9FDCE6),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
             Semantics(
               liveRegion: true,
               child: Text(

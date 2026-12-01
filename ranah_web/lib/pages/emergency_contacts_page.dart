@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../data/emergency_contacts.dart';
 import '../services/complaint_repository.dart';
@@ -49,6 +50,8 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
   bool _isSubmitting = false;
   bool _consentError = false;
   String? _submissionError;
+  Map<String, String> _fieldErrors = {};
+  bool _isPickingFiles = false;
 
   @override
   void initState() {
@@ -153,6 +156,8 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
                         _consentError = false;
                       }),
                       submissionError: _submissionError,
+                      fieldErrors: _fieldErrors,
+                      isPickingFiles: _isPickingFiles,
                     ),
                   ),
                 ),
@@ -203,6 +208,8 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
   );
 
   Future<void> _pickFiles() async {
+    if (_isPickingFiles || _isSubmitting) return;
+    setState(() => _isPickingFiles = true);
     try {
       final files = await (widget.filePicker ?? pickComplaintFiles)();
       if (mounted && files.isNotEmpty) {
@@ -215,15 +222,20 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
       _showMessage(error.message);
     } catch (_) {
       _showMessage('Foto tidak dapat dibaca. Silakan pilih kembali.');
+    } finally {
+      if (mounted) setState(() => _isPickingFiles = false);
     }
   }
 
   Future<void> _submitComplaint() async {
-    if (_isSubmitting || !(_formKey.currentState?.validate() ?? false)) return;
+    if (_isSubmitting || _isPickingFiles) return;
+    setState(() => _fieldErrors = {});
+    if (!(_formKey.currentState?.validate() ?? false)) return;
     if (!_consented) {
       setState(() => _consentError = true);
       return;
     }
+    FocusScope.of(context).unfocus();
     setState(() {
       _isSubmitting = true;
       _submissionError = null;
@@ -240,6 +252,7 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
         attachments: _selectedFiles,
       );
       if (!mounted) return;
+      _formKey.currentState?.reset();
       setState(() {
         _nameController.clear();
         _phoneController.clear();
@@ -259,6 +272,7 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
           .map((entry) => '${_fieldLabel(entry.key)}: ${entry.value}')
           .join('\n');
       setState(() {
+        _fieldErrors = error.fieldErrors;
         _submissionError = fieldMessages.isEmpty
             ? error.message
             : '${error.message}\n$fieldMessages';
@@ -604,6 +618,8 @@ class _ComplaintForm extends StatelessWidget {
     required this.consentError,
     required this.onConsentChanged,
     required this.submissionError,
+    required this.fieldErrors,
+    required this.isPickingFiles,
   });
 
   final GlobalKey<FormState> formKey;
@@ -621,6 +637,8 @@ class _ComplaintForm extends StatelessWidget {
   final bool consentError;
   final ValueChanged<bool> onConsentChanged;
   final String? submissionError;
+  final Map<String, String> fieldErrors;
+  final bool isPickingFiles;
 
   @override
   Widget build(BuildContext context) => Form(
@@ -643,7 +661,13 @@ class _ComplaintForm extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _label('Nama Pelapor'),
-                      _textField(nameController, hint: 'Masukkan nama pelapor'),
+                      _textField(
+                        nameController,
+                        hint: 'Masukkan nama pelapor',
+                        field: 'nama_pelapor',
+                        label: 'Nama pelapor',
+                        validator: ComplaintValidation.name,
+                      ),
                     ],
                   ),
                 ),
@@ -655,20 +679,11 @@ class _ComplaintForm extends StatelessWidget {
                       _label('Nomor Telepon'),
                       _textField(
                         phoneController,
+                        field: 'nomor_telepon',
+                        label: 'Nomor telepon',
                         hint: 'Masukkan nomor telepon yang dapat dihubungi',
                         keyboardType: TextInputType.phone,
-                        validator: (value) {
-                          final text = (value ?? '').trim();
-                          final digits = text.replaceAll(RegExp(r'\D'), '');
-                          if (digits.length < 8) {
-                            return 'Nomor telepon wajib diisi';
-                          }
-                          if (text.length > 30 ||
-                              !RegExp(r'^[0-9+\s().-]+$').hasMatch(text)) {
-                            return 'Masukkan nomor telepon yang valid';
-                          }
-                          return null;
-                        },
+                        validator: ComplaintValidation.phone,
                       ),
                     ],
                   ),
@@ -679,28 +694,34 @@ class _ComplaintForm extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _label('Pilih Kategori'),
-                      DropdownButtonFormField<String>(
-                        key: const ValueKey('complaint-category'),
-                        initialValue: selectedCategory,
-                        isExpanded: true,
-                        dropdownColor: const Color(0xFF26394D),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                        ),
-                        decoration: _fieldDecoration(
-                          'Pilih kategori pengaduan',
-                        ),
-                        items: [
-                          for (final category in _complaintCategories)
-                            DropdownMenuItem(
-                              value: category,
-                              child: Text(category),
+                      Semantics(
+                        enabled: !isSubmitting,
+                        child: ExcludeFocus(
+                          excluding: isSubmitting,
+                          child: DropdownButtonFormField<String>(
+                            key: const ValueKey('complaint-category'),
+                            initialValue: selectedCategory,
+                            isExpanded: true,
+                            dropdownColor: const Color(0xFF26394D),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
                             ),
-                        ],
-                        onChanged: onCategoryChanged,
-                        validator: (value) =>
-                            value == null ? 'Kategori wajib dipilih' : null,
+                            decoration: _fieldDecoration(
+                              'Pilih kategori pengaduan',
+                            ).copyWith(errorText: fieldErrors['kategori']),
+                            items: [
+                              for (final category in _complaintCategories)
+                                DropdownMenuItem(
+                                  value: category,
+                                  child: Text(category),
+                                ),
+                            ],
+                            onChanged: isSubmitting ? null : onCategoryChanged,
+                            validator: (value) =>
+                                value == null ? 'Kategori wajib dipilih' : null,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -713,6 +734,9 @@ class _ComplaintForm extends StatelessWidget {
                       _label('Lokasi Kejadian'),
                       _textField(
                         locationController,
+                        field: 'lokasi_kejadian',
+                        label: 'Lokasi kejadian',
+                        validator: ComplaintValidation.location,
                         hint: 'Masukkan lokasi kejadian',
                       ),
                     ],
@@ -723,9 +747,13 @@ class _ComplaintForm extends StatelessWidget {
           },
         ),
         _label('Foto Kejadian'),
+        const Text(
+          'Opsional: maksimal 3 foto JPG, PNG, atau WebP, masing-masing 5 MB.',
+          style: TextStyle(color: Color(0xFFCFD7E2), fontSize: 12),
+        ),
         OutlinedButton.icon(
           key: const ValueKey('complaint-pick-files'),
-          onPressed: isSubmitting ? null : onPickFiles,
+          onPressed: isSubmitting || isPickingFiles ? null : onPickFiles,
           icon: const Icon(Icons.attach_file, size: 16),
           label: const Text('Pilih Foto'),
           style: OutlinedButton.styleFrom(
@@ -738,6 +766,10 @@ class _ComplaintForm extends StatelessWidget {
             ),
           ),
         ),
+        for (final entry in fieldErrors.entries.where(
+          (entry) => entry.key.startsWith('media'),
+        ))
+          Text(entry.value, style: const TextStyle(color: Color(0xFFFFA6A6))),
         if (selectedFiles.isNotEmpty) ...[
           const SizedBox(height: RanahSpacing.sm),
           Text(
@@ -748,17 +780,11 @@ class _ComplaintForm extends StatelessWidget {
         _label('Deskripsi Kejadian'),
         _textField(
           descriptionController,
+          field: 'deskripsi',
+          label: 'Deskripsi kejadian',
           hint: 'Jelaskan kejadian yang dilaporkan',
           maxLines: 5,
-          validator: (value) {
-            if ((value ?? '').trim().isEmpty) {
-              return 'Deskripsi kejadian wajib diisi';
-            }
-            if (value!.trim().length < 10) {
-              return 'Deskripsi minimal 10 karakter';
-            }
-            return null;
-          },
+          validator: ComplaintValidation.description,
         ),
         const SizedBox(height: RanahSpacing.sm),
         CheckboxListTile(
@@ -774,12 +800,13 @@ class _ComplaintForm extends StatelessWidget {
             style: TextStyle(color: Color(0xFFD5DDE7), fontSize: 12),
           ),
         ),
-        if (consentError)
-          const Padding(
+        if (consentError || fieldErrors.containsKey('persetujuan'))
+          Padding(
             padding: EdgeInsets.only(left: 12),
             child: Text(
-              'Persetujuan diperlukan sebelum mengirim.',
-              style: TextStyle(color: Color(0xFFFF8585), fontSize: 12),
+              fieldErrors['persetujuan'] ??
+                  'Persetujuan diperlukan sebelum mengirim.',
+              style: const TextStyle(color: Color(0xFFFF8585), fontSize: 12),
             ),
           ),
         if (submissionError != null) ...[
@@ -795,7 +822,7 @@ class _ComplaintForm extends StatelessWidget {
           height: 48,
           child: ElevatedButton(
             key: const ValueKey('complaint-submit'),
-            onPressed: isSubmitting ? null : onSubmit,
+            onPressed: isSubmitting || isPickingFiles ? null : onSubmit,
             style: ElevatedButton.styleFrom(
               backgroundColor: RanahColors.eruption,
               foregroundColor: Colors.white,
@@ -806,13 +833,22 @@ class _ComplaintForm extends StatelessWidget {
               ),
             ),
             child: isSubmitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
+                ? const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: ExcludeSemantics(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 8),
+                      Text('Mengirim laporan...'),
+                    ],
                   )
                 : const Text(
                     'KIRIM LAPORAN',
@@ -842,11 +878,14 @@ class _ComplaintForm extends StatelessWidget {
   Widget _textField(
     TextEditingController controller, {
     required String hint,
+    required String field,
+    required String label,
     TextInputType? keyboardType,
     int maxLines = 1,
     String? Function(String?)? validator,
   }) => TextFormField(
     controller: controller,
+    enabled: !isSubmitting,
     keyboardType: keyboardType,
     maxLines: maxLines,
     validator:
@@ -854,7 +893,25 @@ class _ComplaintForm extends StatelessWidget {
         (value) =>
             (value ?? '').trim().isEmpty ? 'Kolom ini wajib diisi' : null,
     style: const TextStyle(color: Colors.white, fontSize: 16),
-    decoration: _fieldDecoration(hint),
+    decoration: _fieldDecoration(hint).copyWith(
+      suffixIcon: field == 'nomor_telepon'
+          ? const RanahTooltip(
+              iconColor: Color(0xFFCFD7E2),
+              message: 'Gunakan minimal 8 digit. Awali dengan + untuk kode negara; maksimal 30 karakter.',
+            )
+          : field == 'deskripsi'
+          ? const RanahTooltip(
+              iconColor: Color(0xFFCFD7E2),
+              message: 'Jelaskan kejadian dalam 10 sampai 10.000 karakter. Hindari menyertakan data pribadi orang lain.',
+            )
+          : null,
+      labelText: label,
+      labelStyle: const TextStyle(color: Color(0xFFCFD7E2)),
+      floatingLabelStyle: const TextStyle(color: Color(0xFFCFD7E2)),
+      errorText: fieldErrors[field],
+      errorMaxLines: 3,
+      errorStyle: const TextStyle(color: Color(0xFFFFA6A6)),
+    ),
   );
 
   InputDecoration _fieldDecoration(String hint) => InputDecoration(

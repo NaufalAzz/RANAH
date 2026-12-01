@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../theme/ranah_theme.dart';
 
@@ -17,7 +18,7 @@ class RanahBackButton extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
+  Widget build(BuildContext context) => RanahTooltip(
     message: label,
     child: TextButton.icon(
       onPressed: onPressed,
@@ -55,6 +56,9 @@ class RanahBackButton extends StatelessWidget {
 }
 
 class RanahHeader extends StatelessWidget {
+  static const wideHeight = 64.0;
+  static const compactHeight = 72.0;
+
   const RanahHeader({
     required this.selected,
     required this.onSelect,
@@ -92,7 +96,7 @@ class RanahHeader extends StatelessWidget {
   Widget _buildWide(BuildContext context, double width) {
     final navWidth = width < 760 ? 64.0 : 72.0;
     return SizedBox(
-      height: 64,
+      height: wideHeight,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: RanahSpacing.lg),
         child: Row(
@@ -138,7 +142,7 @@ class RanahHeader extends StatelessWidget {
             .clamp(0.0, 240.0)
             .toDouble();
     return SizedBox(
-      height: 72,
+      height: compactHeight,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: RanahSpacing.sm),
         child: SingleChildScrollView(
@@ -174,6 +178,8 @@ class RanahHeader extends StatelessWidget {
 }
 
 class RanahBottomNavigation extends StatelessWidget {
+  static const height = 68.0;
+
   const RanahBottomNavigation({
     required this.selected,
     required this.onSelect,
@@ -194,7 +200,7 @@ class RanahBottomNavigation extends StatelessWidget {
         border: Border(top: BorderSide(color: Color(0x336E6594))),
       ),
       child: SizedBox(
-        height: 68,
+        height: height,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final contentWidth = math.max(constraints.maxWidth, 240.0);
@@ -320,11 +326,13 @@ class _NavigationButton extends StatelessWidget {
       RanahDestination.news => ('Berita', Icons.article_rounded),
       RanahDestination.menu => ('Menu', Icons.menu_rounded),
     };
-    return Semantics(
+    final button = Semantics(
       key: ValueKey('ranah-nav-${destination.name}'),
       button: true,
       selected: selected,
       label: label,
+      excludeSemantics: true,
+      onTap: onPressed,
       child: InkWell(
         onTap: onPressed,
         borderRadius: BorderRadius.circular(RanahRadii.sm),
@@ -361,6 +369,7 @@ class _NavigationButton extends StatelessWidget {
                     Text(
                       label,
                       maxLines: 1,
+                      textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
@@ -380,6 +389,12 @@ class _NavigationButton extends StatelessWidget {
         ),
       ),
     );
+    return destination == RanahDestination.voice
+        ? RanahTooltip(
+            message: 'Buka fitur dengan suara. Misalnya, ucapkan “peta” atau “panduan”.',
+            child: button,
+          )
+        : button;
   }
 }
 
@@ -398,45 +413,56 @@ class _NotificationButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onPressed,
-      isSelected: selected,
-      style: IconButton.styleFrom(
-        backgroundColor: selected ? const Color(0xFF254457) : null,
-        foregroundColor: selected ? const Color(0xFFAFE8E3) : Colors.white,
-      ),
-      tooltip: count == 0
+    return RanahTooltip(
+      message: count == 0
           ? 'Notifikasi gempa'
           : '$count informasi gempa terbaru',
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-      icon: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Icon(Icons.notifications_none_rounded, size: compact ? 21 : 24),
-          if (count > 0)
-            Positioned(
-              right: -3,
-              top: -3,
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: RanahColors.eruption,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  count > 99 ? '99+' : '$count',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    height: 1,
+      child: IconButton(
+        onPressed: onPressed,
+        isSelected: selected,
+        style: IconButton.styleFrom(
+          backgroundColor: selected ? const Color(0xFF254457) : null,
+          foregroundColor: selected ? const Color(0xFFAFE8E3) : Colors.white,
+        ),
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+        icon: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Icon(
+              Icons.notifications_none_rounded,
+              size: compact ? 21 : 24,
+              semanticLabel: count == 0
+                  ? 'Notifikasi gempa'
+                  : '$count informasi gempa terbaru',
+            ),
+            if (count > 0)
+              Positioned(
+                right: -3,
+                top: -3,
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minWidth: 18,
+                    minHeight: 18,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: RanahColors.eruption,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    count > 99 ? '99+' : '$count',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      height: 1,
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

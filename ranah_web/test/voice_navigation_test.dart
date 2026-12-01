@@ -76,7 +76,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('voice-result-guide')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('voice-start')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byKey(const ValueKey('voice-activity')), findsOneWidget);
     engine.result!('tolong saya mau melihat gunung dan peta', true);
     await tester.pumpAndSettle();
     await tester.ensureVisible(
