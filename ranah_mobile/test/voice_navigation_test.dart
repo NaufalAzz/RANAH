@@ -62,7 +62,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('voice-result-guide')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('voice-start')));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
       engine.result!('saya ingin membuka peta dan melihat gunung', true);
       await tester.pumpAndSettle();
       await tester.ensureVisible(

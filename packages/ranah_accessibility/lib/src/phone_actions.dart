@@ -1,0 +1,116 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'phone_number.dart';
+
+Future<void> openPhoneDialer(String input) async {
+  final number = normalizePhoneNumber(input);
+  if (number == null) throw ArgumentError('Nomor telepon tidak valid.');
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    try {
+      await const MethodChannel('ranah/phone_dialer')
+          .invokeMethod<void>('openDialer', {'number': number})
+          .timeout(const Duration(seconds: 5));
+      return;
+    } on MissingPluginException {
+      // Other platforms use their registered tel handler.
+    }
+  }
+  if (!await launchUrl(
+    Uri(scheme: 'tel', path: number),
+  ).timeout(const Duration(seconds: 5))) {
+    throw StateError('Aplikasi telepon tidak tersedia.');
+  }
+}
+
+Future<void> showPhoneFallback(
+  BuildContext context,
+  String number,
+) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    backgroundColor: const Color(0xFF163F60),
+    titleTextStyle: const TextStyle(
+      color: Colors.white,
+      fontSize: 20,
+      fontWeight: FontWeight.w700,
+    ),
+    contentTextStyle: const TextStyle(color: Colors.white, fontSize: 16),
+    title: const Text('Telepon belum dapat dibuka'),
+    content: SelectableText(
+      'Gunakan perangkat telepon untuk menghubungi nomor berikut:\n$number',
+    ),
+    actions: [
+      TextButton(
+        style: TextButton.styleFrom(foregroundColor: const Color(0xFF8DE5EC)),
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Tutup'),
+      ),
+      TextButton(
+        style: TextButton.styleFrom(foregroundColor: const Color(0xFF8DE5EC)),
+        onPressed: () async {
+          await Clipboard.setData(ClipboardData(text: number));
+          if (context.mounted) Navigator.pop(context);
+        },
+        child: const Text('Salin nomor'),
+      ),
+    ],
+  ),
+);
+
+Future<void> confirmContactDial(
+  BuildContext context, {
+  required String name,
+  required List<String> numbers,
+  String source = '',
+  Future<void> Function(String)? dialer,
+}) async {
+  final valid = numbers
+      .map(normalizePhoneNumber)
+      .whereType<String>()
+      .toSet()
+      .toList();
+  final selected = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: const Color(0xFF163F60),
+      titleTextStyle: const TextStyle(
+        color: Colors.white,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+      ),
+      contentTextStyle: const TextStyle(color: Colors.white, fontSize: 16),
+      title: Text('Hubungi $name?'),
+      content: SingleChildScrollView(
+        child: Text(
+          'Aplikasi telepon akan dibuka. Anda menentukan kapan panggilan dimulai.\n\n$source',
+        ),
+      ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: const Color(0xFF8DE5EC)),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        for (final number in valid)
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF8DE5EC),
+              foregroundColor: const Color(0xFF0C2B45),
+            ),
+            onPressed: () => Navigator.pop(context, number),
+            child: Text('Buka Telepon $number'),
+          ),
+      ],
+    ),
+  );
+  if (selected == null || !context.mounted) return;
+  try {
+    await (dialer ?? openPhoneDialer)(selected);
+  } catch (_) {
+    if (context.mounted) await showPhoneFallback(context, selected);
+  }
+}

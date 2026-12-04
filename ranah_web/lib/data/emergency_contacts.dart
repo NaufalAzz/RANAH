@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 class EmergencyContactSample {
   const EmergencyContactSample({
@@ -116,8 +117,9 @@ void updateContactRegion(String? city, String? province) {
       province?.trim().toLowerCase() == 'sumatera barat';
 }
 
-List<EmergencyContactSample> get emergencyContacts =>
-    padangContactRegion.value ? _padangContacts : _nationalContacts;
+List<EmergencyContactSample> get emergencyContacts => padangContactRegion.value
+    ? [..._nationalContacts, ..._padangContacts]
+    : _nationalContacts;
 const _padangContacts = <EmergencyContactSample>[
   EmergencyContactSample(
     id: 'padang-bpbd',
@@ -158,4 +160,40 @@ const _padangContacts = <EmergencyContactSample>[
     sourceUrl: 'https://dinkes.padang.go.id/profil/layanan-pengaduan-warga',
     sourceAccessedAt: '23 November 2026',
   ),
+];
+
+final contactRepository = ContactRepository(
+  builtIns: () => [
+    for (final contact in [..._nationalContacts, ..._padangContacts])
+      RanahContact(
+        id: contact.id,
+        name: contact.name,
+        numbers: contact.dialNumbers,
+        category: _nationalContacts.contains(contact)
+            ? ContactCategory.national
+            : ContactCategory.regional,
+        region: _nationalContacts.contains(contact)
+            ? 'Indonesia'
+            : 'Padang, Sumatera Barat',
+        aliases: [
+          contact.organization,
+          ...switch (contact.id) {
+            'police' => ['polisi'],
+            'medical' => ['ambulans', 'medis'],
+            'fire' => ['pemadam', 'damkar'],
+            'integrated' => ['darurat'],
+            _ => <String>[],
+          },
+        ],
+        source:
+            '${contact.sourceTitle} (${contact.sourceOrganization}), ${contact.sourceAccessedAt}. ${contact.sourceUrl}',
+        verified: contact.numberVerified,
+        builtIn: true,
+      ),
+  ],
+);
+
+List<EmergencyContactSample> get allEmergencyContacts => [
+  ..._nationalContacts,
+  ..._padangContacts,
 ];

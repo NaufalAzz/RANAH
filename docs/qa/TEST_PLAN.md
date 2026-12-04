@@ -106,3 +106,7 @@ Suite awal memiliki 24 tes peta web dan 1 mobile yang dilewati tanpa alasan. Set
 [RUNNING_TESTS.md](RUNNING_TESTS.md) memuat perintah API/web/Flutter dan demonstrasi UI/headed/HTML. [ANDROID_MANUAL_CHECKLIST.md](ANDROID_MANUAL_CHECKLIST.md) memuat checklist fisik yang belum dijalankan. [BUILD_WARNINGS.md](BUILD_WARNINGS.md) memisahkan perbaikan font dari keterbatasan Wasm/TTS. Workflow push/PR lulus actionlint 1.7.7 secara lokal (shellcheck/pyflakes tidak tersedia dan dinonaktifkan); bukti `qa-results/workflow-lint.txt`. Ini belum merupakan hasil CI hosted runner.
 
 HP fisik, browser selain Chromium, izin GPS/telepon/galeri asli, speech engine asli, koneksi live sumber eksternal, deployment, beban paralel banyak pengguna dan eksekusi GitHub Actions memerlukan verifikasi lingkungan masing-masing. Pengujian tidak mengklaim layanan bencana selalu tersedia atau rute merupakan jalur evakuasi terverifikasi.
+
+## Suara dan kontak (4 Desember 2026)
+
+Cakupan tambahan: intent bertipe, navigasi lama/back, koreksi/negasi, CRUD dan alias kontak lokal, kategori nasional+daerah+pribadi, favorit, pemilih kontak opt-in, nomor pendek/panjang/+62, serta konfirmasi target 30 detik. Semua telepon dimock. Lihat [hasil dan batas bukti](VOICE_TEST_RESULTS.md) dan [kontrak implementasi](../voice/README.md). Browser menguji Web Speech palsu; ini bukan benchmark akurasi STT.

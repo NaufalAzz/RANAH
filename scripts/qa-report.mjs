@@ -69,9 +69,11 @@ for (const row of cases) {
   output += `| ${id} | ${escape(row.name)} | ${row.status === 'PASS' ? 'Assertion terpenuhi' : row.status === 'FAIL' ? 'Runner melaporkan kegagalan; lihat artifact' : 'Tidak terverifikasi'} | ${row.status} |\n`;
 }
 output += '\n## Pemeriksaan tambahan\n\nKontras tooltip: putih (#FFFFFF) pada #172742 = 14,94:1. Label/ikon bantuan field: #CFD7E2 pada #304358 = 6,99:1. Keduanya dihitung dengan contrast-check.py pada sesi implementasi.\n';
-const fullRun = existsSync('qa-results/full-run.txt') ? readText('qa-results/full-run.txt') : '';
+const buildLog = existsSync('qa-results/build-web.log') ? 'qa-results/build-web.log' : 'qa-results/full-run.txt';
+const fullRun = existsSync(buildLog) ? readText(buildLog) : '';
 const buildSucceeded = /Built build[\\/]web/.test(fullRun);
-output += `\nBuild JavaScript pada log full-run: ${buildSucceeded ? 'berhasil' : 'belum terkonfirmasi dari log; lihat output build'}. `;
+output += `\nBuild JavaScript pada log ${buildLog}: ${buildSucceeded ? 'berhasil' : 'belum terkonfirmasi dari log; lihat output build'}.`;
+output += '\n\nSuara dan kontak: [hasil, skor dan batas verifikasi](VOICE_TEST_RESULTS.md); [perintah dan arsitektur](../voice/README.md).\n\n';
 output += `Peringatan dry run Wasm/TTS: ${fullRun.includes('invalid_runtime_check_with_js_interop_types') ? 'masih ditemukan' : 'lihat log build untuk verifikasi'}. `;
 output += `Peringatan font Cupertino hilang: ${buildSucceeded && !/Expected to find fonts|Expected fonts/.test(fullRun) ? 'ya pada build ini' : 'belum terkonfirmasi'}. Evaluasi dan batas ada di [BUILD_WARNINGS.md](BUILD_WARNINGS.md).\n`;
 if (existsSync('qa-results/workflow-lint.txt')) output += `\nValidasi statis workflow: ${escape(readText('qa-results/workflow-lint.txt').trim())}. Ini bukan hasil eksekusi GitHub Actions.\n`;

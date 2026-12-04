@@ -4,7 +4,6 @@ import 'package:ranah_accessibility/ranah_accessibility.dart';
 import '../data/emergency_contacts.dart';
 import '../services/complaint_repository.dart';
 import '../theme/ranah_theme.dart';
-import '../utils/emergency_call.dart';
 import '../utils/complaint_file_picker.dart';
 import '../widgets/ranah_full_width_title_background.dart';
 import '../widgets/ranah_header.dart';
@@ -188,18 +187,17 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
                   ),
                 ),
               ),
-              for (var index = 0; index < emergencyContacts.length; index++)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    horizontal,
-                    0,
-                    horizontal,
-                    index == emergencyContacts.length - 1 ? 0 : RanahSpacing.sm,
-                  ),
-                  child: _EmergencyContactCard(
-                    contact: emergencyContacts[index],
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: horizontal),
+                child: ContactManagement(
+                  repository: contactRepository,
+                  builtInBuilder: (context, contact) => _EmergencyContactCard(
+                    contact: allEmergencyContacts.firstWhere(
+                      (c) => c.id == contact.id,
+                    ),
                   ),
                 ),
+              ),
             ],
           ],
         ),
@@ -559,7 +557,13 @@ class _PhoneNumberButton extends StatelessWidget {
     key: ValueKey('call-${contact.id}'),
     onPressed: () {
       if (contact.dialNumbers.length == 1) {
-        callEmergencyNumber(contact.dialNumbers.single);
+        confirmContactDial(
+          context,
+          name: contact.name,
+          numbers: contact.dialNumbers,
+          source:
+              '${contact.sourceTitle} (${contact.sourceOrganization}), ${contact.sourceAccessedAt}. ${contact.sourceUrl}',
+        );
         return;
       }
       showModalBottomSheet<void>(
@@ -578,7 +582,13 @@ class _PhoneNumberButton extends StatelessWidget {
                   leading: const Icon(Icons.call_outlined),
                   onTap: () {
                     Navigator.pop(context);
-                    callEmergencyNumber(number);
+                    confirmContactDial(
+                      context,
+                      name: contact.name,
+                      numbers: [number],
+                      source:
+                          '${contact.sourceTitle} (${contact.sourceOrganization}), ${contact.sourceAccessedAt}. ${contact.sourceUrl}',
+                    );
                   },
                 ),
             ],

@@ -38,7 +38,13 @@ if ($Category -in @('all', 'flutter', 'unit', 'integration')) {
 }
 if ($Category -in @('all', 'build')) {
     Invoke-Check 'ranah_web' {
-        flutter build web --release --dart-define=RANAH_API_BASE_URL=http://127.0.0.1:18000/api
+        Get-Command flutter -ErrorAction Stop | Out-Null
+        $buildErrorPreference = $ErrorActionPreference
+        try {
+            # Windows PowerShell otherwise treats captured native warnings as terminating errors.
+            $ErrorActionPreference = 'Continue'
+            flutter build web --release --dart-define=RANAH_API_BASE_URL=http://127.0.0.1:18000/api 2>&1 | Tee-Object -FilePath (Join-Path $results 'build-web.log')
+        } finally { $ErrorActionPreference = $buildErrorPreference }
     }
 }
 if ($Category -in @('all', 'e2e')) {

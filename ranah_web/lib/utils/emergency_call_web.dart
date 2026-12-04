@@ -1,8 +1,3 @@
-import 'dart:js_interop';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
-@JS('window.location.assign')
-external void _navigateTo(JSString url);
-
-void callEmergencyNumber(String number) {
-  _navigateTo('tel:$number'.toJS);
-}
+Future<void> callEmergencyNumber(String number) => openPhoneDialer(number);

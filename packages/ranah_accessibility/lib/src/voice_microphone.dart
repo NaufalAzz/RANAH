@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 enum VoiceMicrophoneState {
   idle,
@@ -11,9 +12,10 @@ enum VoiceMicrophoneState {
 }
 
 class VoiceMicrophone extends StatefulWidget {
-  const VoiceMicrophone({required this.state, super.key});
+  const VoiceMicrophone({required this.state, this.soundLevel, super.key});
 
   final VoiceMicrophoneState state;
+  final ValueListenable<double?>? soundLevel;
 
   @override
   State<VoiceMicrophone> createState() => _VoiceMicrophoneState();
@@ -86,7 +88,11 @@ class _VoiceMicrophoneState extends State<VoiceMicrophone>
               Positioned.fill(
                 child: CustomPaint(
                   key: const ValueKey('voice-ripples'),
-                  painter: _VoiceRipplePainter(_waves, color),
+                  painter: _VoiceRipplePainter(
+                    _waves,
+                    color,
+                    widget.soundLevel,
+                  ),
                 ),
               ),
             AnimatedContainer(
@@ -137,17 +143,26 @@ class _VoiceMicrophoneState extends State<VoiceMicrophone>
 }
 
 class _VoiceRipplePainter extends CustomPainter {
-  _VoiceRipplePainter(this.animation, this.color) : super(repaint: animation);
+  _VoiceRipplePainter(this.animation, this.color, this.soundLevel)
+    : super(
+        repaint: Listenable.merge([
+          animation,
+          if (soundLevel != null) soundLevel,
+        ]),
+      );
 
   final Animation<double> animation;
   final Color color;
+  final ValueListenable<double?>? soundLevel;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     for (var ring = 0; ring < 3; ring++) {
       final phase = (animation.value + ring / 3) % 1;
-      final radius = size.shortestSide * (.31 + .17 * phase);
+      final level = soundLevel?.value;
+      final strength = level == null ? 1.0 : ((level + 2) / 12).clamp(.2, 1.0);
+      final radius = size.shortestSide * (.31 + .17 * phase * strength);
       canvas.drawCircle(
         center,
         radius,
@@ -161,5 +176,7 @@ class _VoiceRipplePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _VoiceRipplePainter oldDelegate) =>
-      oldDelegate.animation != animation || oldDelegate.color != color;
+      oldDelegate.animation != animation ||
+      oldDelegate.color != color ||
+      oldDelegate.soundLevel != soundLevel;
 }

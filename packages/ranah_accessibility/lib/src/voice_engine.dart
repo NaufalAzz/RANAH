@@ -17,9 +17,22 @@ abstract interface class VoiceCaptureActivity {
   ValueListenable<bool> get captureActive;
 }
 
+abstract interface class VoiceCaptureLevel {
+  ValueListenable<double?> get soundLevel;
+}
+
+abstract interface class VoiceRecognitionConfidence {
+  ValueListenable<double?> get confidence;
+}
+
 /// SpeechToText initializes once per process. Forward callbacks to the current
 /// sheet so subsequent openings do not retain callbacks into disposed widgets.
-class DeviceVoiceEngine implements VoiceEngine, VoiceCaptureActivity {
+class DeviceVoiceEngine
+    implements
+        VoiceEngine,
+        VoiceCaptureActivity,
+        VoiceCaptureLevel,
+        VoiceRecognitionConfidence {
   DeviceVoiceEngine._();
   static final DeviceVoiceEngine _instance = DeviceVoiceEngine._();
   factory DeviceVoiceEngine() => _instance;
@@ -27,6 +40,10 @@ class DeviceVoiceEngine implements VoiceEngine, VoiceCaptureActivity {
   final _speech = SpeechToText();
   @override
   final ValueNotifier<bool> captureActive = ValueNotifier<bool>(false);
+  @override
+  final ValueNotifier<double?> soundLevel = ValueNotifier<double?>(null);
+  @override
+  final ValueNotifier<double?> confidence = ValueNotifier<double?>(null);
   FlutterTts? _tts;
   int _ttsGeneration = 0;
   void Function(String, bool)? _onText;
@@ -40,6 +57,7 @@ class DeviceVoiceEngine implements VoiceEngine, VoiceCaptureActivity {
     required void Function() onDone,
   }) async {
     _onText = onText;
+    confidence.value = null;
     _onError = onError;
     _onDone = onDone;
     final available = await _speech.initialize(
@@ -83,8 +101,14 @@ class DeviceVoiceEngine implements VoiceEngine, VoiceCaptureActivity {
       localeId = indonesian.first.localeId;
     }
     await _speech.listen(
-      onResult: (result) =>
-          _onText?.call(result.recognizedWords, result.finalResult),
+      onSoundLevelChange: (level) {
+        if (_onText == onText) soundLevel.value = level;
+      },
+      onResult: (result) {
+        if (_onText != onText) return;
+        confidence.value = result.confidence > 0 ? result.confidence : null;
+        _onText?.call(result.recognizedWords, result.finalResult);
+      },
       listenOptions: SpeechListenOptions(
         localeId: localeId,
         listenFor: const Duration(seconds: 30),
@@ -102,7 +126,8 @@ class DeviceVoiceEngine implements VoiceEngine, VoiceCaptureActivity {
     _onError = null;
     _onDone = null;
     captureActive.value = false;
-    await _speech.cancel();
+    soundLevel.value = null;
+    await _speech.cancel().timeout(const Duration(seconds: 2));
   }
 
   @override
@@ -123,6 +148,6 @@ class DeviceVoiceEngine implements VoiceEngine, VoiceCaptureActivity {
   @override
   Future<void> stopSpeaking() async {
     _ttsGeneration++;
-    await _tts?.stop();
+    await _tts?.stop().timeout(const Duration(seconds: 2));
   }
 }

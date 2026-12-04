@@ -4,6 +4,7 @@ import 'package:ranah_accessibility/ranah_accessibility.dart';
 import 'package:flutter/material.dart';
 
 import '../data/home_stories.dart';
+import '../data/emergency_contacts.dart';
 import '../services/browser_geolocation.dart';
 import '../services/news_repository.dart';
 import '../models/gunung_data.dart';
@@ -72,6 +73,7 @@ class RanahShell extends StatefulWidget {
 
 class _RanahShellState extends State<RanahShell> {
   late _Page _page;
+  final List<_Page> _voiceHistory = [];
   _Page _reportReturnPage = _Page.map;
   _Page _storyReturnPage = _Page.home;
   _Page _mitigationReturnPage = _Page.home;
@@ -191,10 +193,23 @@ class _RanahShellState extends State<RanahShell> {
     super.dispose();
   }
 
+  void _setPage(_Page next) {
+    if (_page != next) _voiceHistory.add(_page);
+    _page = next;
+  }
+
+  void _voiceGoBack() {
+    if (!mounted) return;
+    setState(() {
+      _menuOpen = false;
+      _page = _voiceHistory.isEmpty ? _Page.home : _voiceHistory.removeLast();
+    });
+  }
+
   void _navigate(_Page page) {
     setState(() {
       if (page == _Page.map) _mapEverOpened = true;
-      _page = page;
+      _setPage(page);
       _menuOpen = false;
     });
   }
@@ -203,7 +218,7 @@ class _RanahShellState extends State<RanahShell> {
     setState(() {
       _selectedVolcano = volcano;
       _reportReturnPage = returnPage;
-      _page = _Page.volcanoReport;
+      _setPage(_Page.volcanoReport);
       _menuOpen = false;
     });
   }
@@ -212,7 +227,7 @@ class _RanahShellState extends State<RanahShell> {
     setState(() {
       _selectedStory = story;
       _storyReturnPage = returnPage;
-      _page = _Page.story;
+      _setPage(_Page.story);
       _menuOpen = false;
     });
   }
@@ -220,7 +235,7 @@ class _RanahShellState extends State<RanahShell> {
   void _openMitigationGuide() {
     setState(() {
       _mitigationReturnPage = _page;
-      _page = _Page.mitigation;
+      _setPage(_Page.mitigation);
       _menuOpen = false;
     });
   }
@@ -231,7 +246,7 @@ class _RanahShellState extends State<RanahShell> {
       if (_page != _Page.notifications) {
         _notificationsReturnPage = _page;
       }
-      _page = _Page.notifications;
+      _setPage(_Page.notifications);
       _menuOpen = false;
     });
   }
@@ -240,7 +255,7 @@ class _RanahShellState extends State<RanahShell> {
     if (!_gunungLoaded && !_gunungLoading) _loadGunung();
     setState(() {
       _activityReturnPage = returnPage;
-      _page = _Page.activity;
+      _setPage(_Page.activity);
       _menuOpen = false;
     });
   }
@@ -248,7 +263,7 @@ class _RanahShellState extends State<RanahShell> {
   void _openContacts() {
     setState(() {
       _contactsReturnPage = _page;
-      _page = _Page.contact;
+      _setPage(_Page.contact);
       _menuOpen = false;
     });
   }
@@ -271,6 +286,8 @@ class _RanahShellState extends State<RanahShell> {
         context,
         engine: widget.voiceEngine,
         explainNavigation: true,
+        contacts: contactRepository,
+        onGoBack: _voiceGoBack,
       );
     } finally {
       widget.onVoiceVisibilityChanged?.call(false);

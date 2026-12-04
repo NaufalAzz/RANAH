@@ -51,3 +51,7 @@ Tes yang dilewati dan batas perangkat/platform dicatat terpisah pada `TEST_RESUL
 Finalisasi peta mempertahankan gaya, warna, ikon dan hierarki yang ada. Perbaikan legenda hanya memberi batas Flexible agar teks membungkus pada lebar 360 piksel dengan skala 170%; tidak mengecilkan skala aksesibilitas atau menyembunyikan error layout. Tes ukuran besar yang semula menemukan overflow tetap aktif. Tooltip dan validasi tetap masuk regresi penuh; TalkBack dan sentuhan HP fisik masih memerlukan [checklist Android](ANDROID_MANUAL_CHECKLIST.md).
 
 Pengujian browser juga memperketat helper input: gulir canvas, pastikan field fokus, ketik, dan pastikan nilai sebelum melanjutkan. Kegagalan awal tetap disimpan sebagai bukti investigasi; status akhir mengacu pada eksekusi ulang di TEST_RESULTS.md.
+
+## Kontak dan suara
+
+Kontrol favorit, salin, edit, hapus, dan tutup panel memiliki nama/tooltip spesifik terhadap kontak. Form menggunakan label tetap dan error teks. Status pencarian/konfirmasi memakai live region. Animasi mikrofon menghormati reduced motion; level engine jika tersedia hanya memodulasi indikator, bukan meter dB. Tes 320px/200% dan browser emulasi tidak menggantikan TalkBack/VoiceOver fisik.

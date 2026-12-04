@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../models/emergency_contact.dart';
 
@@ -102,8 +103,9 @@ void updateContactRegion(String? city, String? province) {
       province?.trim().toLowerCase() == 'sumatera barat';
 }
 
-List<EmergencyContact> get sampleEmergencyContacts =>
-    padangContactRegion.value ? _padangContacts : _nationalContacts;
+List<EmergencyContact> get sampleEmergencyContacts => padangContactRegion.value
+    ? [..._nationalContacts, ..._padangContacts]
+    : _nationalContacts;
 const _padangContacts = <EmergencyContact>[
   EmergencyContact(
     id: 'padang-bpbd',
@@ -144,4 +146,40 @@ const _padangContacts = <EmergencyContact>[
     sourceUrl: 'https://dinkes.padang.go.id/profil/layanan-pengaduan-warga',
     sourceAccessedAt: '23 November 2026',
   ),
+];
+
+final contactRepository = ContactRepository(
+  builtIns: () => [
+    for (final contact in [..._nationalContacts, ..._padangContacts])
+      RanahContact(
+        id: contact.id,
+        name: contact.name,
+        numbers: contact.dialNumbers,
+        category: _nationalContacts.contains(contact)
+            ? ContactCategory.national
+            : ContactCategory.regional,
+        region: _nationalContacts.contains(contact)
+            ? 'Indonesia'
+            : 'Padang, Sumatera Barat',
+        aliases: [
+          contact.organization,
+          ...switch (contact.id) {
+            'police' => ['polisi'],
+            'medical' => ['ambulans', 'medis'],
+            'fire' => ['pemadam', 'damkar'],
+            'integrated' => ['darurat'],
+            _ => <String>[],
+          },
+        ],
+        source:
+            '${contact.sourceTitle} (${contact.sourceOrganization}), ${contact.sourceAccessedAt}. ${contact.sourceUrl}',
+        verified: contact.numberVerified,
+        builtIn: true,
+      ),
+  ],
+);
+
+List<EmergencyContact> get allEmergencyContacts => [
+  ..._nationalContacts,
+  ..._padangContacts,
 ];

@@ -56,3 +56,7 @@ Tes PHPUnit dan E2E tetap menjalankan migration pada database pengujian masing-m
 ## Proses peta dan Siaga
 
 Geolokasi tetap diminta lewat aksi pengguna; koordinat tidak valid ditolak. Alamat dan analisis memakai generation untuk mengabaikan respons lokasi lama. Analisis Siaga web/mobile kini memiliki timeout 40 detik; gagal atau timeout menghasilkan assessment unknown, tidak menyatakan aman, dan tidak menampilkan detail exception internal. Refresh eksplisit web menjalankan analisis baru meskipun koordinat sama. Tombol retry alamat tidak meminta GPS lagi. Lokasi tidak memicu routing/OSM pada alur Siaga aktif; tes legacy yang mengharapkan perilaku itu tetap SKIP dengan alasan terdokumentasi, bukan PASS. Lihat [audit peta](MAP_SKIP_AUDIT.md) dan [hasil runner](TEST_RESULTS.md).
+
+## Suara dan nomor kontak
+
+Nomor hanya menerima digit dan pemisah tampilan yang didokumentasikan; awalan 0/+62 tidak dikonversi. Bentuk akhir 3?15 digit atau + dengan 8?15 digit (digit awal 1?9). Ini validasi sintaks, bukan bukti nomor aktif. Aturan Dart/Kotlin disamakan. Nama wajib, alias terbatas, kategori tambahan hanya pribadi/daerah; tambahan pengguna tidak dapat memperoleh penanda resmi terverifikasi. Konfirmasi suara harus final, terikat nama+ID+nomor, berlaku 30 detik, dan sekali konsumsi. Data kontak rusak/gagal tulis tidak ditimpa diam-diam. [Rincian](../voice/README.md).

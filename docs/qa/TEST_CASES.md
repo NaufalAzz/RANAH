@@ -53,3 +53,25 @@ Hasil aktual per test berada pada `TEST_RESULTS.md`, dibangkitkan dari runner. T
 Suite lama tetap menjadi bagian regresi. Semua test memiliki assertion hasil; tidak hanya memeriksa bahwa halaman dapat dibuka. Untuk kasus E2E respons buatan, hasil tidak dianggap bukti ketersediaan layanan eksternal. Untuk login/logout dan CRUD admin sebenarnya, hasilnya belum terverifikasi karena endpoint belum tersedia.
 
 Audit setiap 25 SKIP awal ada di [MAP_SKIP_AUDIT.md](MAP_SKIP_AUDIT.md): 15 aktif kembali dan 10 legacy tetap dilewati. Checklist kasus Android fisik A01–A21 ada di [ANDROID_MANUAL_CHECKLIST.md](ANDROID_MANUAL_CHECKLIST.md), semuanya belum dieksekusi. Cara demo dan eksekusi ada di [RUNNING_TESTS.md](RUNNING_TESTS.md).
+
+## Tambahan suara/kontak
+
+| ID | Input/aksi | Expected |
+| --- | --- | --- |
+| V01 | aktivitas gunung | Satu tujuan Aktivitas |
+| V02 | bukan peta, buka berita / tidak perlu berita, buka peta | Mengikuti koreksi eksplisit |
+| V03 | batalkan peta / batal | Tidak membuka tujuan; pending call dihapus |
+| V04 | telepon mama (alias tersimpan) | Menampilkan nama+nomor; belum ada request dialer |
+| V05 | ya telepon (parsial, lalu final) | Parsial tidak bertindak; final mengonsumsi request sekali |
+| V06 | nama sama / nomor lebih dari satu | Pilihan eksplisit; tidak memilih otomatis |
+| V07 | tunggu 30 detik / tutup panel / ganti nomor kontak | Konfirmasi lama tidak dapat digunakan |
+| V08 | cancel/stop/TTS Future tidak selesai | Batas tunggu; tidak merekam ulang jika audio belum bisa dihentikan |
+| V09 | simpan pribadi/daerah, restart, cari alias | Data lokal tersedia; tambahan tidak terverifikasi resmi |
+| V10 | owner berbeda / write gagal / JSON rusak | Data terisolasi namespace; tidak menimpa data lama |
+| V11 | 117, nomor rumah/HP, +62, internasional / karakter perintah | Format yang didukung dinormalisasi; URI/USSD/injeksi ditolak |
+| V12 | dialer error | Nomor tampil dan dapat disalin; tidak mengklaim tersambung |
+| V13 | 320px/teks 200%, reduced motion | Kontrol dapat dijangkau dan gerakan berkurang |
+| QA-V01 | CRUD saat offline lalu muat ulang web, cari alias | Persist lokal tanpa upload isi kontak |
+| QA-V02 | Web Speech palsu, partial/final, konfirmasi | Tepat satu URI tel yang dicegat, tanpa telepon nyata |
+
+Assertion rinci berada pada test baru paket bersama dan tests/e2e/voice-contacts.spec.js. Hasil aktual: [VOICE_TEST_RESULTS.md](VOICE_TEST_RESULTS.md).

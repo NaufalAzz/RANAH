@@ -384,7 +384,11 @@ void main() {
     expect(find.text('118 / 119'), findsOneWidget);
     expect(find.text('110'), findsOneWidget);
     expect(find.text('113'), findsOneWidget);
-    expect(find.text('112'), findsOneWidget);
+    expect(find.text('112'), findsNWidgets(2));
+    expect(
+      find.byKey(const ValueKey('emergency-contact-padang-bpbd')),
+      findsOneWidget,
+    );
     expect(
       find.text('Ketersediaan layanan 112 bergantung pada wilayah.'),
       findsOneWidget,
@@ -396,10 +400,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pilih nomor layanan medis'), findsOneWidget);
     expect(find.text('118'), findsOneWidget);
-    expect(find.text('119'), findsOneWidget);
-    await tester.tap(find.text('119'));
+    expect(
+      find.descendant(of: find.byType(BottomSheet), matching: find.text('119')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(of: find.byType(BottomSheet), matching: find.text('119')),
+    );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+
+    expect(find.text('Hubungi Darurat Medis / Ambulans?'), findsOneWidget);
+    expect(find.text('Buka Telepon 119'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();

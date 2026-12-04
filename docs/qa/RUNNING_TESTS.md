@@ -85,3 +85,11 @@ Dokumentasi resmi: [UI Mode](https://playwright.dev/docs/test-ui-mode), [webServ
 `.github/workflows/qa.yml` memiliki trigger push dan pull_request, permission contents:read, satu job Ubuntu, instalasi PHP/SQLite/GD, Node, Flutter, Composer/npm/Chromium, serta `pwsh ./scripts/qa.ps1`. APP_KEY dibuat sementara. Artifact diunggah dengan `if: always()` termasuk jika pengujian gagal: hasil XML/JSON/JSONL, TEST_RESULTS.md yang dihasilkan runner, HTML, serta trace/screenshot kegagalan.
 
 Validasi statis workflow lokal berbeda dari eksekusi hosted runner. Setelah push/PR, buka tab Actions → RANAH QA, periksa seluruh step, unduh artifact `qa-results`, lalu catat URL run, commit SHA, waktu, dan hasil. Eksekusi GitHub belum diuji pada sesi ini; jangan menyebut CI PASS sebelum ada run tersebut.
+
+## Suara dan kontak
+
+Dari packages/ranah_accessibility jalankan `flutter test --no-pub test/voice_intent_test.dart test/contact_repository_test.dart test/phone_number_test.dart test/voice_contact_flow_test.dart test/contact_management_test.dart`. Jalankan `flutter analyze --no-pub` dan suite penuh dari masing-masing direktori paket/aplikasi, bukan root monorepo yang berisi artefak Dart di qa-results.
+
+Dari root, `npx playwright test tests/e2e/voice-contacts.spec.js` memakai build web QA terbaru. `npm run test:e2e:ui`, `npm run test:e2e:headed`, dan `npm run test:e2e:report` tetap tersedia. Mock layanan suara serta intersepsi tel wajib dipertahankan untuk demo otomatis; jangan menggantinya dengan panggilan darurat nyata. Hasil dan batas benchmark ada di [VOICE_TEST_RESULTS.md](VOICE_TEST_RESULTS.md).
+
+Kompilasi Kotlin saja dapat diperiksa dari ranah_mobile/android dengan `.\gradlew.bat :app:compileDebugKotlin --offline --no-daemon '-Dorg.gradle.jvmargs=-Xmx1536m'` memakai JDK Android Studio yang sesuai. Pemeriksaan ini tidak membangun/menguji iOS dan tidak membuktikan dialer HP bekerja. Setelah perubahan Kotlin/Swift, hentikan lalu jalankan ulang aplikasi; hot reload tidak memperbarui kode native.

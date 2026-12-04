@@ -5,6 +5,8 @@ import '../services/mobile_location_provider.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../pages/mitigation_page.dart';
+import '../data/sample_emergency_contacts.dart';
+import '../services/phone_dialer.dart';
 import '../pages/contact_complaint_page.dart';
 
 import 'package:flutter/material.dart';
@@ -137,8 +139,24 @@ class _MainShellState extends State<MainShell> {
     super.dispose();
   }
 
+  final List<int> _voiceTabHistory = [];
+
+  void _voiceGoBack() {
+    if (!mounted) return;
+    setState(() {
+      if (_showingNotifications) {
+        _showingNotifications = false;
+      } else {
+        _selectedIndex = _voiceTabHistory.isEmpty
+            ? 0
+            : _voiceTabHistory.removeLast();
+      }
+    });
+  }
+
   void _openTab(int index) {
     setState(() {
+      if (_selectedIndex != index) _voiceTabHistory.add(_selectedIndex);
       _selectedIndex = index;
       _showingNotifications = false;
     });
@@ -161,6 +179,9 @@ class _MainShellState extends State<MainShell> {
     final destination = await showVoiceNavigation(
       context,
       engine: widget.voiceEngine,
+      contacts: contactRepository,
+      dialer: PhoneDialer().openDialer,
+      onGoBack: _voiceGoBack,
     );
     if (!mounted || destination == null) return;
     switch (destination) {

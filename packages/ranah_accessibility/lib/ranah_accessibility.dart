@@ -1,4 +1,9 @@
 export 'src/emergency_contacts_card.dart';
+export 'src/phone_number.dart';
+export 'src/phone_actions.dart';
+export 'src/contact_repository.dart';
+export 'src/contact_management.dart';
+export 'src/voice_call_request.dart';
 export 'src/voice_command.dart';
 export 'src/voice_engine.dart';
 export 'src/voice_microphone.dart';

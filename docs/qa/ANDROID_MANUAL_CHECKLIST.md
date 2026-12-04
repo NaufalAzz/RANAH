@@ -77,3 +77,23 @@ Semua baris berstatus **BELUM DIUJI**. Isi Actual result, PASS/FAIL/BLOCKED, dan
 | A21 | Uji browser HP melalui LAN dan USB/HTTPS secara terpisah | Catat CORS/HTTP/secure-context aktual; jangan menyamakan kegagalan konfigurasi dengan GPS perangkat | BELUM DIUJI |
 
 Hentikan server dengan Ctrl+C sesudah tes. Simpan log pengujian dan run ID; hapus port forwarding khusus tes dengan `adb reverse --remove tcp:18000` dan `adb reverse --remove tcp:18080` bila sudah tidak diperlukan. Tidak ada record aplikasi utama yang perlu dihapus.
+
+## Suara dan kontak tambahan (belum diuji pada HP)
+
+Gunakan kontak pribadi milik penguji yang bersedia. Untuk nomor darurat, batalkan sebelum membuka dialer; jangan tekan panggil.
+
+| ID | Pemeriksaan | Expected | Status |
+| --- | --- | --- | --- |
+| V-A01 | Tambah/edit/hapus pribadi dan bantuan daerah, alias, favorit | Tersimpan lokal; label tambahan tidak resmi | BELUM DIUJI |
+| V-A02 | Mode pesawat setelah aplikasi terbuka, cari alias, restart aplikasi | Kontak lokal tersedia; catat STT offline secara terpisah | BELUM DIUJI |
+| V-A03 | Pilih satu kontak perangkat, batal lalu pilih/simpan | Hanya pilihan opt-in; tidak membaca massal atau upload | BELUM DIUJI |
+| V-A04 | Telepon mama, ya telepon; periksa nomor dialer | Target benar; hanya ACTION_DIAL, tidak otomatis tersambung | BELUM DIUJI |
+| V-A05 | Ucapkan batal, tunggu 30 detik, tutup panel, callback terlambat | Tidak ada pembukaan dialer oleh request lama | BELUM DIUJI |
+| V-A06 | Nama sama dan beberapa nomor | Pilihan tujuan eksplisit | BELUM DIUJI |
+| V-A07 | Nomor pendek/rumah/HP/+62 | Normalisasi tidak mengubah tujuan; gunakan mock untuk darurat | BELUM DIUJI |
+| V-A08 | Izin ditolak, jaringan putus, bahasa/voice tidak tersedia | Error jujur dan tombol manual; tidak macet | BELUM DIUJI |
+| V-A09 | TTS membacakan target, lalu konfirmasi | TTS tidak masuk kembali sebagai perintah | BELUM DIUJI |
+| V-A10 | TalkBack, keyboard, teks 200%, reduced motion | Nama/status terbaca dan kontrol terjangkau | BELUM DIUJI |
+| V-A11 | Browser HP via HTTP LAN vs HTTPS/localhost | Catat secure-context dan dukungan picker/mikrofon; jangan klaim semua browser mendukung | BELUM DIUJI |
+
+Tidak ada benchmark audio nyata yang dijalankan. [Protokol dan hasil](VOICE_TEST_RESULTS.md).

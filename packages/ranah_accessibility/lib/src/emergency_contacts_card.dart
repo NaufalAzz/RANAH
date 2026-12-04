@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'phone_actions.dart';
 
 class QuickEmergencyContact {
   const QuickEmergencyContact({
@@ -31,46 +31,13 @@ class EmergencyContactsCard extends StatelessWidget {
     BuildContext context,
     QuickEmergencyContact contact,
   ) async {
-    final number = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Hubungi ${contact.name}?'),
-        content: SingleChildScrollView(
-          child: Text(
-            'Aplikasi telepon akan dibuka. Anda menentukan kapan panggilan dimulai.\n\n${contact.source}',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          for (final number in contact.numbers)
-            if (RegExp(r'^\d{3,5}$').hasMatch(number))
-              FilledButton(
-                onPressed: () => Navigator.pop(context, number),
-                child: Text('Buka Telepon $number'),
-              ),
-        ],
-      ),
+    await confirmContactDial(
+      context,
+      name: contact.name,
+      numbers: contact.numbers,
+      source: contact.source,
+      dialer: openDialer,
     );
-    if (number == null || !context.mounted) return;
-    try {
-      if (openDialer != null) {
-        await openDialer!(number);
-      } else if (!await launchUrl(Uri(scheme: 'tel', path: number))) {
-        throw StateError('Dialer unavailable');
-      }
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Telepon tidak dapat dibuka. Hubungi ${contact.name} di $number melalui perangkat telepon.',
-          ),
-        ),
-      );
-    }
   }
 
   @override

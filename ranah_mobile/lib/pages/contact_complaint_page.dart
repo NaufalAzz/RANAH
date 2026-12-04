@@ -116,14 +116,8 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
     if (selectedNumber == null || !mounted) return;
     try {
       await _phoneDialer.openDialer(selectedNumber);
-    } on MissingPluginException {
-      _showMessage(
-        'Aplikasi Telepon hanya dapat dibuka dari perangkat Android.',
-      );
-    } on PlatformException catch (error) {
-      _showMessage(error.message ?? 'Aplikasi Telepon tidak dapat dibuka.');
-    } on ArgumentError {
-      _showMessage('Nomor telepon tidak valid.');
+    } catch (_) {
+      if (mounted) await showPhoneFallback(context, selectedNumber);
     }
   }
 
@@ -505,13 +499,19 @@ class _EmergencyContactList extends StatelessWidget {
             ),
           ),
         ),
-        for (final contact in sampleEmergencyContacts) ...[
-          _EmergencyContactCard(
-            contact: contact,
-            onTap: () => onContactTap(contact),
-          ),
-          const SizedBox(height: 8),
-        ],
+        ContactManagement(
+          repository: contactRepository,
+          dialer: PhoneDialer().openDialer,
+          builtInBuilder: (context, contact) {
+            final original = allEmergencyContacts.firstWhere(
+              (c) => c.id == contact.id,
+            );
+            return _EmergencyContactCard(
+              contact: original,
+              onTap: () => onContactTap(original),
+            );
+          },
+        ),
       ],
     );
   }
