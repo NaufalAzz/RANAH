@@ -57,7 +57,7 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   DeviceLocationFix? _sharedLocation;
   Timer? _newsTimer;
   Timer? _notificationTimer;
@@ -78,6 +78,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _newsRepository = widget.newsRepository ?? NewsRepository();
     _notificationsRepository =
         widget.notificationsRepository ?? NotificationsRepository();
@@ -133,10 +134,21 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    contactRepository.lock();
     _newsTimer?.cancel();
     _notificationTimer?.cancel();
     _internetStatusMonitor.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      contactRepository.lock();
+    }
   }
 
   final List<int> _voiceTabHistory = [];
@@ -167,6 +179,10 @@ class _MainShellState extends State<MainShell> {
       RanahPageRoute<void>(
         context: context,
         builder: (_) => ContactComplaintPage(
+          onOpenPrivacy: () {
+            Navigator.of(context).pop();
+            _openTab(3);
+          },
           onBack: () => Navigator.of(context).pop(),
           complaintApi: widget.complaintApi,
           mediaPicker: widget.mediaPicker,
@@ -181,6 +197,7 @@ class _MainShellState extends State<MainShell> {
       engine: widget.voiceEngine,
       contacts: contactRepository,
       dialer: PhoneDialer().openDialer,
+      directCalls: DirectVoiceCall.instance,
       onGoBack: _voiceGoBack,
     );
     if (!mounted || destination == null) return;

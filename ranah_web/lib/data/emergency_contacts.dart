@@ -163,6 +163,7 @@ const _padangContacts = <EmergencyContactSample>[
 ];
 
 final contactRepository = ContactRepository(
+  storage: LocalContactStorage(),
   builtIns: () => [
     for (final contact in [..._nationalContacts, ..._padangContacts])
       RanahContact(

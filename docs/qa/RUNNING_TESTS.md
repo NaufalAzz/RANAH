@@ -1,5 +1,7 @@
 # Menjalankan dan mendemonstrasikan QA
 
+Privasi kontak: jalankan `flutter test --no-pub test/contact_privacy_test.dart` dari `packages/ranah_accessibility`, lalu `npx playwright test tests/e2e/contact-privacy.spec.js` dari root setelah build web QA. Seluruh regresi tetap melalui `scripts/qa.ps1 -Category all`. Tes memakai penyimpanan fixture, profil browser terisolasi dan mock telepon; jangan arahkan tes ke data kontak produksi. Panduan keamanan dan pemeriksaan fisik: [CONTACT_PRIVACY](../voice/CONTACT_PRIVACY.md).
+
 Gunakan PHP 8.3, Composer, Flutter 3.47.2, Node 22+, dan PowerShell (Windows) atau pwsh (Linux/macOS). Jalankan `composer install` dalam `ranah-api`, lalu `npm ci` dan `npx playwright install chromium` dari root. Pada Linux runner gunakan `npx playwright install --with-deps chromium`.
 
 ## Seluruh pemeriksaan
@@ -93,3 +95,17 @@ Dari packages/ranah_accessibility jalankan `flutter test --no-pub test/voice_int
 Dari root, `npx playwright test tests/e2e/voice-contacts.spec.js` memakai build web QA terbaru. `npm run test:e2e:ui`, `npm run test:e2e:headed`, dan `npm run test:e2e:report` tetap tersedia. Mock layanan suara serta intersepsi tel wajib dipertahankan untuk demo otomatis; jangan menggantinya dengan panggilan darurat nyata. Hasil dan batas benchmark ada di [VOICE_TEST_RESULTS.md](VOICE_TEST_RESULTS.md).
 
 Kompilasi Kotlin saja dapat diperiksa dari ranah_mobile/android dengan `.\gradlew.bat :app:compileDebugKotlin --offline --no-daemon '-Dorg.gradle.jvmargs=-Xmx1536m'` memakai JDK Android Studio yang sesuai. Pemeriksaan ini tidak membangun/menguji iOS dan tidak membuktikan dialer HP bekerja. Setelah perubahan Kotlin/Swift, hentikan lalu jalankan ulang aplikasi; hot reload tidak memperbarui kode native.
+
+## Pengujian direct call
+
+```powershell
+cd C:\laragon\www\RANAH\packages\ranah_accessibility
+flutter test --no-pub test/direct_voice_call_test.dart test/voice_contact_flow_test.dart
+
+cd C:\laragon\www\RANAH
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 -Category all
+```
+
+Seluruh telepon pada tes tersebut dimock; tidak menjalankan ACTION_CALL perangkat. Tes mencakup preferensi/izin/capability melalui mock MethodChannel, keyboard/toggle, batas target, konfirmasi dan hasil native aman/tidak pasti. Tidak mengubah mock menjadi panggilan darurat untuk demonstrasi. Panduan menjalankan APK debug lewat USB atau IP laptop, izin Android dan pengukuran latensi: [DEVICE_TESTING](../voice/DEVICE_TESTING.md).
+
+Toggle berada pada Menu → Pengaturan Suara dan Privasi, default nonaktif. Android compile membutuhkan JDK, Android SDK dan cache Gradle yang sesuai. Peringatan deprecated isVoiceCapable/isEmergencyNumber pada cabang Android lama merupakan jalur kompatibilitas; cabang Android baru memakai API pengganti. UI Mode/headed/HTML report tetap memakai perintah di atas dan tidak menguji izin Telepon Android.

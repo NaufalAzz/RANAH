@@ -1,0 +1,143 @@
+import 'package:flutter/material.dart';
+import 'direct_voice_call.dart';
+import 'contact_repository.dart';
+import 'contact_privacy_settings.dart';
+
+class DirectCallSettings extends StatefulWidget {
+  const DirectCallSettings({required this.calls, this.repository, super.key});
+  final DirectVoiceCall calls;
+  final ContactRepository? repository;
+  @override
+  State<DirectCallSettings> createState() => _DirectCallSettingsState();
+}
+
+class _DirectCallSettingsState extends State<DirectCallSettings>
+    with WidgetsBindingObserver {
+  bool _busy = false;
+  String? _error;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_busy) _load();
+  }
+
+  Future<void> _load([bool? enabled]) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      if (enabled == null) {
+        await widget.calls.refresh();
+      } else {
+        await widget.calls.setEnabled(enabled);
+      }
+    } catch (_) {
+      if (mounted)
+        _error =
+            'Pengaturan belum dapat diperbarui. Gunakan dialer standar dan coba lagi.';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = widget.calls.status;
+    final permission = switch (status.permission) {
+      'granted' => 'Izin telepon diberikan.',
+      'denied' => 'Izin telepon belum diberikan. Aktifkan untuk meminta izin.',
+      'permanentlyDenied' =>
+        'Izin telepon ditolak permanen. Ubah melalui Pengaturan Android > Aplikasi > RANAH > Izin.',
+      _ => 'Status izin telepon belum tersedia.',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Pengaturan Suara dan Privasi',
+          style: TextStyle(
+            fontSize: 20,
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Tooltip(
+          message:
+              'Hanya kontak pribadi Android. Setelah konfirmasi, panggilan dapat langsung dimulai dan dikenai biaya operator.',
+          child: SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            activeThumbColor: const Color(0xFF8DE5EC),
+            title: const Text(
+              'Panggilan langsung melalui suara',
+              style: TextStyle(color: Colors.white),
+            ),
+            value: status.enabled,
+            onChanged:
+                !_busy &&
+                    widget.calls.available &&
+                    (status.supported || status.enabled)
+                ? (value) => _load(value)
+                : null,
+          ),
+        ),
+        const Text(
+          'Nonaktif secara default. Saat aktif, konfirmasi suara atau tombol langsung meminta Android memulai panggilan ke kontak pribadi. Biaya operator dapat berlaku. Nomor darurat dan layanan tetap membuka dialer. Anda dapat menonaktifkannya kapan saja.',
+          style: TextStyle(color: Color(0xFFD1D9E2), height: 1.5),
+        ),
+        const SizedBox(height: 8),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            !widget.calls.available
+                ? 'Khusus Android. Web dan iOS menggunakan aplikasi telepon melalui tel:.'
+                : !status.supported && !_busy
+                ? 'Panggilan langsung tidak tersedia pada perangkat ini. Dialer standar tetap tersedia.'
+                : permission,
+            style: const TextStyle(color: Colors.white),
+          ),
+        ),
+        if (_busy)
+          Semantics(
+            liveRegion: true,
+            child: const Text(
+              'Memperbarui pengaturan…',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        if (_busy && !MediaQuery.disableAnimationsOf(context))
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: LinearProgressIndicator(),
+          ),
+        if (_error != null)
+          Text(_error!, style: const TextStyle(color: Color(0xFFFFBAC2))),
+        if (!_busy && widget.calls.available)
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF8DE5EC),
+            ),
+            onPressed: _load,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Periksa ulang izin'),
+          ),
+        if (widget.repository case final repository?) ...[
+          const SizedBox(height: 16),
+          ContactPrivacySettings(repository: repository),
+        ],
+      ],
+    );
+  }
+}

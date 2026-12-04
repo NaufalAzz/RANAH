@@ -6,6 +6,7 @@ import 'package:ranah_accessibility/ranah_accessibility.dart';
 import 'test_helpers.dart';
 
 void main() {
+  setUp(setUpPhoneMocks);
   testWidgets('existing menu opens the illustrated guide and returns', (
     tester,
   ) async {

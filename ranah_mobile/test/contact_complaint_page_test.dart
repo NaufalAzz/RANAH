@@ -13,6 +13,7 @@ import 'package:ranah_mobile/services/complaint_api.dart';
 import 'package:ranah_mobile/services/complaint_media_picker.dart';
 
 void main() {
+  setUp(setUpPhoneMocks);
   test('bundled contacts have unique ids and source metadata', () {
     final ids = sampleEmergencyContacts.map((contact) => contact.id).toSet();
     expect(ids.length, sampleEmergencyContacts.length);

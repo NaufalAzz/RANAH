@@ -11,6 +11,7 @@ import 'voice_microphone.dart';
 import 'contact_repository.dart';
 import 'phone_actions.dart';
 import 'voice_call_request.dart';
+import 'direct_voice_call.dart';
 
 Future<VoiceDestination?> showVoiceNavigation(
   BuildContext context, {
@@ -18,6 +19,7 @@ Future<VoiceDestination?> showVoiceNavigation(
   bool explainNavigation = false,
   ContactRepository? contacts,
   Future<void> Function(String)? dialer,
+  DirectVoiceCall? directCalls,
   VoidCallback? onGoBack,
 }) => showModalBottomSheet<VoiceDestination>(
   context: context,
@@ -42,6 +44,7 @@ Future<VoiceDestination?> showVoiceNavigation(
       explainNavigation: explainNavigation,
       contacts: contacts,
       dialer: dialer,
+      directCalls: directCalls,
       onGoBack: onGoBack,
     ),
   ),
@@ -53,6 +56,7 @@ class VoiceNavigationSheet extends StatefulWidget {
     this.explainNavigation = false,
     this.contacts,
     this.dialer,
+    this.directCalls,
     this.onGoBack,
     this.confirmationDuration = const Duration(seconds: 30),
     super.key,
@@ -61,6 +65,7 @@ class VoiceNavigationSheet extends StatefulWidget {
   final bool explainNavigation;
   final ContactRepository? contacts;
   final Future<void> Function(String)? dialer;
+  final DirectVoiceCall? directCalls;
   final VoidCallback? onGoBack;
   final Duration confirmationDuration;
 
@@ -87,12 +92,54 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
   bool _dialing = false;
   bool _searchingContacts = false;
   String _lastDialNumber = '';
+  bool _wasRestricted = false;
+  int _privacyRevision = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _capture?.addListener(_captureChanged);
+    _wasRestricted = widget.contacts?.restricted ?? false;
+    _privacyRevision = widget.contacts?.privacyRevision ?? 0;
+    widget.contacts?.addListener(_contactsChanged);
+    unawaited(_refreshCalls());
+  }
+
+  void _contactsChanged() {
+    final restricted = widget.contacts?.restricted ?? false;
+    final revision = widget.contacts?.privacyRevision ?? 0;
+    final changed =
+        (restricted && !_wasRestricted) || revision != _privacyRevision;
+    _wasRestricted = restricted;
+    _privacyRevision = revision;
+    if (changed) {
+      if (restricted) {
+        _privacyChanged();
+      } else if (mounted) {
+        _cancel();
+        setState(() {
+          _words = '';
+          _message = 'Kontak tambahan lokal telah diperbarui. Mulai sesi baru.';
+        });
+      }
+    }
+  }
+
+  void _privacyChanged() {
+    if (!mounted || widget.contacts?.restricted != true) return;
+    _cancel();
+    setState(() {
+      _words = '';
+      _message =
+          'Kontak tambahan terkunci. Buka perlindungan kontak terlebih dahulu. Kontak resmi tetap tersedia.';
+    });
+  }
+
+  Future<void> _refreshCalls() async {
+    try {
+      await widget.directCalls?.refresh();
+    } catch (_) {}
   }
 
   ValueListenable<bool>? get _capture => widget.engine is VoiceCaptureActivity
@@ -167,6 +214,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
 
   @override
   void dispose() {
+    widget.contacts?.removeListener(_contactsChanged);
     _clearPendingCall();
     WidgetsBinding.instance.removeObserver(this);
     _capture?.removeListener(_captureChanged);
@@ -209,7 +257,9 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
       await widget.engine.listen(
         onText: (words, isFinal) {
           if (!mounted || session != _session || _opening) return;
-          setState(() => _words = words);
+          setState(
+            () => _words = widget.contacts?.restricted == true ? '' : words,
+          );
           if (isFinal) {
             _timeout?.cancel();
             _session++;
@@ -230,6 +280,10 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
         },
         onDone: () {
           if (!mounted || session != _session || _opening) return;
+          _clearPendingCall();
+          _session++;
+          _timeout?.cancel();
+          unawaited(_silence());
           setState(() {
             _listening = false;
             _busy = false;
@@ -304,7 +358,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
       setState(() {
         _busy = true;
         _searchingContacts = true;
-        _message = 'Mencari kontak ${intent.query}…';
+        _message = 'Mencari kontak yang sesuai…';
       });
       await _silence();
       try {
@@ -314,6 +368,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
         return;
       }
       if (!mounted || session != _session) return;
+      final restricted = widget.contacts!.restricted;
       final matches = widget.contacts!
           .search(intent.query)
           .where(
@@ -325,6 +380,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
           .toList();
       _choosingCall = intent.type != VoiceIntentType.findContact;
       setState(() {
+        if (restricted) _words = '';
         _busy = false;
         _searchingContacts = false;
         _contactChoices = matches;
@@ -332,8 +388,10 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
             ? VoiceMicrophoneState.notFound
             : VoiceMicrophoneState.choices;
         _message = matches.isEmpty
-            ? (widget.contacts!.error ??
-                  'Kontak tidak ditemukan. Coba nama atau alias lain, atau buka Kontak Darurat.')
+            ? (restricted
+                  ? 'Kontak tambahan terkunci. Buka perlindungan kontak terlebih dahulu. Kontak resmi tetap tersedia.'
+                  : widget.contacts!.error ??
+                        'Kontak tidak ditemukan. Coba nama atau alias lain, atau buka Kontak Darurat.')
             : 'Kontak ditemukan. ${matches.length > 1 ? 'Ada beberapa kecocokan. Pilih tujuan yang tepat.' : 'Pilih nomor untuk membuka telepon.'}';
       });
       if (_choosingCall &&
@@ -367,11 +425,22 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
 
   Future<void> _prepareCall(RanahContact contact, String number) async {
     if (_busy || _opening) return;
+    if (!contact.builtIn && widget.contacts?.restricted == true) {
+      _privacyChanged();
+      return;
+    }
     _clearPendingCall();
     final request = VoiceCallRequest(
       contact: contact,
       number: number,
       expiresAt: DateTime.now().add(widget.confirmationDuration),
+      direct:
+          widget.directCalls?.eligible(
+            contact,
+            number,
+            widget.contacts!.contacts,
+          ) ??
+          false,
     );
     final session = ++_session;
     setState(() {
@@ -381,6 +450,8 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
       _outcome = VoiceMicrophoneState.found;
       _message =
           'Kontak ${contact.name} ditemukan. Apakah Anda ingin menelepon ${contact.name}?';
+      _message +=
+          ' Nomor $number. ${request.direct ? 'Setelah konfirmasi, Android akan diminta memulai panggilan langsung.' : 'Setelah konfirmasi, aplikasi telepon akan dibuka.'}';
     });
     _confirmationTimer = Timer(widget.confirmationDuration, () {
       if (mounted && identical(_pendingCall, request)) {
@@ -397,7 +468,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
       setState(() {
         _busy = false;
         _message =
-            'Audio belum dapat dihentikan. Periksa tujuan dan gunakan tombol Buka dialer atau Batal.';
+            'Audio belum dapat dihentikan. Hentikan audio, lalu ulangi konfirmasi atau pilih Batal.';
       });
       return;
     }
@@ -415,6 +486,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
   Future<void> _confirmCall() async {
     final request = _pendingCall;
     if (_opening) return;
+    if (request == null && _lastDialNumber.isNotEmpty) return;
     if (request == null ||
         !request.validAt(DateTime.now(), widget.contacts?.contacts ?? [])) {
       _clearPendingCall();
@@ -431,10 +503,20 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
       _dialing = true;
       _busy = true;
       _listening = false;
-      _message = 'Membuka dialer untuk ${request.contact.name}…';
+      _message = request.direct
+          ? 'Menyerahkan permintaan panggilan untuk ${request.contact.name}…'
+          : 'Membuka dialer untuk ${request.contact.name}…';
     });
-    await _silence();
+    final quiet = await _silence();
     if (!mounted || session != _session) return;
+    if (!quiet) {
+      _cancel();
+      setState(
+        () => _message =
+            'Audio belum berhenti. Panggilan dibatalkan. Coba kembali setelah mikrofon berhenti.',
+      );
+      return;
+    }
     if (!request.consume(DateTime.now(), widget.contacts!.contacts)) {
       _cancel();
       setState(
@@ -446,17 +528,47 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
     _clearPendingCall();
     setState(() => _lastDialNumber = request.number);
     try {
-      await (widget.dialer ?? openPhoneDialer)(
-        request.number,
-      ).timeout(const Duration(seconds: 5));
+      VoiceCallOutcome outcome;
+      if (widget.directCalls case final calls?) {
+        outcome = await calls.execute(
+          contact: request.contact,
+          number: request.number,
+          contacts: widget.contacts!.contacts,
+          allowDirect: request.direct,
+          requestId: request.requestId,
+          canProceed: () =>
+              mounted &&
+              session == _session &&
+              widget.contacts!.contacts.any(
+                (c) =>
+                    c.id == request.contact.id &&
+                    c.name == request.contact.name &&
+                    c.numbers.contains(request.number),
+              ),
+          onLocked: widget.contacts!.lock,
+        );
+      } else {
+        await (widget.dialer ?? openPhoneDialer)(
+          request.number,
+        ).timeout(const Duration(seconds: 5));
+        outcome = VoiceCallOutcome.dialer;
+      }
       if (!mounted || session != _session) return;
       setState(() {
         _busy = false;
         _opening = false;
         _dialing = false;
-        _outcome = VoiceMicrophoneState.found;
-        _message =
-            'Permintaan membuka dialer dikirim. Tekan tombol panggil di aplikasi telepon untuk melanjutkan.';
+        _outcome = outcome == VoiceCallOutcome.uncertain
+            ? VoiceMicrophoneState.error
+            : VoiceMicrophoneState.found;
+        _message = switch (outcome) {
+          VoiceCallOutcome.dialer =>
+            'Permintaan membuka dialer dikirim. Tekan tombol panggil di aplikasi telepon untuk melanjutkan.',
+          VoiceCallOutcome.submitted =>
+            'Permintaan panggilan diserahkan ke Android. Status tersambung belum diketahui.',
+          VoiceCallOutcome.uncertain =>
+            'Status permintaan panggilan tidak pasti. Periksa aplikasi telepon. RANAH tidak mencoba ulang otomatis.',
+        };
       });
     } catch (_) {
       if (!mounted || session != _session) return;
@@ -468,7 +580,11 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
         _message =
             'Dialer belum dapat dibuka. Gunakan atau salin nomor yang ditampilkan.';
       });
-      await showPhoneFallback(context, request.number);
+      await showPhoneFallback(
+        context,
+        request.number,
+        repository: request.contact.builtIn ? null : widget.contacts,
+      );
     }
   }
 
@@ -651,7 +767,9 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                     Flexible(
                       child: Text(
                         _opening
-                            ? (_dialing ? 'Membuka dialer…' : 'Membuka fitur…')
+                            ? (_dialing
+                                  ? 'Menyiapkan telepon…'
+                                  : 'Membuka fitur…')
                             : _searchingContacts
                             ? 'Mencari kontak…'
                             : _listening
@@ -690,7 +808,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  'Konfirmasi tujuan: ${request.contact.name}\n${request.number}\n${request.contact.category.label} · ${request.contact.builtIn ? 'Kontak bawaan' : 'Ditambahkan pengguna'}\nUcapkan “ya, telepon” atau “batal”. Konfirmasi berlaku ${widget.confirmationDuration.inSeconds} detik.',
+                  'Konfirmasi tujuan: ${request.contact.name}\n${request.number}\n${request.contact.category.label} · ${request.contact.builtIn ? 'Kontak bawaan' : 'Ditambahkan pengguna'}\nMode: ${request.direct ? 'Panggilan langsung Android' : 'Buka dialer'}\nUcapkan “ya, telepon” atau “batal”. Konfirmasi berlaku ${widget.confirmationDuration.inSeconds} detik.',
                   key: const ValueKey('voice-call-target'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
@@ -711,7 +829,13 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                       foregroundColor: const Color(0xFF0C2B45),
                     ),
                     onPressed: _opening ? null : _confirmCall,
-                    child: const Text('Buka dialer'),
+                    child: request.direct
+                        ? Tooltip(
+                            message:
+                                'Konfirmasi panggilan langsung ke ${request.contact.name} di ${request.number}',
+                            child: const Text('Telepon sekarang'),
+                          )
+                        : const Text('Buka dialer'),
                   ),
                   TextButton(
                     style: TextButton.styleFrom(

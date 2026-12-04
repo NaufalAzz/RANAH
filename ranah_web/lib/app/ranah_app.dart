@@ -367,6 +367,12 @@ class _RanahShellState extends State<RanahShell> {
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 600;
           final selected = _selectedDestination;
+          final menuTop = compact ? 0.0 : 48.0;
+          final menuBottom =
+              (compact ? 80.0 : RanahSpacing.md) +
+              kMinInteractiveDimension +
+              MediaQuery.paddingOf(context).bottom +
+              RanahSpacing.sm;
           return Stack(
             children: [
               Column(
@@ -435,11 +441,14 @@ class _RanahShellState extends State<RanahShell> {
                   ),
                 ),
                 Positioned(
-                  top: compact ? null : 48,
-                  bottom: compact ? 80 : null,
+                  top: compact ? null : menuTop,
+                  bottom: compact ? menuBottom : null,
                   right: 16,
                   child: RanahPageReveal(
                     child: _MenuPopup(
+                      maxHeight: (constraints.maxHeight - menuTop - menuBottom)
+                          .clamp(0.0, double.infinity)
+                          .toDouble(),
                       onActivity: () => _openActivity(_page),
                       onContact: _openContacts,
                       onMitigation: _openMitigationGuide,
@@ -540,6 +549,7 @@ class _RanahShellState extends State<RanahShell> {
     }
     if (_page == _Page.contact) {
       return EmergencyContactsPage(
+        onOpenPrivacy: () => setState(() => _menuOpen = true),
         onBack: () => _navigate(_contactsReturnPage),
       );
     }
@@ -552,14 +562,17 @@ class _MenuPopup extends StatelessWidget {
     required this.onActivity,
     required this.onContact,
     required this.onMitigation,
+    required this.maxHeight,
   });
 
   final VoidCallback onActivity;
   final VoidCallback onContact;
   final VoidCallback onMitigation;
+  final double maxHeight;
 
   @override
   Widget build(BuildContext context) => Container(
+    constraints: BoxConstraints(maxHeight: maxHeight),
     width: MediaQuery.sizeOf(context).width < 352
         ? MediaQuery.sizeOf(context).width - RanahSpacing.xxl
         : 320,
@@ -576,31 +589,47 @@ class _MenuPopup extends StatelessWidget {
         ),
       ],
     ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _MenuOption(
-          icon: Icons.landscape_outlined,
-          title: 'Aktivitas Gunung Api',
-          description:
-              'Lihat daftar gunung dan laporan aktivitas yang tersedia.',
-          onTap: onActivity,
-        ),
-        const SizedBox(height: RanahSpacing.sm),
-        _MenuOption(
-          icon: Icons.health_and_safety_outlined,
-          title: 'Panduan Mitigasi',
-          description: 'Langkah sebelum, saat, dan setelah erupsi.',
-          onTap: onMitigation,
-        ),
-        const SizedBox(height: RanahSpacing.sm),
-        _MenuOption(
-          icon: Icons.phone_in_talk_rounded,
-          title: 'Kontak Darurat & Pengaduan',
-          description: 'Daftar kontak dan formulir laporan kejadian.',
-          onTap: onContact,
-        ),
-      ],
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _MenuOption(
+            icon: Icons.landscape_outlined,
+            title: 'Aktivitas Gunung Api',
+            description:
+                'Lihat daftar gunung dan laporan aktivitas yang tersedia.',
+            onTap: onActivity,
+          ),
+          const SizedBox(height: RanahSpacing.sm),
+          _MenuOption(
+            icon: Icons.health_and_safety_outlined,
+            title: 'Panduan Mitigasi',
+            description: 'Langkah sebelum, saat, dan setelah erupsi.',
+            onTap: onMitigation,
+          ),
+          const SizedBox(height: RanahSpacing.sm),
+          _MenuOption(
+            icon: Icons.phone_in_talk_rounded,
+            title: 'Kontak Darurat & Pengaduan',
+            description: 'Daftar kontak dan formulir laporan kejadian.',
+            onTap: onContact,
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Pengaturan Suara dan Privasi',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const Text(
+            'Panggilan langsung hanya tersedia pada aplikasi Android. Browser tetap menggunakan tel:.',
+            style: TextStyle(color: Color(0xFFD1D9E2)),
+          ),
+          ContactPrivacySettings(repository: contactRepository),
+        ],
+      ),
     ),
   );
 }

@@ -1,5 +1,7 @@
 # Rencana QA RANAH
 
+Pembaruan 4 Desember 2026, privasi kontak: audit penyimpanan/log/API, migrasi native, kunci opsional, penghapusan lokal dengan konfirmasi, pembatasan suara/telepon saat terkunci, serta Menu yang tetap dapat diakses. Tambahan 22 tes shared dan empat kasus Chromium memakai fixture/container terisolasi dan mock telepon. Jalankan kembali API, tiga analyzer/suite Flutter, release JavaScript, regresi browser dan kompilasi Kotlin. Hasil aktual ada pada [VOICE_TEST_RESULTS](VOICE_TEST_RESULTS.md); threat model, daftar file dan checklist autentikasi/backup/perangkat ada pada [CONTACT_PRIVACY](../voice/CONTACT_PRIVACY.md). Tidak memakai data kontak produksi, melakukan panggilan nyata, atau menganggap build/mocks sebagai verifikasi perangkat fisik.
+
 Tanggal pekerjaan: 30 November 2026. Cakupan: pengembangan pada proyek yang ada, tanpa redesign atau penggantian stack.
 
 ## Hasil analisis proyek

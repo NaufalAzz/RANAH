@@ -1,5 +1,7 @@
 # Aturan validasi dan proses
 
+Privasi kontak: mutasi, editor, pencarian dan konfirmasi telepon tambahan memeriksa `ContactRepository.restricted`; cache dan pencarian dibersihkan saat terkunci. Penghapusan massal memerlukan dialog konfirmasi dan gagal tanpa mengubah state jika penulisan gagal. Native Android menolak ACTION_CALL saat vault terkunci tanpa fallback. Migrasi native menghapus plaintext hanya setelah readback cocok; error tidak memuat payload. Detail aturan/keterbatasan: [CONTACT_PRIVACY](../voice/CONTACT_PRIVACY.md). Konfirmasi 30 detik, validasi identitas/nomor dan deduplikasi panggilan lama tetap berlaku.
+
 ## Pengaduan
 
 | Field | Aturan frontend dan backend | Pesan / hasil gagal |

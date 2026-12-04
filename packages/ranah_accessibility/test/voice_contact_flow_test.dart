@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 import 'contact_repository_test.dart' show MemoryContactStorage, person;
@@ -72,6 +73,7 @@ void main() {
     VoidCallback? onBack,
     Size size = const Size(800, 900),
     double scale = 1,
+    DirectVoiceCall? directCalls,
   }) async {
     await repository.load();
     tester.view.physicalSize = size;
@@ -96,6 +98,7 @@ void main() {
                 builder: (_) => VoiceNavigationSheet(
                   engine: engine,
                   contacts: repository,
+                  directCalls: directCalls,
                   explainNavigation: true,
                   dialer:
                       dialer ??
@@ -394,6 +397,146 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(seconds: 3));
   });
+  DirectVoiceCall direct(List<String> submitted) {
+    const channel = MethodChannel('test/voice_direct');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'callStatus')
+            return {
+              'enabled': true,
+              'supported': true,
+              'permission': 'granted',
+            };
+          if (call.method == 'callDirect') {
+            if (engine.recording)
+              throw StateError(
+                'Microphone remains active during call dispatch',
+              );
+            submitted.add((call.arguments as Map)['number'] as String);
+            return 'submitted';
+          }
+          throw MissingPluginException();
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    final calls = DirectVoiceCall(
+      channel: channel,
+      android: true,
+      dialer: (n) async => dialed.add(n),
+    );
+    addTearDown(calls.dispose);
+    return calls;
+  }
+
+  for (final manual in [false, true]) {
+    testWidgets(
+      'direct confirmation by ${manual ? 'button' : 'voice'} submits once and ignores stale callback',
+      (tester) async {
+        final submitted = <String>[];
+        await open(tester, directCalls: direct(submitted));
+        await say(tester, 'telepon ibu', finalResult: false);
+        expect(submitted, isEmpty);
+        await say(tester, 'telepon ibu');
+        expect(engine.spoken.single, contains('081234567890'));
+        expect(engine.spoken.single, contains('panggilan langsung'));
+        expect(find.text('Telepon sekarang'), findsOneWidget);
+        final stale = engine.result;
+        if (manual) {
+          final button = find.byKey(const ValueKey('voice-confirm-call'));
+          await tester.ensureVisible(button);
+          await tester.tap(button);
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+        } else {
+          await say(tester, 'ya telepon', finalResult: false);
+          expect(submitted, isEmpty);
+          await say(tester, 'ya telepon');
+        }
+        stale('ya telepon', true);
+        await tester.pumpAndSettle();
+        expect(
+          submitted,
+          ['081234567890'],
+          reason: tester
+              .widgetList<Text>(find.byType(Text))
+              .map((t) => t.data)
+              .join(' | '),
+        );
+        expect(dialed, isEmpty);
+        expect(
+          find.textContaining('Status tersambung belum diketahui'),
+          findsOneWidget,
+          reason: tester
+              .widgetList<Text>(find.byType(Text))
+              .map((t) => t.data)
+              .join(' | '),
+        );
+        await close(tester);
+      },
+    );
+  }
+  for (final scenario in [
+    'batal',
+    'jangan telepon ibu',
+    'expired',
+    'closed',
+    'changed',
+    'ambiguous',
+    'session ended',
+  ]) {
+    testWidgets('direct mode rejects $scenario and stale confirmation', (
+      tester,
+    ) async {
+      final submitted = <String>[];
+      if (scenario == 'ambiguous')
+        await repository.save(person(id: 'user-ibu-2'));
+      await open(tester, directCalls: direct(submitted));
+      await say(tester, 'telepon ibu');
+      final stale = engine.result;
+      switch (scenario) {
+        case 'expired':
+          await tester.pump(const Duration(seconds: 31));
+          await tester.pumpAndSettle();
+        case 'closed':
+          await close(tester);
+        case 'changed':
+          await repository.save(person(category: ContactCategory.regional));
+          await say(tester, 'ya telepon');
+        case 'ambiguous':
+          expect(find.byKey(const ValueKey('voice-call-target')), findsNothing);
+        case 'session ended':
+          engine.done();
+          await tester.pumpAndSettle();
+        default:
+          await say(tester, scenario);
+      }
+      stale('ya telepon', true);
+      await tester.pumpAndSettle();
+      expect(submitted, isEmpty);
+      expect(dialed, isEmpty);
+      if (scenario != 'closed') await close(tester);
+    });
+  }
+  testWidgets('direct confirmation aborts when microphone cannot stop', (
+    tester,
+  ) async {
+    final submitted = <String>[];
+    await open(tester, directCalls: direct(submitted));
+    await say(tester, 'telepon ibu');
+    engine.hangCancel = true;
+    await say(tester, 'ya telepon');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(submitted, isEmpty);
+    expect(dialed, isEmpty);
+    expect(find.textContaining('Audio belum berhenti'), findsOneWidget);
+    engine.hangCancel = false;
+    await close(tester);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('confirmation remains reachable at 320px with 200 percent text', (
     tester,
   ) async {

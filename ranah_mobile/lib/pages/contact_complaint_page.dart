@@ -20,10 +20,12 @@ class ContactComplaintPage extends StatefulWidget {
     required this.onBack,
     this.complaintApi,
     this.mediaPicker,
+    this.onOpenPrivacy,
     super.key,
   });
 
   final VoidCallback onBack;
+  final VoidCallback? onOpenPrivacy;
   final ComplaintApi? complaintApi;
   final ComplaintMediaPicker? mediaPicker;
 
@@ -303,7 +305,10 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
                 child: RanahTabStack(
                   index: _selectedTab,
                   children: [
-                    _EmergencyContactList(onContactTap: _handleContactTap),
+                    _EmergencyContactList(
+                      onContactTap: _handleContactTap,
+                      onOpenPrivacy: widget.onOpenPrivacy,
+                    ),
                     _ComplaintForm(
                       formKey: _formKey,
                       nameController: _nameController,
@@ -432,9 +437,10 @@ class _ContactTabButton extends StatelessWidget {
 }
 
 class _EmergencyContactList extends StatelessWidget {
-  const _EmergencyContactList({required this.onContactTap});
+  const _EmergencyContactList({required this.onContactTap, this.onOpenPrivacy});
 
   final ValueChanged<EmergencyContact> onContactTap;
+  final VoidCallback? onOpenPrivacy;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
@@ -500,6 +506,7 @@ class _EmergencyContactList extends StatelessWidget {
           ),
         ),
         ContactManagement(
+          onOpenPrivacy: onOpenPrivacy,
           repository: contactRepository,
           dialer: PhoneDialer().openDialer,
           builtInBuilder: (context, contact) {

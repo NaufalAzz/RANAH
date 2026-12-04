@@ -4,17 +4,20 @@ import 'contact_repository.dart';
 import 'device_contact_picker.dart';
 import 'phone_actions.dart';
 import 'phone_number.dart';
+import 'contact_privacy_settings.dart';
 
 class ContactManagement extends StatefulWidget {
   const ContactManagement({
     required this.repository,
     this.builtInBuilder,
     this.dialer,
+    this.onOpenPrivacy,
     super.key,
   });
   final ContactRepository repository;
   final Widget Function(BuildContext, RanahContact)? builtInBuilder;
   final Future<void> Function(String)? dialer;
+  final VoidCallback? onOpenPrivacy;
   @override
   State<ContactManagement> createState() => _ContactManagementState();
 }
@@ -23,10 +26,30 @@ class _ContactManagementState extends State<ContactManagement> {
   String _query = '';
   ContactCategory? _category;
   bool _favorites = false;
+  final _searchController = TextEditingController();
   @override
   void initState() {
     super.initState();
     widget.repository.load();
+    widget.repository.addListener(_privacyChanged);
+  }
+
+  void _privacyChanged() {
+    if (mounted && widget.repository.restricted) {
+      _searchController.clear();
+      setState(() {
+        _query = '';
+        _category = null;
+        _favorites = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.repository.removeListener(_privacyChanged);
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -46,32 +69,39 @@ class _ContactManagementState extends State<ContactManagement> {
     BuildContext themedContext, [
     RanahContact? contact,
   ]) async {
+    if (widget.repository.restricted) return;
     await showDialog<void>(
       context: themedContext,
       barrierDismissible: false,
-      builder: (_) =>
-          _ContactEditor(contact: contact, onSave: widget.repository.save),
+      builder: (_) => ContactAccessGuard(
+        repository: widget.repository,
+        child: _ContactEditor(contact: contact, onSave: widget.repository.save),
+      ),
     );
   }
 
   Future<void> _delete(BuildContext themedContext, RanahContact contact) async {
+    if (widget.repository.restricted) return;
     final approved = await showDialog<bool>(
       context: themedContext,
-      builder: (context) => AlertDialog(
-        title: Text('Hapus ${contact.name}?'),
-        content: const Text(
-          'Kontak tambahan ini akan dihapus dari penyimpanan lokal.',
+      builder: (context) => ContactAccessGuard(
+        repository: widget.repository,
+        child: AlertDialog(
+          title: Text('Hapus ${contact.name}?'),
+          content: const Text(
+            'Kontak tambahan ini akan dihapus dari penyimpanan lokal.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Hapus'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Hapus'),
-          ),
-        ],
       ),
     );
     if (approved == true)
@@ -164,8 +194,26 @@ class _ContactManagementState extends State<ContactManagement> {
                 style: TextStyle(color: Color(0xFFD1D9E2), height: 1.4),
               ),
               const SizedBox(height: 12),
+              if (widget.onOpenPrivacy != null)
+                TextButton.icon(
+                  onPressed: widget.onOpenPrivacy,
+                  icon: const Icon(Icons.privacy_tip_outlined),
+                  label: const Text('Buka Menu: Suara dan Privasi'),
+                ),
+              if (widget.repository.restricted) ...[
+                const Text(
+                  'Kontak tambahan terkunci. Kontak bantuan resmi tetap tersedia.',
+                  style: TextStyle(color: Colors.white),
+                ),
+                TextButton.icon(
+                  onPressed: () => _run(widget.repository.unlock),
+                  icon: const Icon(Icons.lock_open),
+                  label: const Text('Buka perlindungan kontak'),
+                ),
+              ],
               TextField(
                 key: const ValueKey('contact-search'),
+                controller: _searchController,
                 onChanged: (value) => setState(() => _query = value),
                 decoration: const InputDecoration(
                   labelText: 'Cari nama, alias, atau nomor',
@@ -217,7 +265,9 @@ class _ContactManagementState extends State<ContactManagement> {
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('contact-add'),
-                    onPressed: () => _edit(context),
+                    onPressed: widget.repository.restricted
+                        ? null
+                        : () => _edit(context),
                     icon: const Icon(Icons.person_add_alt),
                     label: const Text('Tambah kontak'),
                   ),
@@ -290,6 +340,20 @@ class _ContactManagementState extends State<ContactManagement> {
                                     numbers: contact.numbers,
                                     source: contact.source,
                                     dialer: widget.dialer,
+                                    repository: contact.builtIn
+                                        ? null
+                                        : widget.repository,
+                                    canDial: () =>
+                                        widget.repository.contacts.any(
+                                          (c) =>
+                                              c.id == contact.id &&
+                                              c.name == contact.name &&
+                                              c.numbers.length ==
+                                                  contact.numbers.length &&
+                                              c.numbers.every(
+                                                contact.numbers.contains,
+                                              ),
+                                        ),
                                   ),
                                   icon: const Icon(Icons.phone),
                                   label: const Text('Telepon'),
@@ -316,6 +380,9 @@ class _ContactManagementState extends State<ContactManagement> {
                           IconButton(
                             tooltip: 'Salin nomor ${contact.name}',
                             onPressed: () async {
+                              if (!contact.builtIn &&
+                                  widget.repository.restricted)
+                                return;
                               await Clipboard.setData(
                                 ClipboardData(text: contact.numbers.join('\n')),
                               );

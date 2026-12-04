@@ -87,9 +87,10 @@ for (const [feature, path] of [['Formulir web', 'qa-results/affected-web.txt'], 
 output += '\n## Batas verifikasi\n\n- E2E menggunakan build ranah_web pada Chromium desktop dan emulasi Pixel 7. Ini bukan pengujian APK/iOS pada HP fisik.\n- Respons eksternal BMKG, MAGMA, BIG, InaRISK, OSM dan routing diuji dengan fixture/fake pada tes integrasi; ketersediaan layanan langsung tidak disimpulkan dari PASS.\n- Login/logout admin, pengelolaan status pengaduan, dan CRUD admin belum tersedia pada backend. Batas akses yang tersedia diuji; fitur baru tidak dibuat.\n- Database PHPUnit adalah SQLite :memory:. Database dan storage E2E berada di qa-results/api-* dan tidak memakai database aplikasi.\n- Workflow GitHub Actions baru disiapkan; eksekusi di GitHub belum dilakukan dalam sesi lokal ini.\n- Pemeriksaan visual dan aksesibilitas berlaku pada skenario dan ukuran layar yang diuji; belum merupakan audit WCAG seluruh aplikasi.\n';
 let changed = [];
 try {
-  changed = [...execFileSync('git', ['diff', '--name-only'], { encoding: 'utf8' }).split(/\r?\n/), ...execFileSync('git', ['ls-files', '--others', '--exclude-standard'], { encoding: 'utf8' }).split(/\r?\n/)].filter(Boolean);
+  const gitOptions = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
+  changed = [...execFileSync('git', ['diff', '--name-only'], gitOptions).split(/\r?\n/), ...execFileSync('git', ['ls-files', '--others', '--exclude-standard'], gitOptions).split(/\r?\n/)].filter(Boolean);
 } catch { /* Reporting can also run from a downloaded source archive. */ }
-output += '\n## File dalam working tree\n\nTiga file registrasi plugin mobile sudah berubah sebelum pekerjaan QA dan dipertahankan.\n\n' + changed.map(file => `- \`${file}\``).join('\n') + '\n';
+output += '\n## File dalam working tree\n\nDaftar berikut diambil dari git diff dan file belum terlacak saat laporan dibuat.\n\n' + changed.map(file => `- \`${file}\``).join('\n') + '\n';
 mkdirSync('docs/qa', { recursive: true });
 writeFileSync('docs/qa/TEST_RESULTS.md', output);
 console.log(JSON.stringify({ total: cases.length, passed: cases.filter(row => row.status === 'PASS').length, failed: cases.filter(row => row.status === 'FAIL').length }));

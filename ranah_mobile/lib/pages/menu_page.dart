@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
+
+import '../data/sample_emergency_contacts.dart';
 
 import '../pages/contact_complaint_page.dart';
 import '../pages/mitigation_page.dart';
@@ -37,6 +40,7 @@ class _MenuPageState extends State<MenuPage> {
         onBackToHome: () => _openSection(_MenuSection.home),
       ),
       _MenuSection.contacts => ContactComplaintPage(
+        onOpenPrivacy: () => _openSection(_MenuSection.home),
         onBack: () => _openSection(_MenuSection.home),
         complaintApi: widget.complaintApi,
         mediaPicker: widget.mediaPicker,
@@ -115,6 +119,11 @@ class _MenuHub extends StatelessWidget {
             ),
             shadowColor: const Color(0x2008192C),
             onTap: () => onOpen(_MenuSection.contacts),
+          ),
+          const SizedBox(height: 24),
+          DirectCallSettings(
+            calls: DirectVoiceCall.instance,
+            repository: contactRepository,
           ),
         ],
       ),

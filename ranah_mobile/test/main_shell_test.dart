@@ -5,6 +5,7 @@ import 'package:ranah_mobile/app/ranah_app.dart';
 import 'test_helpers.dart';
 
 void main() {
+  setUp(setUpPhoneMocks);
   testWidgets('Home and primary tab pages render inside the shell', (
     tester,
   ) async {

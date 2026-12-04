@@ -1,16 +1,16 @@
 # Hasil eksekusi QA RANAH
 
-Dibuat dari hasil runner pada Jumat, 04 Desember 2026 pukul 16.30 WIB. Setiap PASS berarti assertion pada test tersebut terpenuhi, bukan klaim bahwa semua kondisi perangkat nyata terverifikasi. Laporan memakai artifact terbaru yang tersedia per kategori. Jalankan npm test untuk memperbarui seluruh kategori dalam satu putaran.
+Dibuat dari hasil runner pada Jumat, 04 Desember 2026 pukul 21.01 WIB. Setiap PASS berarti assertion pada test tersebut terpenuhi, bukan klaim bahwa semua kondisi perangkat nyata terverifikasi. Laporan memakai artifact terbaru yang tersedia per kategori. Jalankan npm test untuk memperbarui seluruh kategori dalam satu putaran.
 
 | Kategori | Total | PASS | FAIL | SKIP / belum selesai |
 | --- | ---: | ---: | ---: | ---: |
 | API | 141 | 141 | 0 | 0 |
-| Shared | 137 | 137 | 0 | 0 |
+| Shared | 197 | 197 | 0 | 0 |
 | Web | 146 | 137 | 0 | 9 |
 | Mobile | 83 | 82 | 0 | 1 |
-| E2E | 24 | 24 | 0 | 0 |
+| E2E | 28 | 28 | 0 | 0 |
 
-Total: 531; PASS: 521; FAIL: 0.
+Total: 595; PASS: 585; FAIL: 0.
 
 ## Hasil per skenario
 
@@ -176,126 +176,186 @@ ID berikut merujuk urutan hasil runner. Input dan expected result khusus tercant
 | SHARED-015 | device picker shares only selected contact and still requires Save | Assertion terpenuhi | PASS |
 | SHARED-016 | contact editor and category controls reflow at 200 percent text | Assertion terpenuhi | PASS |
 | SHARED-017 | dialer failure provides copyable number instead of reporting connection | Assertion terpenuhi | PASS |
-| SHARED-018 | personal CRUD persists normalized numbers across repository restarts offline | Assertion terpenuhi | PASS |
-| SHARED-019 | regional user contacts coexist with national and remain unverified | Assertion terpenuhi | PASS |
-| SHARED-020 | duplicates remain ambiguous and matches use complete words or exact alias | Assertion terpenuhi | PASS |
-| SHARED-021 | favorites persist without editing official data | Assertion terpenuhi | PASS |
-| SHARED-022 | owner storage namespaces isolate private contacts | Assertion terpenuhi | PASS |
-| SHARED-023 | failed writes preserve current data and concurrent edits do not lose updates | Assertion terpenuhi | PASS |
-| SHARED-024 | corrupt data is not silently replaced | Assertion terpenuhi | PASS |
-| SHARED-025 | untrusted stored verification flags are discarded | Assertion terpenuhi | PASS |
-| SHARED-026 | invalid phone data cannot enter storage | Assertion terpenuhi | PASS |
-| SHARED-027 | call confirmation expires, is target-bound and can only be consumed once | Assertion terpenuhi | PASS |
-| SHARED-028 | selected contact uses opt-in platform channel on TargetPlatform.android | Assertion terpenuhi | PASS |
-| SHARED-029 | selected contact uses opt-in platform channel on TargetPlatform.iOS | Assertion terpenuhi | PASS |
-| SHARED-030 | unsupported platform keeps manual entry without accessing contacts | Assertion terpenuhi | PASS |
-| SHARED-031 | cancelled contact picker returns no data | Assertion terpenuhi | PASS |
-| SHARED-032 | contact needs confirmation and cancellation never opens phone | Assertion terpenuhi | PASS |
-| SHARED-033 | unverified contact cannot open a dialer | Assertion terpenuhi | PASS |
-| SHARED-034 | outside polygons does not claim absolute safety | Assertion terpenuhi | PASS |
-| SHARED-035 | Level I inside KRB reports normal activity but preserves KRB caution | Assertion terpenuhi | PASS |
-| SHARED-036 | raised level inside matching KRB shows official recommendation | Assertion terpenuhi | PASS |
-| SHARED-037 | missing status, unverified coverage and poor GPS are unknown | Assertion terpenuhi | PASS |
-| SHARED-038 | marker colors map activity levels and keep unknown distinct | Assertion terpenuhi | PASS |
-| SHARED-039 | old activity report cannot be used to announce a current level | Assertion terpenuhi | PASS |
-| SHARED-040 | map card hides volcano recommendation outside known KRB | Assertion terpenuhi | PASS |
-| SHARED-041 | Padang prioritizes West Sumatra and excludes other islands | Assertion terpenuhi | PASS |
-| SHARED-042 | every phase presents actions, reasons, avoidances and a summary | Assertion terpenuhi | PASS |
-| SHARED-043 | sources show the selected action reference and open the exact official link | Assertion terpenuhi | PASS |
-| SHARED-044 | reduced motion stays static and step back restores the previous action | Assertion terpenuhi | PASS |
-| SHARED-045 | illustration keeps looping until paused and resumes on request | Assertion terpenuhi | PASS |
-| SHARED-046 | guide fits phones with enlarged text and desktop widths | Assertion terpenuhi | PASS |
-| SHARED-047 | range includes the whole last calendar day and uses the event date | Assertion terpenuhi | PASS |
-| SHARED-048 | BNPB bulletin date-only events overlap both ends and never invent an event time | Assertion terpenuhi | PASS |
-| SHARED-049 | matches administrative components and common province spellings | Assertion terpenuhi | PASS |
-| SHARED-050 | users can select an unlisted city even with an empty feed | Assertion terpenuhi | PASS |
-| SHARED-051 | official raster references match 40 exact volcano names and source URLs | Assertion terpenuhi | PASS |
-| SHARED-052 | official map action appears only for a verified document | Assertion terpenuhi | PASS |
-| SHARED-053 | iOS requests a tel handler and reports availability: true | Assertion terpenuhi | PASS |
-| SHARED-054 | iOS requests a tel handler and reports availability: false | Assertion terpenuhi | PASS |
-| SHARED-055 | normalization preserves destination: 117 | Assertion terpenuhi | PASS |
-| SHARED-056 | normalization preserves destination: 112 | Assertion terpenuhi | PASS |
-| SHARED-057 | normalization preserves destination: 0751778775 | Assertion terpenuhi | PASS |
-| SHARED-058 | normalization preserves destination: 0812 3456-7890 | Assertion terpenuhi | PASS |
-| SHARED-059 | normalization preserves destination: +62 (812) 3456-7890 | Assertion terpenuhi | PASS |
-| SHARED-060 | normalization preserves destination: +1 (202) 555-0123 | Assertion terpenuhi | PASS |
-| SHARED-061 | rejects malformed or executable dial target:  | Assertion terpenuhi | PASS |
-| SHARED-062 | rejects malformed or executable dial target: 12 | Assertion terpenuhi | PASS |
-| SHARED-063 | rejects malformed or executable dial target: +00123456789 | Assertion terpenuhi | PASS |
-| SHARED-064 | rejects malformed or executable dial target: 1234567890123456 | Assertion terpenuhi | PASS |
-| SHARED-065 | rejects malformed or executable dial target: 117;123 | Assertion terpenuhi | PASS |
-| SHARED-066 | rejects malformed or executable dial target: 117# | Assertion terpenuhi | PASS |
-| SHARED-067 | rejects malformed or executable dial target: *123# | Assertion terpenuhi | PASS |
-| SHARED-068 | rejects malformed or executable dial target: tel:117 | Assertion terpenuhi | PASS |
-| SHARED-069 | rejects malformed or executable dial target: abc117 | Assertion terpenuhi | PASS |
-| SHARED-070 | rejects malformed or executable dial target: ++62812345678 | Assertion terpenuhi | PASS |
-| SHARED-071 | dialer channel receives normalized long number without placing a call | Assertion terpenuhi | PASS |
-| SHARED-072 | field help has an accessible name and opens on tap | Assertion terpenuhi | PASS |
-| SHARED-073 | existing IconButton tooltips also respond to keyboard focus | Assertion terpenuhi | PASS |
-| SHARED-074 | hover shows tooltip without intercepting the action | Assertion terpenuhi | PASS |
-| SHARED-075 | keyboard focus shows tooltip and Escape dismisses it | Assertion terpenuhi | PASS |
-| SHARED-076 | long press shows tooltip on a narrow touch screen | Assertion terpenuhi | PASS |
-| SHARED-077 | period dates are localized once and numbered recommendations keep decimal distances intact | Assertion terpenuhi | PASS |
-| SHARED-078 | stored guide keeps identity, source and recommendation and restores as a copy | Assertion terpenuhi | PASS |
-| SHARED-079 | corrupt stored data is ignored and invalid locations are rejected | Assertion terpenuhi | PASS |
-| SHARED-080 | GPS denial leaves manual selection usable and does not fetch a report | Assertion terpenuhi | PASS |
-| SHARED-081 | guide is read aloud, saved and restored without network on a phone | Assertion terpenuhi | PASS |
-| SHARED-082 | report identity mismatch is rejected and another volcano copy is not reused | Assertion terpenuhi | PASS |
-| SHARED-083 | alias lookup announces target then voice confirmation dispatches once | Assertion terpenuhi | PASS |
-| SHARED-084 | voice cancellation removes pending call and invalidates confirmation callbacks | Assertion terpenuhi | PASS |
-| SHARED-085 | confirmation expires and cannot be reused | Assertion terpenuhi | PASS |
-| SHARED-086 | closing the panel cancels pending target and ignores old callbacks | Assertion terpenuhi | PASS |
-| SHARED-087 | same names require explicit target choice before confirmation | Assertion terpenuhi | PASS |
-| SHARED-088 | missing contact and standalone confirmation cannot open dialer | Assertion terpenuhi | PASS |
-| SHARED-089 | contact edits invalidate an already displayed confirmation | Assertion terpenuhi | PASS |
-| SHARED-090 | find contact lists results without preparing a call | Assertion terpenuhi | PASS |
-| SHARED-091 | back exits existing panel and asks app to go back | Assertion terpenuhi | PASS |
-| SHARED-092 | permission denial is recoverable without a phone action | Assertion terpenuhi | PASS |
-| SHARED-093 | manual confirmation remains available if confirmation STT fails | Assertion terpenuhi | PASS |
-| SHARED-094 | low confidence requires repetition or manual selection | Assertion terpenuhi | PASS |
-| SHARED-095 | timed out TTS is stopped before listening for confirmation | Assertion terpenuhi | PASS |
-| SHARED-096 | manual confirmation stops active STT and cannot dispatch twice | Assertion terpenuhi | PASS |
-| SHARED-097 | dialer error displays the exact target and copy fallback | Assertion terpenuhi | PASS |
-| SHARED-098 | cancel and stop futures have finite waiting time | Assertion terpenuhi | PASS |
-| SHARED-099 | confirmation remains reachable at 320px with 200 percent text | Assertion terpenuhi | PASS |
-| SHARED-100 | navigation: buka beranda | Assertion terpenuhi | PASS |
-| SHARED-101 | navigation: tolong buka panduan | Assertion terpenuhi | PASS |
-| SHARED-102 | navigation: bisa tampilkan peta sekarang | Assertion terpenuhi | PASS |
-| SHARED-103 | navigation: aktivitas gunung | Assertion terpenuhi | PASS |
-| SHARED-104 | navigation: status gunung api | Assertion terpenuhi | PASS |
-| SHARED-105 | navigation: buka berita | Assertion terpenuhi | PASS |
-| SHARED-106 | navigation: berita gunung api | Assertion terpenuhi | PASS |
-| SHARED-107 | navigation: notifikasi | Assertion terpenuhi | PASS |
-| SHARED-108 | navigation: buka menu | Assertion terpenuhi | PASS |
-| SHARED-109 | navigation: bukan peta, buka berita | Assertion terpenuhi | PASS |
-| SHARED-110 | navigation: tidak perlu berita, buka peta | Assertion terpenuhi | PASS |
-| SHARED-111 | navigation: bukan peta buka berita | Assertion terpenuhi | PASS |
-| SHARED-112 | navigation: jangan telepon ibu, buka beranda | Assertion terpenuhi | PASS |
-| SHARED-113 | navigation: kembali ke home | Assertion terpenuhi | PASS |
-| SHARED-114 | cancel: batalkan peta | Assertion terpenuhi | PASS |
-| SHARED-115 | cancel: batal | Assertion terpenuhi | PASS |
-| SHARED-116 | cancel: jangan telepon ibu | Assertion terpenuhi | PASS |
-| SHARED-117 | cancel: tidak | Assertion terpenuhi | PASS |
-| SHARED-118 | cancel: bukan mama | Assertion terpenuhi | PASS |
-| SHARED-119 | confirmation: ya telepon | Assertion terpenuhi | PASS |
-| SHARED-120 | confirmation: iya | Assertion terpenuhi | PASS |
-| SHARED-121 | confirmation: ya, telepon | Assertion terpenuhi | PASS |
-| SHARED-122 | confirmation: konfirmasi | Assertion terpenuhi | PASS |
-| SHARED-123 | confirmation: lanjutkan panggilan | Assertion terpenuhi | PASS |
-| SHARED-124 | contact names and aliases become a query, never an immediate call | Assertion terpenuhi | PASS |
-| SHARED-125 | back, ambiguity and unknown remain distinct | Assertion terpenuhi | PASS |
-| SHARED-126 | specific feature names are unique but shared keywords yield several results | Assertion terpenuhi | PASS |
-| SHARED-127 | long sentences collect whole keywords without duplicate destinations | Assertion terpenuhi | PASS |
-| SHARED-128 | initial panel has no quick menu and never requests mic on its own | Assertion terpenuhi | PASS |
-| SHARED-129 | only a unique final utterance opens the feature | Assertion terpenuhi | PASS |
-| SHARED-130 | gunung offers relevant choices after final speech, never auto opens | Assertion terpenuhi | PASS |
-| SHARED-131 | permission denial and unknown speech do not reveal a fallback menu | Assertion terpenuhi | PASS |
-| SHARED-132 | retry clears old choices and close ignores late speech | Assertion terpenuhi | PASS |
-| SHARED-133 | voice results fit a narrow screen with large text | Assertion terpenuhi | PASS |
-| SHARED-134 | all six bundled atlases decode with the expected grid dimensions | Assertion terpenuhi | PASS |
-| SHARED-135 | MAGMA references preserve distinct volcano identities and valid coordinates | Assertion terpenuhi | PASS |
-| SHARED-136 | illustrations have no overlay and unknown names keep the map fallback | Assertion terpenuhi | PASS |
-| SHARED-137 | matches verified village, city and province without guessing | Assertion terpenuhi | PASS |
+| SHARED-018 | background during unprotected read preserves loaded contacts before mutation | Assertion terpenuhi | PASS |
+| SHARED-019 | background before privacy status resolves permits safe loading retry | Assertion terpenuhi | PASS |
+| SHARED-020 | different local app containers isolate contacts without accounts | Assertion terpenuhi | PASS |
+| SHARED-021 | restart in same local container preserves contacts and protection defaults off | Assertion terpenuhi | PASS |
+| SHARED-022 | delete all removes only additional contacts and their favorites | Assertion terpenuhi | PASS |
+| SHARED-023 | failed bulk deletion preserves persisted and visible contacts | Assertion terpenuhi | PASS |
+| SHARED-024 | cancelled credential confirmation cannot activate protection | Assertion terpenuhi | PASS |
+| SHARED-025 | locked store hides names aliases favorites and blocks mutations while official contacts stay accessible | Assertion terpenuhi | PASS |
+| SHARED-026 | unlock requires successful device authentication and relock invalidates private call targets | Assertion terpenuhi | PASS |
+| SHARED-027 | foreground protection relocks after two minutes | Assertion terpenuhi | PASS |
+| SHARED-028 | disabling protection requires authentication and retains data | Assertion terpenuhi | PASS |
+| SHARED-029 | corrupt payload and native errors do not expose sensitive data in application logs | Assertion terpenuhi | PASS |
+| SHARED-030 | locking clears search input and closes an editor containing private data | Assertion terpenuhi | PASS |
+| SHARED-031 | locking dismisses a manual phone dialog and prevents its stale confirmation | Assertion terpenuhi | PASS |
+| SHARED-032 | bulk deletion requires confirmation and supports cancellation at enlarged text | Assertion terpenuhi | PASS |
+| SHARED-033 | voice cannot bypass initial private-contact lock | Assertion terpenuhi | PASS |
+| SHARED-034 | voice cannot bypass subsequent private-contact lock | Assertion terpenuhi | PASS |
+| SHARED-035 | native storage migration verified migration removes plaintext only after readback | Assertion terpenuhi | PASS |
+| SHARED-036 | native storage migration failed secure write keeps legacy data | Assertion terpenuhi | PASS |
+| SHARED-037 | native storage migration readback mismatch keeps legacy data | Assertion terpenuhi | PASS |
+| SHARED-038 | native storage migration native read failure never falls back to plaintext | Assertion terpenuhi | PASS |
+| SHARED-039 | native storage migration interrupted cleanup resumes without overwriting newer secure data | Assertion terpenuhi | PASS |
+| SHARED-040 | personal CRUD persists normalized numbers across repository restarts offline | Assertion terpenuhi | PASS |
+| SHARED-041 | regional user contacts coexist with national and remain unverified | Assertion terpenuhi | PASS |
+| SHARED-042 | duplicates remain ambiguous and matches use complete words or exact alias | Assertion terpenuhi | PASS |
+| SHARED-043 | favorites persist without editing official data | Assertion terpenuhi | PASS |
+| SHARED-044 | owner storage namespaces isolate private contacts | Assertion terpenuhi | PASS |
+| SHARED-045 | failed writes preserve current data and concurrent edits do not lose updates | Assertion terpenuhi | PASS |
+| SHARED-046 | corrupt data is not silently replaced | Assertion terpenuhi | PASS |
+| SHARED-047 | untrusted stored verification flags are discarded | Assertion terpenuhi | PASS |
+| SHARED-048 | invalid phone data cannot enter storage | Assertion terpenuhi | PASS |
+| SHARED-049 | call confirmation expires, is target-bound and can only be consumed once | Assertion terpenuhi | PASS |
+| SHARED-050 | selected contact uses opt-in platform channel on TargetPlatform.android | Assertion terpenuhi | PASS |
+| SHARED-051 | selected contact uses opt-in platform channel on TargetPlatform.iOS | Assertion terpenuhi | PASS |
+| SHARED-052 | unsupported platform keeps manual entry without accessing contacts | Assertion terpenuhi | PASS |
+| SHARED-053 | cancelled contact picker returns no data | Assertion terpenuhi | PASS |
+| SHARED-054 | default and disabled mode only open dialer | Assertion terpenuhi | PASS |
+| SHARED-055 | enable requests permission in context and saves preference; restart reads it | Assertion terpenuhi | PASS |
+| SHARED-056 | denied cannot enable direct calls and falls back to dialer | Assertion terpenuhi | PASS |
+| SHARED-057 | permanentlyDenied cannot enable direct calls and falls back to dialer | Assertion terpenuhi | PASS |
+| SHARED-058 | unsupported device uses dialer | Assertion terpenuhi | PASS |
+| SHARED-059 | confirmed personal target dispatches ACTION_CALL adapter once without dialer | Assertion terpenuhi | PASS |
+| SHARED-060 | a prompt made in dialer mode cannot be promoted after opt-in | Assertion terpenuhi | PASS |
+| SHARED-061 | short/service/repeated number 112 cannot use direct call | Assertion terpenuhi | PASS |
+| SHARED-062 | short/service/repeated number 119 cannot use direct call | Assertion terpenuhi | PASS |
+| SHARED-063 | short/service/repeated number 117 cannot use direct call | Assertion terpenuhi | PASS |
+| SHARED-064 | short/service/repeated number 911 cannot use direct call | Assertion terpenuhi | PASS |
+| SHARED-065 | short/service/repeated number 1234567 cannot use direct call | Assertion terpenuhi | PASS |
+| SHARED-066 | short/service/repeated number 00000000 cannot use direct call | Assertion terpenuhi | PASS |
+| SHARED-067 | official long numbers and regional contacts cannot use direct calls | Assertion terpenuhi | PASS |
+| SHARED-068 | invalid number rejects without any telephone action | Assertion terpenuhi | PASS |
+| SHARED-069 | equivalent Indonesian and international forms of official numbers remain blocked | Assertion terpenuhi | PASS |
+| SHARED-070 | revoked permission and disabled setting cannot execute a formerly direct prompt | Assertion terpenuhi | PASS |
+| SHARED-071 | missing native adapter safely falls back | Assertion terpenuhi | PASS |
+| SHARED-072 | settings toggle enables and disables with visible busy feedback | Assertion terpenuhi | PASS |
+| SHARED-073 | known pre-dispatch failure safely opens dialer | Assertion terpenuhi | PASS |
+| SHARED-074 | uncertain execution never retries or opens dialer | Assertion terpenuhi | PASS |
+| SHARED-075 | unexpected execution never retries or opens dialer | Assertion terpenuhi | PASS |
+| SHARED-076 | unclassified native exception is uncertain without retry | Assertion terpenuhi | PASS |
+| SHARED-077 | late native response times out without automatic fallback | Assertion terpenuhi | PASS |
+| SHARED-078 | web stays on tel adapter without Android method calls | Assertion terpenuhi | PASS |
+| SHARED-079 | iOS stays on tel adapter without Android method calls | Assertion terpenuhi | PASS |
+| SHARED-080 | settings fit narrow enlarged text and show permission denial | Assertion terpenuhi | PASS |
+| SHARED-081 | keyboard can toggle and refresh settings; unsupported hardware can still turn mode off | Assertion terpenuhi | PASS |
+| SHARED-082 | contact needs confirmation and cancellation never opens phone | Assertion terpenuhi | PASS |
+| SHARED-083 | unverified contact cannot open a dialer | Assertion terpenuhi | PASS |
+| SHARED-084 | outside polygons does not claim absolute safety | Assertion terpenuhi | PASS |
+| SHARED-085 | Level I inside KRB reports normal activity but preserves KRB caution | Assertion terpenuhi | PASS |
+| SHARED-086 | raised level inside matching KRB shows official recommendation | Assertion terpenuhi | PASS |
+| SHARED-087 | missing status, unverified coverage and poor GPS are unknown | Assertion terpenuhi | PASS |
+| SHARED-088 | marker colors map activity levels and keep unknown distinct | Assertion terpenuhi | PASS |
+| SHARED-089 | old activity report cannot be used to announce a current level | Assertion terpenuhi | PASS |
+| SHARED-090 | map card hides volcano recommendation outside known KRB | Assertion terpenuhi | PASS |
+| SHARED-091 | Padang prioritizes West Sumatra and excludes other islands | Assertion terpenuhi | PASS |
+| SHARED-092 | every phase presents actions, reasons, avoidances and a summary | Assertion terpenuhi | PASS |
+| SHARED-093 | sources show the selected action reference and open the exact official link | Assertion terpenuhi | PASS |
+| SHARED-094 | reduced motion stays static and step back restores the previous action | Assertion terpenuhi | PASS |
+| SHARED-095 | illustration keeps looping until paused and resumes on request | Assertion terpenuhi | PASS |
+| SHARED-096 | guide fits phones with enlarged text and desktop widths | Assertion terpenuhi | PASS |
+| SHARED-097 | range includes the whole last calendar day and uses the event date | Assertion terpenuhi | PASS |
+| SHARED-098 | BNPB bulletin date-only events overlap both ends and never invent an event time | Assertion terpenuhi | PASS |
+| SHARED-099 | matches administrative components and common province spellings | Assertion terpenuhi | PASS |
+| SHARED-100 | users can select an unlisted city even with an empty feed | Assertion terpenuhi | PASS |
+| SHARED-101 | official raster references match 40 exact volcano names and source URLs | Assertion terpenuhi | PASS |
+| SHARED-102 | official map action appears only for a verified document | Assertion terpenuhi | PASS |
+| SHARED-103 | iOS requests a tel handler and reports availability: true | Assertion terpenuhi | PASS |
+| SHARED-104 | iOS requests a tel handler and reports availability: false | Assertion terpenuhi | PASS |
+| SHARED-105 | normalization preserves destination: 117 | Assertion terpenuhi | PASS |
+| SHARED-106 | normalization preserves destination: 112 | Assertion terpenuhi | PASS |
+| SHARED-107 | normalization preserves destination: 0751778775 | Assertion terpenuhi | PASS |
+| SHARED-108 | normalization preserves destination: 0812 3456-7890 | Assertion terpenuhi | PASS |
+| SHARED-109 | normalization preserves destination: +62 (812) 3456-7890 | Assertion terpenuhi | PASS |
+| SHARED-110 | normalization preserves destination: +1 (202) 555-0123 | Assertion terpenuhi | PASS |
+| SHARED-111 | rejects malformed or executable dial target:  | Assertion terpenuhi | PASS |
+| SHARED-112 | rejects malformed or executable dial target: 12 | Assertion terpenuhi | PASS |
+| SHARED-113 | rejects malformed or executable dial target: +00123456789 | Assertion terpenuhi | PASS |
+| SHARED-114 | rejects malformed or executable dial target: 1234567890123456 | Assertion terpenuhi | PASS |
+| SHARED-115 | rejects malformed or executable dial target: 117;123 | Assertion terpenuhi | PASS |
+| SHARED-116 | rejects malformed or executable dial target: 117# | Assertion terpenuhi | PASS |
+| SHARED-117 | rejects malformed or executable dial target: *123# | Assertion terpenuhi | PASS |
+| SHARED-118 | rejects malformed or executable dial target: tel:117 | Assertion terpenuhi | PASS |
+| SHARED-119 | rejects malformed or executable dial target: abc117 | Assertion terpenuhi | PASS |
+| SHARED-120 | rejects malformed or executable dial target: ++62812345678 | Assertion terpenuhi | PASS |
+| SHARED-121 | dialer channel receives normalized long number without placing a call | Assertion terpenuhi | PASS |
+| SHARED-122 | field help has an accessible name and opens on tap | Assertion terpenuhi | PASS |
+| SHARED-123 | existing IconButton tooltips also respond to keyboard focus | Assertion terpenuhi | PASS |
+| SHARED-124 | hover shows tooltip without intercepting the action | Assertion terpenuhi | PASS |
+| SHARED-125 | keyboard focus shows tooltip and Escape dismisses it | Assertion terpenuhi | PASS |
+| SHARED-126 | long press shows tooltip on a narrow touch screen | Assertion terpenuhi | PASS |
+| SHARED-127 | period dates are localized once and numbered recommendations keep decimal distances intact | Assertion terpenuhi | PASS |
+| SHARED-128 | stored guide keeps identity, source and recommendation and restores as a copy | Assertion terpenuhi | PASS |
+| SHARED-129 | corrupt stored data is ignored and invalid locations are rejected | Assertion terpenuhi | PASS |
+| SHARED-130 | GPS denial leaves manual selection usable and does not fetch a report | Assertion terpenuhi | PASS |
+| SHARED-131 | guide is read aloud, saved and restored without network on a phone | Assertion terpenuhi | PASS |
+| SHARED-132 | report identity mismatch is rejected and another volcano copy is not reused | Assertion terpenuhi | PASS |
+| SHARED-133 | alias lookup announces target then voice confirmation dispatches once | Assertion terpenuhi | PASS |
+| SHARED-134 | voice cancellation removes pending call and invalidates confirmation callbacks | Assertion terpenuhi | PASS |
+| SHARED-135 | confirmation expires and cannot be reused | Assertion terpenuhi | PASS |
+| SHARED-136 | closing the panel cancels pending target and ignores old callbacks | Assertion terpenuhi | PASS |
+| SHARED-137 | same names require explicit target choice before confirmation | Assertion terpenuhi | PASS |
+| SHARED-138 | missing contact and standalone confirmation cannot open dialer | Assertion terpenuhi | PASS |
+| SHARED-139 | contact edits invalidate an already displayed confirmation | Assertion terpenuhi | PASS |
+| SHARED-140 | find contact lists results without preparing a call | Assertion terpenuhi | PASS |
+| SHARED-141 | back exits existing panel and asks app to go back | Assertion terpenuhi | PASS |
+| SHARED-142 | permission denial is recoverable without a phone action | Assertion terpenuhi | PASS |
+| SHARED-143 | manual confirmation remains available if confirmation STT fails | Assertion terpenuhi | PASS |
+| SHARED-144 | low confidence requires repetition or manual selection | Assertion terpenuhi | PASS |
+| SHARED-145 | timed out TTS is stopped before listening for confirmation | Assertion terpenuhi | PASS |
+| SHARED-146 | manual confirmation stops active STT and cannot dispatch twice | Assertion terpenuhi | PASS |
+| SHARED-147 | dialer error displays the exact target and copy fallback | Assertion terpenuhi | PASS |
+| SHARED-148 | cancel and stop futures have finite waiting time | Assertion terpenuhi | PASS |
+| SHARED-149 | direct confirmation by voice submits once and ignores stale callback | Assertion terpenuhi | PASS |
+| SHARED-150 | direct confirmation by button submits once and ignores stale callback | Assertion terpenuhi | PASS |
+| SHARED-151 | direct mode rejects batal and stale confirmation | Assertion terpenuhi | PASS |
+| SHARED-152 | direct mode rejects jangan telepon ibu and stale confirmation | Assertion terpenuhi | PASS |
+| SHARED-153 | direct mode rejects expired and stale confirmation | Assertion terpenuhi | PASS |
+| SHARED-154 | direct mode rejects closed and stale confirmation | Assertion terpenuhi | PASS |
+| SHARED-155 | direct mode rejects changed and stale confirmation | Assertion terpenuhi | PASS |
+| SHARED-156 | direct mode rejects ambiguous and stale confirmation | Assertion terpenuhi | PASS |
+| SHARED-157 | direct mode rejects session ended and stale confirmation | Assertion terpenuhi | PASS |
+| SHARED-158 | direct confirmation aborts when microphone cannot stop | Assertion terpenuhi | PASS |
+| SHARED-159 | confirmation remains reachable at 320px with 200 percent text | Assertion terpenuhi | PASS |
+| SHARED-160 | navigation: buka beranda | Assertion terpenuhi | PASS |
+| SHARED-161 | navigation: tolong buka panduan | Assertion terpenuhi | PASS |
+| SHARED-162 | navigation: bisa tampilkan peta sekarang | Assertion terpenuhi | PASS |
+| SHARED-163 | navigation: aktivitas gunung | Assertion terpenuhi | PASS |
+| SHARED-164 | navigation: status gunung api | Assertion terpenuhi | PASS |
+| SHARED-165 | navigation: buka berita | Assertion terpenuhi | PASS |
+| SHARED-166 | navigation: berita gunung api | Assertion terpenuhi | PASS |
+| SHARED-167 | navigation: notifikasi | Assertion terpenuhi | PASS |
+| SHARED-168 | navigation: buka menu | Assertion terpenuhi | PASS |
+| SHARED-169 | navigation: bukan peta, buka berita | Assertion terpenuhi | PASS |
+| SHARED-170 | navigation: tidak perlu berita, buka peta | Assertion terpenuhi | PASS |
+| SHARED-171 | navigation: bukan peta buka berita | Assertion terpenuhi | PASS |
+| SHARED-172 | navigation: jangan telepon ibu, buka beranda | Assertion terpenuhi | PASS |
+| SHARED-173 | navigation: kembali ke home | Assertion terpenuhi | PASS |
+| SHARED-174 | cancel: batalkan peta | Assertion terpenuhi | PASS |
+| SHARED-175 | cancel: batal | Assertion terpenuhi | PASS |
+| SHARED-176 | cancel: jangan telepon ibu | Assertion terpenuhi | PASS |
+| SHARED-177 | cancel: tidak | Assertion terpenuhi | PASS |
+| SHARED-178 | cancel: bukan mama | Assertion terpenuhi | PASS |
+| SHARED-179 | confirmation: ya telepon | Assertion terpenuhi | PASS |
+| SHARED-180 | confirmation: iya | Assertion terpenuhi | PASS |
+| SHARED-181 | confirmation: ya, telepon | Assertion terpenuhi | PASS |
+| SHARED-182 | confirmation: konfirmasi | Assertion terpenuhi | PASS |
+| SHARED-183 | confirmation: lanjutkan panggilan | Assertion terpenuhi | PASS |
+| SHARED-184 | contact names and aliases become a query, never an immediate call | Assertion terpenuhi | PASS |
+| SHARED-185 | back, ambiguity and unknown remain distinct | Assertion terpenuhi | PASS |
+| SHARED-186 | specific feature names are unique but shared keywords yield several results | Assertion terpenuhi | PASS |
+| SHARED-187 | long sentences collect whole keywords without duplicate destinations | Assertion terpenuhi | PASS |
+| SHARED-188 | initial panel has no quick menu and never requests mic on its own | Assertion terpenuhi | PASS |
+| SHARED-189 | only a unique final utterance opens the feature | Assertion terpenuhi | PASS |
+| SHARED-190 | gunung offers relevant choices after final speech, never auto opens | Assertion terpenuhi | PASS |
+| SHARED-191 | permission denial and unknown speech do not reveal a fallback menu | Assertion terpenuhi | PASS |
+| SHARED-192 | retry clears old choices and close ignores late speech | Assertion terpenuhi | PASS |
+| SHARED-193 | voice results fit a narrow screen with large text | Assertion terpenuhi | PASS |
+| SHARED-194 | all six bundled atlases decode with the expected grid dimensions | Assertion terpenuhi | PASS |
+| SHARED-195 | MAGMA references preserve distinct volcano identities and valid coordinates | Assertion terpenuhi | PASS |
+| SHARED-196 | illustrations have no overlay and unknown names keep the map fallback | Assertion terpenuhi | PASS |
+| SHARED-197 | matches verified village, city and province without guessing | Assertion terpenuhi | PASS |
 | WEB-001 | reverse lookup reads province and caches the coordinate result | Assertion terpenuhi | PASS |
 | WEB-002 | filters by normalized exact province and sorts verified distances | Assertion terpenuhi | PASS |
 | WEB-003 | unknown region yields no province match | Assertion terpenuhi | PASS |
@@ -525,30 +585,34 @@ ID berikut merujuk urutan hasil runner. Input dan expected result khusus tercant
 | MOBILE-081 | official parser rejects simulation-only and malformed data | Assertion terpenuhi | PASS |
 | MOBILE-082 | map lists markers, legend, and selected marker information | Assertion terpenuhi | PASS |
 | MOBILE-083 | simulation overlay keeps explicit warning when no official data | Assertion terpenuhi | PASS |
-| E2E-001 | desktop: QA-E10 peta tetap dapat digunakan ketika tile dan layanan analisis gagal | Assertion terpenuhi | PASS |
-| E2E-002 | desktop: QA-E01 navigasi berita dan tooltip ukuran teks | Assertion terpenuhi | PASS |
-| E2E-003 | desktop: QA-E02 validasi kosong dan format telepon mencegah request | Assertion terpenuhi | PASS |
-| E2E-004 | desktop: QA-E03 persetujuan dan pengiriman ke Laravel menghasilkan referensi | Assertion terpenuhi | PASS |
-| E2E-005 | desktop: QA-E04 server menolak isian, nilai tetap tersimpan dan error dekat kolom | Assertion terpenuhi | PASS |
-| E2E-006 | desktop: QA-E05 double submission hanya mengirim satu request | Assertion terpenuhi | PASS |
-| E2E-007 | desktop: QA-E06 admin tetap pratinjau tanpa memberikan akses | Assertion terpenuhi | PASS |
-| E2E-008 | desktop: QA-E07 berita dapat dicari dan detail berasal dari respons API | Assertion terpenuhi | PASS |
-| E2E-009 | desktop: QA-E08 peta menangani izin lokasi ditolak dan navigasi aktivitas gunung | Assertion terpenuhi | PASS |
-| E2E-010 | desktop: QA-E09 panduan mitigasi dan konfirmasi kontak tetap dapat dibuka | Assertion terpenuhi | PASS |
-| E2E-011 | mobile: QA-E10 peta tetap dapat digunakan ketika tile dan layanan analisis gagal | Assertion terpenuhi | PASS |
-| E2E-012 | mobile: QA-E01 navigasi berita dan tooltip ukuran teks | Assertion terpenuhi | PASS |
-| E2E-013 | mobile: QA-E02 validasi kosong dan format telepon mencegah request | Assertion terpenuhi | PASS |
-| E2E-014 | mobile: QA-E03 persetujuan dan pengiriman ke Laravel menghasilkan referensi | Assertion terpenuhi | PASS |
-| E2E-015 | mobile: QA-E04 server menolak isian, nilai tetap tersimpan dan error dekat kolom | Assertion terpenuhi | PASS |
-| E2E-016 | mobile: QA-E05 double submission hanya mengirim satu request | Assertion terpenuhi | PASS |
-| E2E-017 | mobile: QA-E06 admin tetap pratinjau tanpa memberikan akses | Assertion terpenuhi | PASS |
-| E2E-018 | mobile: QA-E07 berita dapat dicari dan detail berasal dari respons API | Assertion terpenuhi | PASS |
-| E2E-019 | mobile: QA-E08 peta menangani izin lokasi ditolak dan navigasi aktivitas gunung | Assertion terpenuhi | PASS |
-| E2E-020 | mobile: QA-E09 panduan mitigasi dan konfirmasi kontak tetap dapat dibuka | Assertion terpenuhi | PASS |
-| E2E-021 | desktop: QA-V01 kontak pribadi tersimpan lokal dan ditemukan melalui alias setelah reload | Assertion terpenuhi | PASS |
-| E2E-022 | desktop: QA-V02 suara memakai kontak tersimpan, menunggu final dan konfirmasi sebelum meminta dialer | Assertion terpenuhi | PASS |
-| E2E-023 | mobile: QA-V01 kontak pribadi tersimpan lokal dan ditemukan melalui alias setelah reload | Assertion terpenuhi | PASS |
-| E2E-024 | mobile: QA-V02 suara memakai kontak tersimpan, menunggu final dan konfirmasi sebelum meminta dialer | Assertion terpenuhi | PASS |
+| E2E-001 | desktop: QA-P01 browser profiles isolate contacts; same profile persists without API or console leakage | Assertion terpenuhi | PASS |
+| E2E-002 | desktop: QA-P02 existing Menu confirms bulk deletion and retains official contacts | Assertion terpenuhi | PASS |
+| E2E-003 | mobile: QA-P01 browser profiles isolate contacts; same profile persists without API or console leakage | Assertion terpenuhi | PASS |
+| E2E-004 | mobile: QA-P02 existing Menu confirms bulk deletion and retains official contacts | Assertion terpenuhi | PASS |
+| E2E-005 | desktop: QA-E10 peta tetap dapat digunakan ketika tile dan layanan analisis gagal | Assertion terpenuhi | PASS |
+| E2E-006 | desktop: QA-E01 navigasi berita dan tooltip ukuran teks | Assertion terpenuhi | PASS |
+| E2E-007 | desktop: QA-E02 validasi kosong dan format telepon mencegah request | Assertion terpenuhi | PASS |
+| E2E-008 | desktop: QA-E03 persetujuan dan pengiriman ke Laravel menghasilkan referensi | Assertion terpenuhi | PASS |
+| E2E-009 | desktop: QA-E04 server menolak isian, nilai tetap tersimpan dan error dekat kolom | Assertion terpenuhi | PASS |
+| E2E-010 | desktop: QA-E05 double submission hanya mengirim satu request | Assertion terpenuhi | PASS |
+| E2E-011 | desktop: QA-E06 admin tetap pratinjau tanpa memberikan akses | Assertion terpenuhi | PASS |
+| E2E-012 | desktop: QA-E07 berita dapat dicari dan detail berasal dari respons API | Assertion terpenuhi | PASS |
+| E2E-013 | desktop: QA-E08 peta menangani izin lokasi ditolak dan navigasi aktivitas gunung | Assertion terpenuhi | PASS |
+| E2E-014 | desktop: QA-E09 panduan mitigasi dan konfirmasi kontak tetap dapat dibuka | Assertion terpenuhi | PASS |
+| E2E-015 | mobile: QA-E10 peta tetap dapat digunakan ketika tile dan layanan analisis gagal | Assertion terpenuhi | PASS |
+| E2E-016 | mobile: QA-E01 navigasi berita dan tooltip ukuran teks | Assertion terpenuhi | PASS |
+| E2E-017 | mobile: QA-E02 validasi kosong dan format telepon mencegah request | Assertion terpenuhi | PASS |
+| E2E-018 | mobile: QA-E03 persetujuan dan pengiriman ke Laravel menghasilkan referensi | Assertion terpenuhi | PASS |
+| E2E-019 | mobile: QA-E04 server menolak isian, nilai tetap tersimpan dan error dekat kolom | Assertion terpenuhi | PASS |
+| E2E-020 | mobile: QA-E05 double submission hanya mengirim satu request | Assertion terpenuhi | PASS |
+| E2E-021 | mobile: QA-E06 admin tetap pratinjau tanpa memberikan akses | Assertion terpenuhi | PASS |
+| E2E-022 | mobile: QA-E07 berita dapat dicari dan detail berasal dari respons API | Assertion terpenuhi | PASS |
+| E2E-023 | mobile: QA-E08 peta menangani izin lokasi ditolak dan navigasi aktivitas gunung | Assertion terpenuhi | PASS |
+| E2E-024 | mobile: QA-E09 panduan mitigasi dan konfirmasi kontak tetap dapat dibuka | Assertion terpenuhi | PASS |
+| E2E-025 | desktop: QA-V01 kontak pribadi tersimpan lokal dan ditemukan melalui alias setelah reload | Assertion terpenuhi | PASS |
+| E2E-026 | desktop: QA-V02 suara memakai kontak tersimpan, menunggu final dan konfirmasi sebelum meminta dialer | Assertion terpenuhi | PASS |
+| E2E-027 | mobile: QA-V01 kontak pribadi tersimpan lokal dan ditemukan melalui alias setelah reload | Assertion terpenuhi | PASS |
+| E2E-028 | mobile: QA-V02 suara memakai kontak tersimpan, menunggu final dan konfirmasi sebelum meminta dialer | Assertion terpenuhi | PASS |
 
 ## Pemeriksaan tambahan
 
@@ -585,7 +649,7 @@ Audit 25 SKIP awal: 15 kasus diaktifkan kembali; 10 kasus legacy tetap SKIP, tid
 
 ## File dalam working tree
 
-Tiga file registrasi plugin mobile sudah berubah sebelum pekerjaan QA dan dipertahankan.
+Daftar berikut diambil dari git diff dan file belum terlacak saat laporan dibuat.
 
 - `docs/qa/ANDROID_MANUAL_CHECKLIST.md`
 - `docs/qa/BUILD_WARNINGS.md`
@@ -595,43 +659,42 @@ Tiga file registrasi plugin mobile sudah berubah sebelum pekerjaan QA dan dipert
 - `docs/qa/TEST_RESULTS.md`
 - `docs/qa/TOOLTIPS.md`
 - `docs/qa/VALIDATION_RULES.md`
+- `docs/qa/VOICE_TEST_RESULTS.md`
+- `docs/voice/IMPLEMENTATION_REPORT.md`
+- `docs/voice/README.md`
 - `packages/ranah_accessibility/lib/ranah_accessibility.dart`
-- `packages/ranah_accessibility/lib/src/emergency_contacts_card.dart`
-- `packages/ranah_accessibility/lib/src/voice_command.dart`
-- `packages/ranah_accessibility/lib/src/voice_engine.dart`
-- `packages/ranah_accessibility/lib/src/voice_microphone.dart`
+- `packages/ranah_accessibility/lib/src/contact_management.dart`
+- `packages/ranah_accessibility/lib/src/contact_repository.dart`
+- `packages/ranah_accessibility/lib/src/phone_actions.dart`
+- `packages/ranah_accessibility/lib/src/voice_call_request.dart`
 - `packages/ranah_accessibility/lib/src/voice_navigation_sheet.dart`
+- `packages/ranah_accessibility/test/voice_contact_flow_test.dart`
+- `ranah_mobile/android/app/src/main/AndroidManifest.xml`
 - `ranah_mobile/android/app/src/main/kotlin/com/example/ranah_mobile/MainActivity.kt`
 - `ranah_mobile/ios/Runner/AppDelegate.swift`
+- `ranah_mobile/ios/Runner/Info.plist`
 - `ranah_mobile/lib/app/main_shell.dart`
-- `ranah_mobile/lib/data/sample_emergency_contacts.dart`
 - `ranah_mobile/lib/pages/contact_complaint_page.dart`
-- `ranah_mobile/lib/services/phone_dialer.dart`
+- `ranah_mobile/lib/pages/menu_page.dart`
+- `ranah_mobile/test/contact_complaint_page_test.dart`
+- `ranah_mobile/test/main_shell_test.dart`
+- `ranah_mobile/test/mitigation_page_test.dart`
+- `ranah_mobile/test/news_integration_test.dart`
+- `ranah_mobile/test/test_helpers.dart`
 - `ranah_mobile/test/voice_navigation_test.dart`
 - `ranah_web/lib/app/ranah_app.dart`
 - `ranah_web/lib/data/emergency_contacts.dart`
 - `ranah_web/lib/pages/emergency_contacts_page.dart`
-- `ranah_web/lib/utils/emergency_call.dart`
-- `ranah_web/lib/utils/emergency_call_stub.dart`
-- `ranah_web/lib/utils/emergency_call_web.dart`
-- `ranah_web/test/widget_test.dart`
 - `scripts/qa-report.mjs`
-- `scripts/qa.ps1`
-- `docs/qa/VOICE_TEST_RESULTS.md`
-- `docs/voice/IMPLEMENTATION_REPORT.md`
-- `docs/voice/README.md`
-- `packages/ranah_accessibility/lib/src/contact_management.dart`
-- `packages/ranah_accessibility/lib/src/contact_repository.dart`
-- `packages/ranah_accessibility/lib/src/device_contact_picker.dart`
-- `packages/ranah_accessibility/lib/src/device_contact_picker_stub.dart`
-- `packages/ranah_accessibility/lib/src/device_contact_picker_web.dart`
-- `packages/ranah_accessibility/lib/src/phone_actions.dart`
-- `packages/ranah_accessibility/lib/src/phone_number.dart`
-- `packages/ranah_accessibility/lib/src/voice_call_request.dart`
-- `packages/ranah_accessibility/test/contact_management_test.dart`
-- `packages/ranah_accessibility/test/contact_repository_test.dart`
-- `packages/ranah_accessibility/test/device_contact_picker_test.dart`
-- `packages/ranah_accessibility/test/phone_number_test.dart`
-- `packages/ranah_accessibility/test/voice_contact_flow_test.dart`
-- `packages/ranah_accessibility/test/voice_intent_test.dart`
-- `tests/e2e/voice-contacts.spec.js`
+- `docs/voice/CONTACT_PRIVACY.md`
+- `docs/voice/DEVICE_TESTING.md`
+- `packages/ranah_accessibility/lib/src/contact_privacy_settings.dart`
+- `packages/ranah_accessibility/lib/src/contact_storage.dart`
+- `packages/ranah_accessibility/lib/src/direct_call_settings.dart`
+- `packages/ranah_accessibility/lib/src/direct_voice_call.dart`
+- `packages/ranah_accessibility/test/contact_privacy_test.dart`
+- `packages/ranah_accessibility/test/direct_voice_call_test.dart`
+- `ranah_mobile/android/app/src/main/kotlin/com/example/ranah_mobile/ContactVault.kt`
+- `ranah_mobile/android/app/src/main/res/xml/contact_backup_rules.xml`
+- `ranah_mobile/android/app/src/main/res/xml/contact_data_extraction_rules.xml`
+- `tests/e2e/contact-privacy.spec.js`
