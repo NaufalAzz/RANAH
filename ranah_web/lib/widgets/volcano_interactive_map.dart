@@ -55,11 +55,18 @@ class VolcanoInteractiveMap extends StatefulWidget {
 class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
   late Future<VerifiedKrbDataset> _datasetFuture;
   bool _tileLoadFailed = false;
+  final ValueNotifier<double?> _mapZoom = ValueNotifier<double?>(null);
 
   @override
   void initState() {
     super.initState();
     _datasetFuture = widget.krbDataset ?? _loadKrbDataset();
+  }
+
+  @override
+  void dispose() {
+    _mapZoom.dispose();
+    super.dispose();
   }
 
   @override
@@ -124,6 +131,8 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                         flags: InteractiveFlag.all,
                         scrollWheelVelocity: 0.005,
                       ),
+                      onPositionChanged: (camera, _) =>
+                          _mapZoom.value = camera.zoom,
                     ),
                     mapController: widget.mapController,
                     children: [
@@ -142,36 +151,43 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                         ),
                       if (polygons.isNotEmpty) PolygonLayer(polygons: polygons),
                       if (marker != null)
-                        MarkerLayer(
-                          markers: [
-                            Marker(
-                              point: marker.position,
-                              width: 42,
-                              height: 50,
-                              child: Tooltip(
-                                message: widget.gunung.nama,
-                                child: IconButton(
-                                  key: ValueKey(
-                                    'web-volcano-marker-${widget.gunung.id}',
-                                  ),
-                                  padding: EdgeInsets.zero,
-                                  onPressed: () => _showMarker(marker),
-                                  icon: Icon(
-                                    Icons.terrain,
-                                    size: 40,
-                                    color: marker.color,
-                                    shadows: const [
-                                      Shadow(
-                                        color: Colors.black54,
-                                        blurRadius: 4,
-                                        offset: Offset(0, 2),
+                        ValueListenableBuilder<double?>(
+                          valueListenable: _mapZoom,
+                          builder: (context, zoom, _) {
+                            final size = (46 * (1 + ((zoom ?? 8) - 4) * .1))
+                                .clamp(46.0, 96.0);
+                            return MarkerLayer(
+                              markers: [
+                                Marker(
+                                  point: marker.position,
+                                  width: size + 6,
+                                  height: size + 10,
+                                  child: Tooltip(
+                                    message: widget.gunung.nama,
+                                    child: IconButton(
+                                      key: ValueKey(
+                                        'web-volcano-marker-${widget.gunung.id}',
                                       ),
-                                    ],
+                                      padding: EdgeInsets.zero,
+                                      onPressed: () => _showMarker(marker),
+                                      icon: Icon(
+                                        Icons.terrain,
+                                        size: size,
+                                        color: marker.color,
+                                        shadows: const [
+                                          Shadow(
+                                            color: Colors.black54,
+                                            blurRadius: 4,
+                                            offset: Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                          ],
+                              ],
+                            );
+                          },
                         ),
                       if (widget.tilesEnabled)
                         const RichAttributionWidget(

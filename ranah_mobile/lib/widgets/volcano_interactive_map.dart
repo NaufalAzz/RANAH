@@ -333,11 +333,18 @@ class VolcanoInteractiveMap extends StatefulWidget {
 
 class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
   late Future<_KrbOverlayData> _overlayData;
+  final ValueNotifier<double?> _mapZoom = ValueNotifier<double?>(null);
 
   @override
   void initState() {
     super.initState();
     _setOverlayDataFuture();
+  }
+
+  @override
+  void dispose() {
+    _mapZoom.dispose();
+    super.dispose();
   }
 
   @override
@@ -433,6 +440,8 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                     initialZoom: selected.isNotEmpty ? 11 : 4,
                     minZoom: 3,
                     maxZoom: 18,
+                    onPositionChanged: (camera, _) =>
+                        _mapZoom.value = camera.zoom,
                   ),
                   children: [
                     if (widget.tilesEnabled)
@@ -470,36 +479,53 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                         );
                       },
                     ),
-                    MarkerLayer(
-                      markers: [
-                        for (final marker in markers)
-                          Marker(
-                            point: marker.position,
-                            width: 46,
-                            height: 54,
-                            child: Semantics(
-                              button: true,
-                              label:
-                                  '${marker.name}, ${marker.status}, ${marker.region}',
-                              child: GestureDetector(
-                                key: ValueKey('volcano-marker-${marker.id}'),
-                                onTap: () => _showMarker(context, marker),
-                                child: Icon(
-                                  Icons.terrain,
-                                  color: marker.color,
-                                  size: 42,
-                                  shadows: const [
-                                    Shadow(
-                                      color: Colors.black54,
-                                      blurRadius: 4,
-                                      offset: Offset(0, 2),
+                    ValueListenableBuilder<double?>(
+                      valueListenable: _mapZoom,
+                      builder: (context, zoom, _) {
+                        final size =
+                            (46 *
+                                    (1 +
+                                        ((zoom ??
+                                                    (selected.isNotEmpty
+                                                        ? 11
+                                                        : 4)) -
+                                                4) *
+                                            .1))
+                                .clamp(46.0, 96.0);
+                        return MarkerLayer(
+                          markers: [
+                            for (final marker in markers)
+                              Marker(
+                                point: marker.position,
+                                width: size + 6,
+                                height: size + 10,
+                                child: Semantics(
+                                  button: true,
+                                  label:
+                                      '${marker.name}, ${marker.status}, ${marker.region}',
+                                  child: GestureDetector(
+                                    key: ValueKey(
+                                      'volcano-marker-${marker.id}',
                                     ),
-                                  ],
+                                    onTap: () => _showMarker(context, marker),
+                                    child: Icon(
+                                      Icons.terrain,
+                                      color: marker.color,
+                                      size: size,
+                                      shadows: const [
+                                        Shadow(
+                                          color: Colors.black54,
+                                          blurRadius: 4,
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                      ],
+                          ],
+                        );
+                      },
                     ),
                     if (widget.tilesEnabled)
                       RichAttributionWidget(
@@ -639,7 +665,9 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
                               child: Text(
-                                official.every((entry) => entry.locationVerified)
+                                official.every(
+                                      (entry) => entry.locationVerified,
+                                    )
                                     ? 'Sumber BIG MapServer 11 · tahun data: ${_sourceYears(official)}. Generalisasi untuk tampilan peta.'
                                     : 'Sumber resmi BIG, nama gunung cocok. Titik gunung pada data aplikasi belum seluruhnya terverifikasi. Tahun data: ${_sourceYears(official)}. Referensi tampilan saja, bukan untuk keputusan evakuasi.',
                                 style: const TextStyle(

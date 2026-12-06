@@ -23,12 +23,10 @@ class EmergencyContactsPage extends StatefulWidget {
     required this.onBack,
     this.complaintRepository,
     this.filePicker,
-    this.onOpenPrivacy,
     super.key,
   });
 
   final VoidCallback onBack;
-  final VoidCallback? onOpenPrivacy;
   final ComplaintRepository? complaintRepository;
   final ComplaintFilePicker? filePicker;
 
@@ -192,7 +190,6 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: horizontal),
                 child: ContactManagement(
-                  onOpenPrivacy: widget.onOpenPrivacy,
                   repository: contactRepository,
                   builtInBuilder: (context, contact) => _EmergencyContactCard(
                     contact: allEmergencyContacts.firstWhere(

@@ -549,7 +549,6 @@ class _RanahShellState extends State<RanahShell> {
     }
     if (_page == _Page.contact) {
       return EmergencyContactsPage(
-        onOpenPrivacy: () => setState(() => _menuOpen = true),
         onBack: () => _navigate(_contactsReturnPage),
       );
     }
@@ -614,20 +613,6 @@ class _MenuPopup extends StatelessWidget {
             description: 'Daftar kontak dan formulir laporan kejadian.',
             onTap: onContact,
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Pengaturan Suara dan Privasi',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const Text(
-            'Panggilan langsung hanya tersedia pada aplikasi Android. Browser tetap menggunakan tel:.',
-            style: TextStyle(color: Color(0xFFD1D9E2)),
-          ),
-          ContactPrivacySettings(repository: contactRepository),
         ],
       ),
     ),

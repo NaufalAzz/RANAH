@@ -121,9 +121,21 @@ class _MenuHub extends StatelessWidget {
             onTap: () => onOpen(_MenuSection.contacts),
           ),
           const SizedBox(height: 24),
-          DirectCallSettings(
-            calls: DirectVoiceCall.instance,
-            repository: contactRepository,
+          // Material, not a coloured box: ListTile inside asserts on DecoratedBox.
+          Material(
+            color: AppColors.darkPanel,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadii.card),
+              side: const BorderSide(color: AppColors.darkPanelBorder),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: DirectCallSettings(
+                calls: DirectVoiceCall.instance,
+                repository: contactRepository,
+              ),
+            ),
           ),
         ],
       ),
