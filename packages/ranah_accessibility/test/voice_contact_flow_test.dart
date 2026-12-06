@@ -430,11 +430,48 @@ void main() {
     return calls;
   }
 
+  testWidgets(
+    'final exact personal name directly calls the saved number once',
+    (tester) async {
+      final submitted = <String>[];
+      await repository.save(person(name: 'Naufal'));
+      await open(tester, directCalls: direct(submitted));
+      final stale = engine.result;
+      await say(tester, 'telpon naufal', finalResult: false);
+      expect(submitted, isEmpty);
+      await say(tester, 'telpon naufal');
+      stale('telpon naufal', true);
+      await tester.pumpAndSettle();
+      expect(submitted, ['081234567890']);
+      expect(dialed, isEmpty);
+      expect(find.byKey(const ValueKey('voice-confirm-call')), findsNothing);
+      await close(tester);
+    },
+  );
+
+  testWidgets(
+    'session ending with a partial call only offers a contact choice',
+    (tester) async {
+      final submitted = <String>[];
+      await repository.save(person(name: 'Davi'));
+      await open(tester, directCalls: direct(submitted));
+      await say(tester, 'telepon Davi', finalResult: false);
+      engine.done();
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih 081234567890'), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-confirm-call')), findsNothing);
+      expect(submitted, isEmpty);
+      expect(dialed, isEmpty);
+      await close(tester);
+    },
+  );
+
   for (final manual in [false, true]) {
     testWidgets(
       'direct confirmation by ${manual ? 'button' : 'voice'} submits once and ignores stale callback',
       (tester) async {
         final submitted = <String>[];
+        await repository.save(person(name: 'Ibu Kandung'));
         await open(tester, directCalls: direct(submitted));
         await say(tester, 'telepon ibu', finalResult: false);
         expect(submitted, isEmpty);
@@ -490,8 +527,9 @@ void main() {
       tester,
     ) async {
       final submitted = <String>[];
+      await repository.save(person(name: 'Ibu Kandung'));
       if (scenario == 'ambiguous')
-        await repository.save(person(id: 'user-ibu-2'));
+        await repository.save(person(id: 'user-ibu-2', name: 'Ibu Mertua'));
       await open(tester, directCalls: direct(submitted));
       await say(tester, 'telepon ibu');
       final stale = engine.result;
@@ -523,6 +561,7 @@ void main() {
     tester,
   ) async {
     final submitted = <String>[];
+    await repository.save(person(name: 'Ibu Kandung'));
     await open(tester, directCalls: direct(submitted));
     await say(tester, 'telepon ibu');
     engine.hangCancel = true;

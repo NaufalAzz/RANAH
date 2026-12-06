@@ -76,7 +76,7 @@ class _DirectCallSettingsState extends State<DirectCallSettings>
         ),
         Tooltip(
           message:
-              'Hanya kontak pribadi Android. Setelah konfirmasi, panggilan dapat langsung dimulai dan dikenai biaya operator.',
+              'Di Android, perintah suara dengan nama atau alias yang cocok bisa langsung menelepon kontak pribadi tanpa konfirmasi. Biaya operator dapat berlaku.',
           child: SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             activeThumbColor: const Color(0xFF8DE5EC),
@@ -94,7 +94,7 @@ class _DirectCallSettingsState extends State<DirectCallSettings>
           ),
         ),
         const Text(
-          'Nonaktif secara default. Saat aktif, konfirmasi suara atau tombol langsung meminta Android memulai panggilan ke kontak pribadi. Biaya operator dapat berlaku. Nomor darurat dan layanan tetap membuka dialer. Anda dapat menonaktifkannya kapan saja.',
+          'Nonaktif secara default. Saat aktif, ucapkan “telpon” diikuti nama atau alias kontak pribadi yang disimpan dan hanya punya satu nomor. Jika ada beberapa pilihan, pilih tujuan dan konfirmasi. Nomor darurat dan layanan tetap membuka dialer setelah konfirmasi.',
           style: TextStyle(color: Color(0xFFD1D9E2), height: 1.5),
         ),
         const SizedBox(height: 8),

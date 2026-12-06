@@ -326,16 +326,24 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
         },
         onDone: () {
           if (!mounted || session != _session || _opening) return;
+          final intent = resolveVoiceIntent(_words);
+          final canReviewContact =
+              _pendingCall == null &&
+              intent.type == VoiceIntentType.callContact;
           _clearPendingCall();
           _session++;
           _timeout?.cancel();
-          unawaited(_silence());
+          if (!canReviewContact) unawaited(_silence());
           setState(() {
             _listening = false;
             _busy = false;
             _outcome = VoiceMicrophoneState.notFound;
             _message = 'Sesi selesai. Tekan mikrofon untuk mencoba lagi.';
           });
+          if (canReviewContact) {
+            // A partial transcript can suggest a contact, but cannot place a call.
+            unawaited(_processIntent(intent, isFinal: false));
+          }
         },
       );
       if (!mounted || session != _session || !_busy || _opening) return;
@@ -367,7 +375,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
     _pendingCall = null;
   }
 
-  Future<void> _processIntent(VoiceIntent intent) async {
+  Future<void> _processIntent(VoiceIntent intent, {bool isFinal = true}) async {
     if (intent.type == VoiceIntentType.cancelCall) {
       _cancel();
       return;
@@ -395,7 +403,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
       final confidence = widget.engine is VoiceRecognitionConfidence
           ? (widget.engine as VoiceRecognitionConfidence).confidence.value
           : null;
-      if (confidence != null && confidence < .5) {
+      if (isFinal && confidence != null && confidence < .5) {
         unawaited(_silence());
         setState(
           () => _message =
@@ -441,12 +449,27 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                   ? 'Kontak tambahan terkunci. Buka perlindungan kontak terlebih dahulu. Kontak resmi tetap tersedia.'
                   : widget.contacts!.error ??
                         'Kontak tidak ditemukan. Coba nama atau alias lain, atau buka Kontak Darurat.')
+            : !isFinal
+            ? 'Ucapan belum selesai diproses. Pilih nomor dan konfirmasi untuk menelepon.'
             : 'Kontak ditemukan. ${matches.length > 1 ? 'Ada beberapa kecocokan. Pilih tujuan yang tepat.' : 'Pilih nomor untuk membuka telepon.'}';
       });
-      if (_choosingCall &&
+      if (isFinal &&
+          _choosingCall &&
           matches.length == 1 &&
           matches.single.numbers.length == 1) {
-        await _prepareCall(matches.single, matches.single.numbers.single);
+        final contact = matches.single;
+        final exactName = [contact.name, ...contact.aliases].any(
+          (name) =>
+              normalizeContactText(name) == normalizeContactText(intent.query),
+        );
+        await _prepareCall(
+          contact,
+          contact.numbers.single,
+          fromExactVoiceCommand:
+              isFinal &&
+              intent.type == VoiceIntentType.callContact &&
+              exactName,
+        );
       }
       return;
     }
@@ -472,7 +495,11 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
     });
   }
 
-  Future<void> _prepareCall(RanahContact contact, String number) async {
+  Future<void> _prepareCall(
+    RanahContact contact,
+    String number, {
+    bool fromExactVoiceCommand = false,
+  }) async {
     if (_busy || _opening) return;
     if (!contact.builtIn && widget.contacts?.restricted == true) {
       _privacyChanged();
@@ -491,6 +518,12 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
           ) ??
           false,
     );
+    if (fromExactVoiceCommand && request.direct) {
+      _pendingCall = request;
+      setState(() => _contactChoices = []);
+      await _confirmCall();
+      return;
+    }
     final session = ++_session;
     setState(() {
       _pendingCall = request;
