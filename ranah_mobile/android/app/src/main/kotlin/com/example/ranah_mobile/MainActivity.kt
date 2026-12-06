@@ -10,6 +10,8 @@ import android.os.Build
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 import android.provider.ContactsContract
+import android.provider.Settings
+import android.speech.SpeechRecognizer
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.MethodChannel
@@ -64,6 +66,25 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ranah/speech_support")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "status" -> result.success(mapOf("available" to SpeechRecognizer.isRecognitionAvailable(this),
+                            "microphoneGranted" to (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)))
+                        "openAppSettings", "openVoiceSettings" -> {
+                            val intent = if (call.method == "openAppSettings")
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                            else Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
+                            startActivity(intent)
+                            result.success(null)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (_: Exception) {
+                    result.error("SPEECH_SETTINGS_UNAVAILABLE", "Pengaturan suara belum dapat dibuka. Buka melalui Pengaturan Android.", null)
+                }
+            }
         contactVault = ContactVault(this).also { it.secureWindow() }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ranah/contact_vault")
             .setMethodCallHandler { call, result -> contactVault!!.handle(call, result) }
