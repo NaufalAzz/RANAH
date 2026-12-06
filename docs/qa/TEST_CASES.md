@@ -1,5 +1,18 @@
 # Skenario pengujian
 
+## Regresi STT Android, 6 Desember 2026
+
+Source: `packages/ranah_accessibility/test/device_voice_engine_test.dart`. SDK dan channel Android memakai fake; ucapan nyata memakai checklist [ANDROID_STT_FIX](../voice/ANDROID_STT_FIX.md).
+
+| Skenario | Expected result |
+| --- | --- |
+| `id-ID`, `id_ID`, `id`, `in-ID`, `in_ID`, `in`, kapitalisasi/script; preferensi wilayah | Kirim tag aktual Indonesia; jangan salah menerima `identity`, `ind-ID`, `en-ID`, `idX`, `id--ID` |
+| Daftar kosong/tidak lengkap, enumerasi gagal/timeout | Satu percobaan eksplisit `id-ID`; tidak mengganti ke bahasa Inggris atau menyimpulkan unsupported |
+| Init gagal, izin ditolak, layanan hilang, listen gagal, kode error SDK | Kategori dan pesan sesuai sebab; bahasa unavailable terpisah dari unsupported |
+| Retry, init/startup timeout, batal saat daftar masih dimuat | Batas waktu bekerja; pembatalan mencegah mikrofon terlambat; retry memakai sesi baru |
+| Pemulihan izin dan pengaturan tidak tersedia | Tombol Coba lagi/pengaturan berfungsi; membuka pengaturan tidak memulai mikrofon lain; diuji pada 390px dan teks 200% |
+| Diagnostik debug | Tidak memuat label locale, transkrip, nama, nomor atau payload kode error tidak dikenal |
+
 ## Privasi kontak tambahan
 
 `packages/ranah_accessibility/test/contact_privacy_test.dart` menambahkan 22 kasus: isolasi/persistensi container, penghapusan atomik dan kegagalan tulis, autentikasi batal/gagal, kunci/buka/dua menit, akses resmi, pencarian/editor/dialog telepon lama, suara terkunci, error tanpa payload, dan migrasi readback/pembersihan terputus. UI penghapusan juga diuji pada lebar 390 dengan teks 200% dan reduced motion. Seluruh adapter perangkat/telepon adalah fake.

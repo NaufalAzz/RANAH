@@ -1,5 +1,7 @@
 # Suara dan kontak RANAH
 
+Perbaikan STT Android 6 Desember 2026: [penyebab, locale, diagnostik dan hasil perangkat](ANDROID_STT_FIX.md). Daftar bahasa bukan bukti tunggal dukungan pengenalan; aplikasi mencoba permintaan Indonesia secara eksplisit dan membedakan error aktual layanan.
+
 Implementasi 4 Desember 2026 memperluas panel **Suara** yang sudah tersedia. Navbar tidak ditambah menu baru. Engine tetap `speech_to_text` 7.5.0 dan `flutter_tts` 4.2.5; pemrosesan intent dan pencarian kontak berjalan lokal, tanpa API AI berbayar.
 
 ## Perintah

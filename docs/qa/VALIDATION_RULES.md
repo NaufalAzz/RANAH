@@ -1,5 +1,7 @@
 # Aturan validasi dan proses
 
+STT Android (6 Desember 2026): pencocokan bahasa menerima `id`/`in` beserta separator/kapitalisasi valid, mempertahankan tag layanan, dan menolak nama bahasa yang hanya berawalan mirip. Daftar kosong/tidak lengkap/gagal/timeout memicu satu permintaan eksplisit `id-ID`, bukan fallback Inggris. Error bahasa ditentukan respons layanan; retry tidak menghapus pemeriksaan izin/layanan. Timeout startup delapan detik dan timeout panel 40 detik menghentikan sesi. Membuka pengaturan membatalkan sesi serta permintaan panggilan tertunda. Detail: [ANDROID_STT_FIX](../voice/ANDROID_STT_FIX.md).
+
 Privasi kontak: mutasi, editor, pencarian dan konfirmasi telepon tambahan memeriksa `ContactRepository.restricted`; cache dan pencarian dibersihkan saat terkunci. Penghapusan massal memerlukan dialog konfirmasi dan gagal tanpa mengubah state jika penulisan gagal. Native Android menolak ACTION_CALL saat vault terkunci tanpa fallback. Migrasi native menghapus plaintext hanya setelah readback cocok; error tidak memuat payload. Detail aturan/keterbatasan: [CONTACT_PRIVACY](../voice/CONTACT_PRIVACY.md). Konfirmasi 30 detik, validasi identitas/nomor dan deduplikasi panggilan lama tetap berlaku.
 
 ## Pengaduan

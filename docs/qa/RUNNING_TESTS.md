@@ -1,5 +1,7 @@
 # Menjalankan dan mendemonstrasikan QA
 
+Regresi STT Android: dari `packages/ranah_accessibility` jalankan `flutter test --no-pub test/device_voice_engine_test.dart`. Jalankan suite Flutter lengkap melalui `scripts/qa.ps1 -Category flutter` dari root. Jangan menjalankan Gradle bersamaan dengan pengujian/build Flutter pada laptop ini. Build, pemasangan tanpa hapus data, log aman dan urutan ucapan pengguna: [ANDROID_STT_FIX](../voice/ANDROID_STT_FIX.md).
+
 Privasi kontak: jalankan `flutter test --no-pub test/contact_privacy_test.dart` dari `packages/ranah_accessibility`, lalu `npx playwright test tests/e2e/contact-privacy.spec.js` dari root setelah build web QA. Seluruh regresi tetap melalui `scripts/qa.ps1 -Category all`. Tes memakai penyimpanan fixture, profil browser terisolasi dan mock telepon; jangan arahkan tes ke data kontak produksi. Panduan keamanan dan pemeriksaan fisik: [CONTACT_PRIVACY](../voice/CONTACT_PRIVACY.md).
 
 Gunakan PHP 8.3, Composer, Flutter 3.47.2, Node 22+, dan PowerShell (Windows) atau pwsh (Linux/macOS). Jalankan `composer install` dalam `ranah-api`, lalu `npm ci` dan `npx playwright install chromium` dari root. Pada Linux runner gunakan `npx playwright install --with-deps chromium`.
@@ -94,7 +96,7 @@ Dari packages/ranah_accessibility jalankan `flutter test --no-pub test/voice_int
 
 Dari root, `npx playwright test tests/e2e/voice-contacts.spec.js` memakai build web QA terbaru. `npm run test:e2e:ui`, `npm run test:e2e:headed`, dan `npm run test:e2e:report` tetap tersedia. Mock layanan suara serta intersepsi tel wajib dipertahankan untuk demo otomatis; jangan menggantinya dengan panggilan darurat nyata. Hasil dan batas benchmark ada di [VOICE_TEST_RESULTS.md](VOICE_TEST_RESULTS.md).
 
-Kompilasi Kotlin saja dapat diperiksa dari ranah_mobile/android dengan `.\gradlew.bat :app:compileDebugKotlin --offline --no-daemon '-Dorg.gradle.jvmargs=-Xmx1536m'` memakai JDK Android Studio yang sesuai. Pemeriksaan ini tidak membangun/menguji iOS dan tidak membuktikan dialer HP bekerja. Setelah perubahan Kotlin/Swift, hentikan lalu jalankan ulang aplikasi; hot reload tidak memperbarui kode native.
+Kompilasi Kotlin saja dapat diperiksa dari ranah_mobile/android dengan `.\gradlew.bat :app:compileDebugKotlin --offline --init-script ..\..\scripts\gradle-memory-audit.init.gradle --info` memakai JDK Android Studio yang sesuai. Batas heap/metaspace/code cache/CPU, satu worker dan Kotlin in-process dibaca dari `gradle.properties`; jangan menimpa seluruh JVM args dengan contoh CLI lama. [ANDROID_MEMORY](ANDROID_MEMORY.md) memuat konfigurasi efektif, hasil dua tahap build dan cara menjalankan pada HP. Pemeriksaan ini tidak membangun/menguji iOS dan tidak membuktikan dialer HP bekerja. Setelah perubahan Kotlin/Swift, hentikan lalu jalankan ulang aplikasi; hot reload tidak memperbarui kode native.
 
 ## Pengujian direct call
 

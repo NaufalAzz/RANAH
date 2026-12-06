@@ -1,4 +1,12 @@
-# QA Suara dan kontak, 4 Desember 2026
+# QA Suara dan kontak RANAH
+
+## Perbaikan STT Android, 6 Desember 2026
+
+Ketiga analyzer bersih; regresi Flutter aktual: shared 241 PASS, web 137 PASS/9 SKIP, mobile 82 PASS/1 SKIP. Total Flutter **460 PASS, 0 FAIL, 10 SKIP**. Sebanyak 44 kasus baru mencakup locale `id`/`in`, daftar tidak lengkap/gagal/timeout, error sesuai sebab, retry/cancel/startup timeout, pemulihan dan privasi log. Putaran fokus terakhir 44 PASS juga memeriksa tombol pada 390px/teks 200%; dihitung satu kali dalam shared.
+
+Regresi lengkap tahap ini selesai sekitar 16:56 WIB: API 141 PASS/1.575 assertion dan Chromium desktop/Pixel 7 emulasi 28 PASS (11,0 menit, nol flaky). Gabungan **639 kasus unik: 629 PASS, 0 FAIL, 10 SKIP**, bertambah 44 dari baseline 585. Build JavaScript dan APK Android berhasil. Hasil browser adalah putaran baru, bukan artifact historis. Seluruh panggilan otomatis mock. iOS/GitHub Actions tidak dijalankan.
+
+Samsung SM-A366B benar-benar diperiksa lewat ADB: Android 17/API 37, mikrofon diberikan dan layanan Google terdeteksi. APK baru berhasil dibangun dalam 4m49s dan dipasang melalui `adb install -r` tanpa menghapus data. Ini belum membuktikan ucapan atau offline berhasil. Root cause source, file berubah, locale aktual bila diperoleh, build, Delivery Gate per aturan dan hasil ucapan pengguna: [ANDROID_STT_FIX](../voice/ANDROID_STT_FIX.md). Bukti `qa-results/stt-*` dan tiga runner Flutter. Angka baseline privasi di bawah tetap merupakan checkpoint historis.
 
 ## Tahap privasi kontak
 

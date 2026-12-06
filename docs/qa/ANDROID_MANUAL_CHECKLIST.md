@@ -2,7 +2,7 @@
 
 Tambahan privasi kontak: seluruh delapan langkah pada [CONTACT_PRIVACY](../voice/CONTACT_PRIVACY.md#pemeriksaan-perangkat-fisik-yang-masih-wajib) masih **belum dijalankan**. Cakupan: migrasi aman, penyimpanan native/log, autentikasi gagal/batal, dua menit/latar aplikasi, callback telepon lama, kontak resmi saat terkunci, backup/transfer, kehilangan key, screenshot/recents, dan aksesibilitas. Gunakan kontak fixture dan nomor uji milik penguji, bukan nomor darurat.
 
-**Status: BELUM DIJALANKAN pada perangkat fisik.** Emulasi Pixel 7 Playwright dan widget test tidak mengisi checklist ini. Isi hasil hanya setelah tindakan dilakukan pada HP; lampirkan screenshot/log yang tidak memuat data pribadi.
+**Status checklist menyeluruh: BELUM DIJALANKAN pada perangkat fisik.** Checkpoint STT Samsung SM-A366B pada 6 Desember 2026 dicatat di [ANDROID_STT_FIX](../voice/ANDROID_STT_FIX.md), termasuk pemeriksaan ADB yang sudah dilakukan dan hasil ucapan bila tersedia. Pemeriksaan setup tersebut tidak mengisi skenario lain di bawah. Emulasi Pixel 7 Playwright dan widget test tidak mengisi checklist ini. Isi hasil hanya setelah tindakan dilakukan pada HP; lampirkan screenshot/log yang tidak memuat data pribadi.
 
 Catat sebelum mulai: tanggal/jam, penguji, merek/model HP, versi Android/Chrome, commit SHA, debug APK atau browser web, URL API, jenis jaringan, izin awal, dan lokasi umum pengujian. Gunakan identitas/foto pengujian, bukan laporan kejadian sungguhan.
 

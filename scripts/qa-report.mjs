@@ -80,7 +80,7 @@ if (existsSync('qa-results/workflow-lint.txt')) output += `\nValidasi statis wor
 for (const path of ['qa-results/ui-smoke.txt', 'qa-results/html-smoke.txt', 'qa-results/headed-smoke.txt']) {
   if (existsSync(path)) output += `\nDemonstrasi: ${escape(readText(path).trim())}. Bukti: \`${path}\`.\n`;
 }
-output += '\nAudit 25 SKIP awal: 15 kasus diaktifkan kembali; 10 kasus legacy tetap SKIP, tidak dihapus atau dihitung PASS. Alasan per kasus dan penyesuaian assertion terhadap UI aktual dijelaskan di [MAP_SKIP_AUDIT.md](MAP_SKIP_AUDIT.md). Panduan eksekusi/demonstrasi: [RUNNING_TESTS.md](RUNNING_TESTS.md). Checklist HP fisik: [ANDROID_MANUAL_CHECKLIST.md](ANDROID_MANUAL_CHECKLIST.md), seluruhnya belum diuji.\n';
+output += '\nAudit 25 SKIP awal: 15 kasus diaktifkan kembali; 10 kasus legacy tetap SKIP, tidak dihapus atau dihitung PASS. Alasan per kasus dan penyesuaian assertion terhadap UI aktual dijelaskan di [MAP_SKIP_AUDIT.md](MAP_SKIP_AUDIT.md). Panduan eksekusi/demonstrasi: [RUNNING_TESTS.md](RUNNING_TESTS.md). Status per skenario HP fisik: [ANDROID_MANUAL_CHECKLIST.md](ANDROID_MANUAL_CHECKLIST.md). Pemeriksaan ADB, build/install dan hasil ucapan STT dicatat terpisah pada [ANDROID_STT_FIX](../voice/ANDROID_STT_FIX.md); pemeriksaan setup tidak membuktikan seluruh checklist berhasil.\n';
 for (const [feature, path] of [['Formulir web', 'qa-results/affected-web.txt'], ['Formulir mobile', 'qa-results/affected-mobile.txt']]) {
   if (existsSync(path)) output += `\n- Pengujian ulang ${feature}: ${readText(path).includes('All tests passed!') ? 'PASS' : 'Belum lulus'}. Bukti: \`${path}\`. Skenario yang sama tidak dihitung dua kali pada total di atas.\n`;
 }

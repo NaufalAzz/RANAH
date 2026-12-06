@@ -1,5 +1,7 @@
 # Pengujian Suara pada Android fisik
 
+Checkpoint STT 6 Desember 2026: Samsung SM-A366B terdeteksi lewat ADB, Android 17/API 37, izin mikrofon diberikan dan layanan Google terdeteksi. Hasil inisialisasi/locale dan ucapan pengguna dicatat terpisah pada [ANDROID_STT_FIX](ANDROID_STT_FIX.md); tidak otomatis mengisi checklist panggilan/privasi di bawah.
+
 Tambahan tahap privasi: jalankan checklist [CONTACT_PRIVACY](CONTACT_PRIVACY.md#pemeriksaan-perangkat-fisik-yang-masih-wajib) sebelum menilai fitur siap digunakan. Migrasi, autentikasi perangkat, relock, penyimpanan terenkripsi, backup dan screenshot masih belum diverifikasi fisik. Seluruh kasus perangkat pada dokumen ini tetap belum dijalankan kecuali kemudian diisi penguji dengan bukti.
 
 Status seluruh kasus di bawah: **BELUM DIUJI pada HP fisik**. Tes otomatis memakai mock; kompilasi bukan bukti telepon tersambung. Gunakan hanya nomor pribadi milik penguji atau orang yang sudah menyetujui pengujian. Jangan melakukan panggilan percobaan ke nomor darurat/bantuan.

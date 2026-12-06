@@ -1,5 +1,9 @@
 # Evaluasi peringatan build dan suara
 
+Optimasi memori Android 6 Desember 2026: kompilasi Kotlin dan APK melalui Flutter berhasil memakai heap 1536 MiB, metaspace 512 MiB, code cache 128 MiB, CPU 2, worker 1, parallel/daemon persisten nonaktif, dan Kotlin in-process. Flag JVM efektif diperiksa lewat audit Gradle dan `jcmd`; tidak mengganti dependency atau menyembunyikan warning kompatibilitas. Penjelasan crash native, prioritas konfigurasi global, waktu/artefak build dan batas verifikasi: [ANDROID_MEMORY](ANDROID_MEMORY.md).
+
+Perbaikan STT Android 6 Desember 2026 tidak mengganti dependency dan tidak mengubah target Wasm/TTS. Masalah penolakan locale sebelum mendengarkan beserta hasil Samsung/build Android dicatat di [ANDROID_STT_FIX](../voice/ANDROID_STT_FIX.md). Warning kompilasi dan hasil pengenalan perangkat harus dinilai terpisah.
+
 Tahap privasi: adapter Android tetap menggunakan `createConfirmDeviceCredentialIntent`/`startActivityForResult` sebagai dialog kredensial OS tanpa dependency baru. API kompatibilitas ini dapat menghasilkan warning deprecated; bukan bukti autentikasi fisik berhasil. Pemeriksaan key hilang menolak dekripsi dan mempertahankan ciphertext. Tidak menonaktifkan warning, mengganti plugin TTS, atau mengklaim dukungan Wasm/iOS dari kompilasi Kotlin. Threat model: [CONTACT_PRIVACY](../voice/CONTACT_PRIVACY.md).
 
 ## Wasm dan flutter_tts

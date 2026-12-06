@@ -100,6 +100,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _capture?.addListener(_captureChanged);
+    _preparation?.addListener(_preparationChanged);
     _wasRestricted = widget.contacts?.restricted ?? false;
     _privacyRevision = widget.contacts?.privacyRevision ?? 0;
     widget.contacts?.addListener(_contactsChanged);
@@ -145,6 +146,44 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
   ValueListenable<bool>? get _capture => widget.engine is VoiceCaptureActivity
       ? (widget.engine as VoiceCaptureActivity).captureActive
       : null;
+
+  VoiceRecognitionRecovery? get _recovery =>
+      widget.engine is VoiceRecognitionRecovery
+      ? widget.engine as VoiceRecognitionRecovery
+      : null;
+
+  ValueListenable<String?>? get _preparation =>
+      widget.engine is VoiceRecognitionPreparation
+      ? (widget.engine as VoiceRecognitionPreparation).preparationNotice
+      : null;
+
+  void _preparationChanged() {
+    final notice = _preparation?.value;
+    if (!mounted || !_busy || _captureStarted || _opening || notice == null)
+      return;
+    setState(() => _message = notice);
+  }
+
+  Future<void> _openRecognitionSettings() async {
+    final recovery = _recovery;
+    if (recovery == null) return;
+    final permission =
+        recovery.recognitionFailure?.problem ==
+        VoiceRecognitionProblem.permission;
+    _cancel();
+    try {
+      await recovery
+          .openRecognitionSettings(permission: permission)
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _outcome = VoiceMicrophoneState.error;
+          _message =
+              'Pengaturan belum dapat dibuka. Buka Pengaturan Android secara manual untuk memeriksa izin atau layanan suara.';
+        });
+    }
+  }
 
   void _captureChanged() {
     if (!mounted || !_busy || _opening) return;
@@ -218,6 +257,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
     _clearPendingCall();
     WidgetsBinding.instance.removeObserver(this);
     _capture?.removeListener(_captureChanged);
+    _preparation?.removeListener(_preparationChanged);
     _session++;
     _timeout?.cancel();
     unawaited(_silence());
@@ -251,6 +291,12 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
     _timeout = Timer(const Duration(seconds: 40), () {
       if (mounted && session == _session && !_opening) {
         _cancel();
+        setState(() {
+          _outcome = VoiceMicrophoneState.error;
+          _message = const VoiceRecognitionFailure(
+            VoiceRecognitionProblem.timeout,
+          ).message;
+        });
       }
     });
     try {
@@ -298,14 +344,17 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
         _captureStarted = _captureStarted || _listening;
         _message = _listening
             ? 'Sedang mendengarkan. Silakan sebutkan nama fitur.'
-            : 'Ucapan diterima. Sedang mencari fitur yang sesuai.';
+            : _preparation?.value ??
+                  'Menunggu layanan pengenalan suara. Mikrofon belum aktif.';
       });
     } catch (error) {
       if (!mounted || session != _session) return;
       _cancel(preservePending: _pendingCall != null);
       setState(() {
         _outcome = VoiceMicrophoneState.error;
-        _message = error is UnsupportedError
+        _message = error is VoiceRecognitionFailure
+            ? error.message
+            : error is UnsupportedError
             ? error.message ?? 'Pengenalan suara tidak tersedia.'
             : 'Mikrofon belum dapat digunakan. Periksa izin dan koneksi, atau kembali ke navigasi aplikasi.';
       });
@@ -934,7 +983,11 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
               label: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  _listening ? 'Sedang mendengarkan' : 'Mulai bicara',
+                  _listening
+                      ? 'Sedang mendengarkan'
+                      : _outcome == VoiceMicrophoneState.error
+                      ? 'Coba lagi'
+                      : 'Mulai bicara',
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
@@ -942,6 +995,22 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                 ),
               ),
             ),
+            if (_outcome == VoiceMicrophoneState.error &&
+                _recovery?.hasAndroidSettings == true &&
+                _recovery?.recognitionFailure != null)
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFF9FDCE6),
+                ),
+                onPressed: _openRecognitionSettings,
+                icon: const Icon(Icons.settings_outlined),
+                label: Text(
+                  _recovery!.recognitionFailure!.problem ==
+                          VoiceRecognitionProblem.permission
+                      ? 'Buka pengaturan izin aplikasi'
+                      : 'Buka pengaturan layanan suara',
+                ),
+              ),
             if (_busy)
               TextButton(
                 onPressed: _cancel,
