@@ -291,7 +291,23 @@ class _ContactManagementState extends State<ContactManagement> {
                     'Kontak tidak ditemukan. Coba nama lain atau tambahkan kontak.',
                   ),
                 ),
-              for (final contact in contacts)
+              for (final (index, contact) in contacts.indexed) ...[
+                if (index == 0 ||
+                    contacts[index - 1].builtIn != contact.builtIn)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(4, index == 0 ? 4 : 12, 4, 8),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        contact.builtIn ? 'Layanan resmi' : 'Kontak pribadi',
+                        style: const TextStyle(
+                          color: Color(0xFFB7C8D7),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Column(
@@ -333,6 +349,14 @@ class _ContactManagementState extends State<ContactManagement> {
                                       ? contact.source
                                       : 'Ditambahkan pengguna · bukan layanan resmi terverifikasi',
                                 ),
+                                if (!contact.builtIn)
+                                  Text(
+                                    'Panel Suara: ucapkan “Telepon ${contact.name}”.',
+                                    style: const TextStyle(
+                                      color: Color(0xFFB7C8D7),
+                                      fontSize: 13,
+                                    ),
+                                  ),
                                 TextButton.icon(
                                   onPressed: () => confirmContactDial(
                                     context,
@@ -412,6 +436,7 @@ class _ContactManagementState extends State<ContactManagement> {
                     ],
                   ),
                 ),
+              ],
             ],
           );
         },

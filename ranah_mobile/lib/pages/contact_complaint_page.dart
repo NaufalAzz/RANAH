@@ -472,39 +472,18 @@ class _EmergencyContactList extends StatelessWidget {
                 TextSpan(
                   text: 'Untuk kondisi yang mengancam keselamatan jiwa dan membutuhkan pertolongan segera, gunakan Kontak Darurat. Jangan menunggu laporan melalui formulir diproses.',
                 ),
+                TextSpan(
+                  text: '\nKetuk nomor untuk melihat sumber dan konfirmasi panggilan. Layanan daerah dapat berbeda ketersediaannya.',
+                  style: TextStyle(
+                    color: Color(0xFFE8CFD4),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: const Color(0xFF922F41).withValues(alpha: 0.72),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: const Text(
-            'Ketuk nomor untuk melihat sumber dan konfirmasi panggilan. '
-            'Layanan daerah dapat berbeda ketersediaannya.',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              height: 1.3,
-            ),
-          ),
-        ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 13, 4, 8),
-          child: Text(
-            'Kontak Darurat',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
         ContactManagement(
           onOpenPrivacy: onOpenPrivacy,
           repository: contactRepository,

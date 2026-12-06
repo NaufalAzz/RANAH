@@ -45,6 +45,9 @@ class AppPageBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Pushed pages sit outside the shell's SafeArea; keep the banner text clear
+    // of the status bar while the gradient still paints behind it.
+    final topInset = MediaQuery.paddingOf(context).top;
     return Container(
       constraints: BoxConstraints(minHeight: minHeight),
       clipBehavior: Clip.antiAlias,
@@ -56,7 +59,9 @@ class AppPageBanner extends StatelessWidget {
       child: CustomPaint(
         painter: const RanahContours(),
         child: Padding(
-          padding: padding,
+          padding: padding
+              .resolve(Directionality.of(context))
+              .add(EdgeInsets.only(top: topInset)),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [

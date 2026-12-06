@@ -333,7 +333,7 @@ void main() {
     expect(calls.status.enabled, isFalse);
     expect(
       find.byTooltip(
-        'Hanya kontak pribadi Android. Setelah konfirmasi, panggilan dapat langsung dimulai dan dikenai biaya operator.',
+        'Di Android, perintah suara dengan nama atau alias yang cocok bisa langsung menelepon kontak pribadi tanpa konfirmasi. Biaya operator dapat berlaku.',
       ),
       findsOneWidget,
     );
