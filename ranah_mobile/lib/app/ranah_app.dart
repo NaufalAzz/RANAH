@@ -36,6 +36,12 @@ class RanahApp extends StatefulWidget {
 class _RanahAppState extends State<RanahApp> {
   bool _showIntro = true;
 
+  @override
+  void initState() {
+    super.initState();
+    ranahThemeController.load();
+  }
+
   void _finishIntro() {
     if (!mounted || !_showIntro) return;
     setState(() => _showIntro = false);
@@ -43,47 +49,56 @@ class _RanahAppState extends State<RanahApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'RANAH',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      builder: (_, child) =>
-          RanahTooltipFocus(child: child ?? const SizedBox.shrink()),
-      home: Builder(
-        builder: (context) {
-          final transitionDuration = MediaQuery.of(context).disableAnimations
-              ? Duration.zero
-              : const Duration(milliseconds: 240);
-          return AnimatedSwitcher(
-            duration: transitionDuration,
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 0.02),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
+    return AnimatedBuilder(
+      animation: ranahThemeController,
+      builder: (context, _) => MaterialApp(
+        title: 'RANAH',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: ranahThemeController.mode,
+        themeAnimationDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        themeAnimationCurve: Curves.easeOutCubic,
+        builder: (_, child) =>
+            RanahTooltipFocus(child: child ?? const SizedBox.shrink()),
+        home: Builder(
+          builder: (context) {
+            final transitionDuration = MediaQuery.of(context).disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 240);
+            return AnimatedSwitcher(
+              duration: transitionDuration,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.02),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
               ),
-            ),
-            child: _showIntro
-                ? IntroSplashPage(
-                    key: const ValueKey('intro-splash'),
-                    onFinished: _finishIntro,
-                  )
-                : MainShell(
-                    key: const ValueKey('main-shell'),
-                    newsRepository: widget.newsRepository,
-                    notificationsRepository: widget.notificationsRepository,
-                    complaintApi: widget.complaintApi,
-                    mediaPicker: widget.mediaPicker,
-                    internetStatusMonitor: widget.internetStatusMonitor,
-                    mapTilesEnabled: widget.mapTilesEnabled,
-                  ),
-          );
-        },
+              child: _showIntro
+                  ? IntroSplashPage(
+                      key: const ValueKey('intro-splash'),
+                      onFinished: _finishIntro,
+                    )
+                  : MainShell(
+                      key: const ValueKey('main-shell'),
+                      newsRepository: widget.newsRepository,
+                      notificationsRepository: widget.notificationsRepository,
+                      complaintApi: widget.complaintApi,
+                      mediaPicker: widget.mediaPicker,
+                      internetStatusMonitor: widget.internetStatusMonitor,
+                      mapTilesEnabled: widget.mapTilesEnabled,
+                    ),
+            );
+          },
+        ),
+        routes: {'/uji-api-gunung': (context) => const GunungApiPage()},
       ),
-      routes: {'/uji-api-gunung': (context) => const GunungApiPage()},
     );
   }
 }

@@ -41,7 +41,7 @@ class IllustrativeMap extends StatelessWidget {
                 right: 9,
                 top: 8,
                 child: _MapTag(
-                  text: padang ? 'AREA CONTOH · PADANG' : 'PETA ILUSTRATIF',
+                  text: padang ? 'Area contoh · Padang' : 'Peta ilustratif',
                 ),
               ),
               if (!padang) ...[
@@ -457,8 +457,8 @@ class _MapText extends StatelessWidget {
           style: const TextStyle(
             color: Colors.white,
             fontSize: 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: .7,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0,
           ),
         ),
       ),
@@ -483,8 +483,8 @@ class _MapTag extends StatelessWidget {
       style: const TextStyle(
         color: Colors.white,
         fontSize: 12,
-        fontWeight: FontWeight.w700,
-        letterSpacing: .4,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
       ),
     ),
   );

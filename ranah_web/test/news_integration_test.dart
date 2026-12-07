@@ -1,3 +1,5 @@
+import 'package:ranah_accessibility/ranah_accessibility.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -178,44 +180,41 @@ void main() {
     },
   );
 
-  testWidgets('carousel safely displays one item and empty feed', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: HomePage(stories: [stories.first], onStoryTap: (_) {}),
+  testWidgets(
+    'compact preview supports one item, multiple items and empty feed',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HomePage(stories: [stories.first], onStoryTap: (_) {}),
+          ),
         ),
-      ),
-    );
-    expect(find.text('Kabar banjir Padang'), findsWidgets);
-    await tester.tap(find.byIcon(Icons.chevron_right).first);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
+      );
+      expect(find.text('Kabar banjir Padang'), findsWidgets);
+      expect(tester.takeException(), isNull);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: HomePage(stories: stories, onStoryTap: (_) {}),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HomePage(stories: stories, onStoryTap: (_) {}),
+          ),
         ),
-      ),
-    );
-    expect(find.byKey(const ValueKey('home-highlight-101')), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.chevron_right).first);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home-highlight-102')), findsOneWidget);
-    expect(tester.takeException(), isNull);
+      );
+      expect(find.text('Kabar banjir Padang'), findsOneWidget);
+      expect(find.text('Penanganan longsor'), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: HomePage(stories: const [], onStoryTap: (_) {}),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HomePage(stories: const [], onStoryTap: (_) {}),
+          ),
         ),
-      ),
-    );
-    expect(find.text('Belum ada berita utama.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      );
+      expect(find.text('Belum ada berita utama.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('empty, loading and error states never substitute demo news', (
     tester,
@@ -233,7 +232,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoadingSkeleton), findsOneWidget);
     expect(find.textContaining('Contoh Berita:'), findsNothing);
 
     await tester.pumpWidget(
@@ -288,7 +287,7 @@ void main() {
           ),
         ),
       );
-      expect(find.byKey(const ValueKey('home-highlight-101')), findsOneWidget);
+      expect(find.text('Kabar banjir Padang'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
     tester.view.resetPhysicalSize();

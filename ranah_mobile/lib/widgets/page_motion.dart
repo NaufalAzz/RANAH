@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-
-import '../theme/app_theme.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 const pageTransitionDuration = Duration(milliseconds: 280);
 
@@ -69,7 +68,7 @@ class RanahTabStack extends StatelessWidget {
       ..remove(index)
       ..add(index);
     return Material(
-      color: AppColors.primaryDark,
+      color: context.ranah.headerBg,
       child: ClipRect(
         child: Stack(
           fit: StackFit.expand,

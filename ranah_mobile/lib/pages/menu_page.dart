@@ -10,7 +10,6 @@ import '../services/complaint_api.dart';
 import '../services/complaint_media_picker.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_background.dart';
-import '../widgets/app_card_surface.dart';
 import '../widgets/page_motion.dart';
 
 enum _MenuSection { home, mitigation, contacts, volcanicActivity }
@@ -64,69 +63,74 @@ class _MenuHub extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return DecoratedBox(
-      decoration: AppBackground.decoration,
+      decoration: AppBackground.of(context),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
         children: [
-          Text(
-            'Layanan RANAH',
-            style: AppTypography.pageTitle.copyWith(color: Colors.white),
+          Row(
+            children: [
+              Container(width: 7, height: 7, color: tokens.accentWarm),
+              const SizedBox(width: 8),
+              Text(
+                'Layanan RANAH',
+                style: AppTypography.bannerEyebrow.copyWith(
+                  color: tokens.textMuted,
+                  fontSize: 10.5,
+                  letterSpacing: 1.8,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 10),
+          Text(
+            'Panduan dan layanan',
+            style: AppTypography.pageTitle.copyWith(
+              color: tokens.textPrimary,
+              fontSize: 27,
+              height: 1.15,
+              letterSpacing: -0.8,
+            ),
+          ),
+          const SizedBox(height: 4),
           Text(
             'Pilih panduan atau layanan yang Anda perlukan.',
             style: AppTypography.bodyCompact.copyWith(
-              color: AppColors.mutedOnDark,
+              color: tokens.textSecondary,
             ),
           ),
           const SizedBox(height: 18),
-          _MenuHubCard(
+          _MenuRow(
+            index: '01',
             icon: Icons.landscape_rounded,
             title: 'Aktivitas Gunung Api',
             description:
-                'Lihat daftar gunung dan laporan aktivitas yang tersedia.',
-            gradient: const LinearGradient(
-              colors: [Color(0xFF366476), Color(0xFF243E5E)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            shadowColor: const Color(0x2008192C),
+                'Daftar gunung dan laporan aktivitas yang tersedia.',
             onTap: () => onOpen(_MenuSection.volcanicActivity),
           ),
-          const SizedBox(height: 14),
-          _MenuHubCard(
+          _MenuRow(
+            index: '02',
             icon: Icons.health_and_safety_rounded,
             title: 'Panduan Mitigasi',
             description: 'Langkah sebelum, saat, dan setelah erupsi.',
-            gradient: const LinearGradient(
-              colors: [Color(0xFF397677), Color(0xFF245568)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            shadowColor: const Color(0x2008192C),
             onTap: () => onOpen(_MenuSection.mitigation),
           ),
-          const SizedBox(height: 14),
-          _MenuHubCard(
+          _MenuRow(
+            index: '03',
             icon: Icons.phone_in_talk_rounded,
             title: 'Kontak Darurat & Pengaduan',
             description: 'Daftar kontak dan formulir laporan kejadian.',
-            gradient: const LinearGradient(
-              colors: [Color(0xFF884659), Color(0xFF623748)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            shadowColor: const Color(0x2008192C),
             onTap: () => onOpen(_MenuSection.contacts),
           ),
           const SizedBox(height: 24),
           // Material, not a coloured box: ListTile inside asserts on DecoratedBox.
           Material(
-            color: AppColors.darkPanel,
+            color: tokens.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadii.card),
-              side: const BorderSide(color: AppColors.darkPanelBorder),
+              borderRadius: BorderRadius.circular(3),
+              side: BorderSide(color: tokens.line),
             ),
             clipBehavior: Clip.antiAlias,
             child: Padding(
@@ -143,86 +147,90 @@ class _MenuHub extends StatelessWidget {
   }
 }
 
-class _MenuHubCard extends StatelessWidget {
-  const _MenuHubCard({
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    required this.index,
     required this.icon,
     required this.title,
     required this.description,
-    required this.gradient,
-    required this.shadowColor,
     required this.onTap,
   });
 
+  final String index;
   final IconData icon;
   final String title;
   final String description;
-  final LinearGradient gradient;
-  final Color shadowColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return AppCardSurface(
-      variant: AppCardVariant.menu,
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              gradient: gradient,
-              borderRadius: BorderRadius.circular(15),
-              boxShadow: [
-                BoxShadow(
-                  color: shadowColor,
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Icon(icon, color: Colors.white, size: 24),
+    final tokens = context.ranah;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        splashColor: tokens.accentSoft,
+        highlightColor: tokens.accentSoft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: tokens.line)),
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTypography.bodyLarge.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 26,
+                child: Text(
+                  index,
+                  style: TextStyle(
+                    color: tokens.accentWarm,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  description,
-                  style: AppTypography.bodyCompact.copyWith(
-                    color: AppColors.muted,
-                    height: 1.35,
-                    fontSize: 13,
-                  ),
+              ),
+              Icon(icon, color: tokens.accent, size: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 16,
+                        height: 1.25,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      description,
+                      style: TextStyle(
+                        color: tokens.textSecondary,
+                        fontSize: 13,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.arrow_outward_rounded,
+                  color: tokens.textMuted,
+                  size: 18,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Container(
-            width: 32,
-            height: 32,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF1F5F9),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.arrow_forward_rounded,
-              color: AppColors.primary,
-              size: 16,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

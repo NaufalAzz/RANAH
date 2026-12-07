@@ -5,6 +5,7 @@ import 'device_contact_picker.dart';
 import 'phone_actions.dart';
 import 'phone_number.dart';
 import 'contact_privacy_settings.dart';
+import 'ranah_theme_system.dart';
 
 class ContactManagement extends StatefulWidget {
   const ContactManagement({
@@ -109,71 +110,74 @@ class _ContactManagementState extends State<ContactManagement> {
   }
 
   @override
-  Widget build(BuildContext context) => Theme(
-    data: Theme.of(context).copyWith(
-      textTheme: Theme.of(
-        context,
-      ).textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white),
-      dialogTheme: const DialogThemeData(
-        backgroundColor: Color(0xFF163F60),
-        titleTextStyle: TextStyle(
-          color: Colors.white,
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Theme(
+      data: Theme.of(context).copyWith(
+        textTheme: Theme.of(context).textTheme.apply(
+          bodyColor: tokens.textPrimary,
+          displayColor: tokens.textPrimary,
         ),
-        contentTextStyle: TextStyle(color: Colors.white, fontSize: 16),
-      ),
-      inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
-        labelStyle: const TextStyle(color: Color(0xFFD1D9E2)),
-        floatingLabelStyle: const TextStyle(color: Color(0xFF8DE5EC)),
-        helperStyle: const TextStyle(color: Color(0xFFD1D9E2)),
-        errorStyle: const TextStyle(color: Color(0xFFFFBAC2)),
-        enabledBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFF7392AA)),
+        dialogTheme: DialogThemeData(
+          backgroundColor: tokens.surface,
+          titleTextStyle: TextStyle(
+            color: tokens.textPrimary,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+          contentTextStyle: TextStyle(color: tokens.textSecondary, fontSize: 16),
         ),
-        focusedBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFF8DE5EC), width: 2),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF8DE5EC),
-          foregroundColor: const Color(0xFF0C2B45),
-          minimumSize: const Size(48, 48),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: const Color(0xFF8DE5EC)),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFF8DE5EC),
-          side: const BorderSide(color: Color(0xFF7392AA)),
-        ),
-      ),
-      iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(foregroundColor: Colors.white),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: const Color(0xFF163F60),
-        selectedColor: const Color(0xFF8DE5EC),
-        checkmarkColor: const Color(0xFF0C2B45),
-        side: const BorderSide(color: Color(0xFF7392AA)),
-        labelStyle: WidgetStateTextStyle.resolveWith(
-          (states) => TextStyle(
-            color: states.contains(WidgetState.selected)
-                ? const Color(0xFF0C2B45)
-                : Colors.white,
+        inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
+          labelStyle: TextStyle(color: tokens.textSecondary),
+          floatingLabelStyle: TextStyle(color: tokens.accent),
+          helperStyle: TextStyle(color: tokens.textMuted),
+          errorStyle: TextStyle(color: tokens.eruptionText),
+          enabledBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: tokens.lineStrong),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: tokens.accent, width: 1.5),
           ),
         ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: tokens.accent,
+            foregroundColor: tokens.onAccent,
+            minimumSize: const Size(48, 48),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: tokens.accent),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: tokens.textPrimary,
+            side: BorderSide(color: tokens.lineStrong),
+          ),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: IconButton.styleFrom(foregroundColor: tokens.textPrimary),
+        ),
+        chipTheme: ChipThemeData(
+          backgroundColor: tokens.surface,
+          selectedColor: tokens.accent,
+          checkmarkColor: tokens.onAccent,
+          side: BorderSide(color: tokens.line),
+          labelStyle: WidgetStateTextStyle.resolveWith(
+            (states) => TextStyle(
+              color: states.contains(WidgetState.selected)
+                  ? tokens.onAccent
+                  : tokens.textPrimary,
+            ),
+          ),
+        ),
+        colorScheme: Theme.of(context).colorScheme.copyWith(
+          primary: tokens.accent,
+          onPrimary: tokens.onAccent,
+          surface: tokens.surface,
+          onSurface: tokens.textPrimary,
+        ),
       ),
-      colorScheme: const ColorScheme.dark(
-        primary: Color(0xFF8DE5EC),
-        onPrimary: Color(0xFF0C2B45),
-        surface: Color(0xFF163F60),
-        onSurface: Colors.white,
-      ),
-    ),
     child: Builder(
       builder: (context) => AnimatedBuilder(
         animation: widget.repository,
@@ -189,9 +193,9 @@ class _ContactManagementState extends State<ContactManagement> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Kontak tambahan disimpan di perangkat atau browser ini. Tidak dikirim ke server.',
-                style: TextStyle(color: Color(0xFFD1D9E2), height: 1.4),
+                style: TextStyle(color: tokens.textSecondary, height: 1.4),
               ),
               const SizedBox(height: 12),
               if (widget.onOpenPrivacy != null)
@@ -201,9 +205,9 @@ class _ContactManagementState extends State<ContactManagement> {
                   label: const Text('Buka Menu: Suara dan Privasi'),
                 ),
               if (widget.repository.restricted) ...[
-                const Text(
+                Text(
                   'Kontak tambahan terkunci. Kontak bantuan resmi tetap tersedia.',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: tokens.textPrimary),
                 ),
                 TextButton.icon(
                   onPressed: () => _run(widget.repository.unlock),
@@ -227,39 +231,18 @@ class _ContactManagementState extends State<ContactManagement> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   ChoiceChip(
-                    label: Text(
-                      'Semua',
-                      style: TextStyle(
-                        color: _category == null
-                            ? const Color(0xFF0C2B45)
-                            : Colors.white,
-                      ),
-                    ),
+                    label: const Text('Semua'),
                     selected: _category == null,
                     onSelected: (_) => setState(() => _category = null),
                   ),
                   for (final category in ContactCategory.values)
                     ChoiceChip(
-                      label: Text(
-                        category.label,
-                        style: TextStyle(
-                          color: _category == category
-                              ? const Color(0xFF0C2B45)
-                              : Colors.white,
-                        ),
-                      ),
+                      label: Text(category.label),
                       selected: _category == category,
                       onSelected: (_) => setState(() => _category = category),
                     ),
                   FilterChip(
-                    label: Text(
-                      'Favorit',
-                      style: TextStyle(
-                        color: _favorites
-                            ? const Color(0xFF0C2B45)
-                            : Colors.white,
-                      ),
-                    ),
+                    label: const Text('Favorit'),
                     selected: _favorites,
                     onSelected: (value) => setState(() => _favorites = value),
                   ),
@@ -279,7 +262,7 @@ class _ContactManagementState extends State<ContactManagement> {
                   liveRegion: true,
                   child: Text(
                     widget.repository.error!,
-                    style: const TextStyle(color: Color(0xFFFFBAC2)),
+                    style: TextStyle(color: tokens.eruptionText),
                   ),
                 ),
               if (!widget.repository.loaded && widget.repository.error == null)
@@ -300,8 +283,8 @@ class _ContactManagementState extends State<ContactManagement> {
                       header: true,
                       child: Text(
                         contact.builtIn ? 'Layanan resmi' : 'Kontak pribadi',
-                        style: const TextStyle(
-                          color: Color(0xFFB7C8D7),
+                        style: TextStyle(
+                          color: tokens.textMuted,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -317,8 +300,8 @@ class _ContactManagementState extends State<ContactManagement> {
                         widget.builtInBuilder!(context, contact)
                       else
                         Material(
-                          color: const Color(0xFF163F60),
-                          borderRadius: BorderRadius.circular(8),
+                          color: tokens.surfaceRaised,
+                          borderRadius: BorderRadius.circular(2),
                           child: Padding(
                             padding: const EdgeInsets.all(12),
                             child: Column(
@@ -326,21 +309,19 @@ class _ContactManagementState extends State<ContactManagement> {
                               children: [
                                 Text(
                                   contact.name,
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: tokens.textPrimary,
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
                                   '${contact.category.label}${contact.region.isEmpty ? '' : ' · ${contact.region}'}',
-                                  style: const TextStyle(
-                                    color: Color(0xFFD1D9E2),
-                                  ),
+                                  style: TextStyle(color: tokens.textSecondary),
                                 ),
                                 Text(
                                   contact.numbers.join(' / '),
-                                  style: const TextStyle(color: Colors.white),
+                                  style: TextStyle(color: tokens.textPrimary),
                                 ),
                                 if (contact.aliases.isNotEmpty)
                                   Text('Alias: ${contact.aliases.join(', ')}'),
@@ -352,8 +333,8 @@ class _ContactManagementState extends State<ContactManagement> {
                                 if (!contact.builtIn)
                                   Text(
                                     'Panel Suara: ucapkan “Telepon ${contact.name}”.',
-                                    style: const TextStyle(
-                                      color: Color(0xFFB7C8D7),
+                                    style: TextStyle(
+                                      color: tokens.textMuted,
                                       fontSize: 13,
                                     ),
                                   ),
@@ -443,6 +424,7 @@ class _ContactManagementState extends State<ContactManagement> {
       ),
     ),
   );
+  }
 }
 
 class _ContactEditor extends StatefulWidget {

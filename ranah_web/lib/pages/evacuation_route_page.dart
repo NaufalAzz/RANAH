@@ -1,3 +1,4 @@
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -79,6 +80,7 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      final tokens = context.ranah;
       final mobile = constraints.maxWidth < 700;
       final width = constraints.maxWidth > RanahLayout.maxContentWidth
           ? RanahLayout.maxContentWidth
@@ -104,8 +106,9 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
                 vertical: RanahSpacing.xs,
               ),
               decoration: BoxDecoration(
-                color: const Color(0xFF12304C),
+                color: tokens.surface,
                 borderRadius: BorderRadius.circular(RanahRadii.sm),
+                border: Border.all(color: tokens.line),
               ),
               child: RanahBackButton(
                 key: const ValueKey('evacuation-route-back'),
@@ -113,14 +116,14 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
               ),
             ),
             SizedBox(height: mobile ? RanahSpacing.lg : RanahSpacing.xl),
-            RanahFullBleed(height: mapHeight, child: _buildMap()),
+            RanahFullBleed(height: mapHeight, child: _buildMap(tokens)),
             const SizedBox(height: RanahSpacing.sm),
             const _AcademicRouteNotice(),
             const SizedBox(height: RanahSpacing.md),
             if (_loading)
               const _StatusCard(
                 child: Center(
-                  child: CircularProgressIndicator(color: Colors.white),
+                  child: LoadingSkeleton(),
                 ),
               )
             else if (_error != null)
@@ -128,14 +131,17 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Referensi OpenStreetMap tidak dapat dimuat.',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: tokens.textPrimary,
+                      ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Periksa koneksi ke API RANAH, lalu coba lagi.',
-                      style: TextStyle(color: Color(0xFFC7D2E0)),
+                      style: TextStyle(color: tokens.textSecondary),
                     ),
                     const SizedBox(height: 8),
                     TextButton.icon(
@@ -149,8 +155,11 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
               )
             else if (_dataset case final dataset?) ...[
               if (dataset.features.isEmpty)
-                const _StatusCard(
-                  child: Text('Tidak ada fitur referensi pada ekspor OSM ini.'),
+                _StatusCard(
+                  child: Text(
+                    'Tidak ada fitur referensi pada ekspor OSM ini.',
+                    style: TextStyle(color: tokens.textPrimary),
+                  ),
                 )
               else ...[
                 if (_selected case final selected?)
@@ -173,24 +182,24 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
     },
   );
 
-  Widget _buildMap() {
+  Widget _buildMap(RanahThemeTokens tokens) {
     if (_loading || _error != null || _dataset == null) {
-      return const _StatusCard(
+      return _StatusCard(
         child: Center(
           child: Text(
             'Peta referensi OSM sedang dimuat.',
-            style: TextStyle(color: Colors.white),
+            style: TextStyle(color: tokens.textPrimary),
           ),
         ),
       );
     }
     final dataset = _dataset!;
     if (dataset.features.isEmpty) {
-      return const _StatusCard(
+      return _StatusCard(
         child: Center(
           child: Text(
             'Tidak ada geometri untuk ditampilkan.',
-            style: TextStyle(color: Colors.white),
+            style: TextStyle(color: tokens.textPrimary),
           ),
         ),
       );
@@ -201,7 +210,7 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(RanahRadii.md),
       child: DecoratedBox(
-        decoration: const BoxDecoration(color: Color(0xFF102B43)),
+        decoration: BoxDecoration(color: tokens.surface),
         child: FlutterMap(
           key: const ValueKey('osm-assembly-points-map'),
           options: MapOptions(
@@ -227,10 +236,10 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
                     Polygon(
                       points: feature.rings.first,
                       holePointsList: feature.rings.skip(1).toList(),
-                      color: const Color(0xFF40B9D2).withValues(
+                      color: RanahColors.accent.withValues(
                         alpha: feature.id == _selected?.id ? .38 : .23,
                       ),
-                      borderColor: const Color(0xFF67D3E3),
+                      borderColor: RanahColors.accent,
                       borderStrokeWidth: 2,
                     ),
               ],
@@ -255,7 +264,7 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
                               : Icons.crop_square_rounded,
                           color: feature.id == _selected?.id
                               ? const Color(0xFFFFD37A)
-                              : const Color(0xFF51C6D7),
+                              : RanahColors.accent,
                           size: 42,
                           shadows: const [
                             Shadow(
@@ -304,7 +313,7 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
             const Positioned(
               top: 8,
               left: 8,
-              child: _MapBadge(text: 'REFERENSI OSM'),
+              child: _MapBadge(text: 'Referensi OpenStreetMap'),
             ),
           ],
         ),
@@ -319,81 +328,91 @@ class _RouteBanner extends StatelessWidget {
   final double maxContentWidth;
 
   @override
-  Widget build(BuildContext context) => RanahFullWidthTitleBackground(
-    color: const Color(0xFF17003E),
-    maxContentWidth: maxContentWidth,
-    bottomBorder: const BorderSide(color: Color(0xFF263B65)),
-    child: Container(
-      constraints: const BoxConstraints(
-        minHeight: RanahPageHeaderStyle.minHeight,
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: RanahPageHeaderStyle.horizontalPadding,
-        vertical: RanahPageHeaderStyle.verticalPadding,
-      ),
-      decoration: const BoxDecoration(
-        color: Color(0xFF17003E),
-        border: Border(bottom: BorderSide(color: Color(0xFF263B65))),
-      ),
-      child: const Row(
-        children: [
-          Icon(
-            Icons.alt_route_rounded,
-            size: RanahPageHeaderStyle.iconSize,
-            color: Colors.white,
-          ),
-          SizedBox(width: RanahPageHeaderStyle.iconGap),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'SIAGA BENCANA',
-                  style: RanahPageHeaderStyle.kicker,
-                ),
-                Text(
-                  'Jalur Evakuasi',
-                  style: RanahPageHeaderStyle.title,
-                ),
-                Text(
-                  'Referensi OSM · belum diverifikasi',
-                  style: RanahPageHeaderStyle.subtitle,
-                ),
-              ],
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return RanahFullWidthTitleBackground(
+      color: tokens.surfaceRaised,
+      maxContentWidth: maxContentWidth,
+      bottomBorder: BorderSide(color: tokens.line),
+      child: Container(
+        constraints: const BoxConstraints(
+          minHeight: RanahPageHeaderStyle.minHeight,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: RanahPageHeaderStyle.horizontalPadding,
+          vertical: RanahPageHeaderStyle.verticalPadding,
+        ),
+        decoration: BoxDecoration(
+          color: tokens.surfaceRaised,
+          border: Border(bottom: BorderSide(color: tokens.line)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.alt_route_rounded,
+              size: RanahPageHeaderStyle.iconSize,
+              color: tokens.accent,
             ),
-          ),
-        ],
+            const SizedBox(width: RanahPageHeaderStyle.iconGap),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Siaga bencana',
+                    style: RanahPageHeaderStyle.kickerFor(context),
+                  ),
+                  Text(
+                    'Jalur Evakuasi',
+                    style: RanahPageHeaderStyle.titleFor(context),
+                  ),
+                  Text(
+                    'Referensi OSM · belum diverifikasi',
+                    style: RanahPageHeaderStyle.subtitleFor(context),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _AcademicRouteNotice extends StatelessWidget {
   const _AcademicRouteNotice();
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    decoration: BoxDecoration(
-      color: const Color(0xFF59452D),
-      borderRadius: BorderRadius.circular(RanahRadii.sm),
-      border: Border.all(color: const Color(0xFFB38B42)),
-    ),
-    child: const Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.info_outline, size: 19, color: Color(0xFFFFD37A)),
-        SizedBox(width: RanahSpacing.sm),
-        Expanded(
-          child: Text(
-            'Simulasi Rute Akademik — Bukan Jalur Evakuasi Resmi. Rute hanya dapat diminta secara eksplisit dari peta utama jika layanan ORS pada server tersedia. Referensi ini bukan penetapan titik aman.',
-            style: TextStyle(color: Colors.white, fontSize: 13, height: 1.5),
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: tokens.warningBg,
+        borderRadius: BorderRadius.circular(RanahRadii.sm),
+        border: Border.all(color: tokens.warningBorder),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, size: 19, color: tokens.warningText),
+          const SizedBox(width: RanahSpacing.sm),
+          Expanded(
+            child: Text(
+              'Simulasi Rute Akademik — Bukan Jalur Evakuasi Resmi. Rute hanya dapat diminta secara eksplisit dari peta utama jika layanan ORS pada server tersedia. Referensi ini bukan penetapan titik aman.',
+              style: TextStyle(
+                color: tokens.warningText,
+                fontSize: 13,
+                height: 1.5,
+              ),
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _FeatureDetailCard extends StatelessWidget {
@@ -403,6 +422,7 @@ class _FeatureDetailCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     final location = feature.displayPosition;
     final isArea = feature.geometryType == 'Polygon';
     final attributes = feature.attributes;
@@ -410,9 +430,10 @@ class _FeatureDetailCard extends StatelessWidget {
       key: ValueKey('osm-feature-detail-${feature.id}'),
       padding: const EdgeInsets.all(RanahSpacing.lg),
       decoration: BoxDecoration(
-        color: const Color(0xFF174A7D),
+        color: tokens.surface,
         borderRadius: BorderRadius.circular(RanahRadii.md),
-        border: Border.all(color: const Color(0xFF2580B5)),
+        border: Border.all(color: tokens.line),
+        boxShadow: tokens.elevation,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -421,15 +442,16 @@ class _FeatureDetailCard extends StatelessWidget {
             children: [
               Icon(
                 isArea ? Icons.crop_square_rounded : Icons.location_on,
-                color: const Color(0xFF68D3E3),
+                color: tokens.accent,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   feature.name ?? 'Objek OSM tanpa nama',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textPrimary,
                   ),
                 ),
               ),
@@ -438,9 +460,9 @@ class _FeatureDetailCard extends StatelessWidget {
           const SizedBox(height: RanahSpacing.sm),
           Text(
             feature.status,
-            style: const TextStyle(
-              color: Color(0xFFFFD37A),
-              fontWeight: FontWeight.w700,
+            style: TextStyle(
+              color: tokens.warningText,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: RanahSpacing.xs),
@@ -455,10 +477,10 @@ class _FeatureDetailCard extends StatelessWidget {
                 '${location.latitude.toStringAsFixed(6)}, ${location.longitude.toStringAsFixed(6)}',
           ),
           if (isArea)
-            const Text(
+            Text(
               'Penanda area hanya untuk memilih geometri; bukan pintu masuk atau akses resmi.',
               style: TextStyle(
-                color: Color(0xFFC7D2E0),
+                color: tokens.textSecondary,
                 fontSize: 13,
                 height: 1.4,
               ),
@@ -489,10 +511,10 @@ class _FeatureDetailCard extends StatelessWidget {
             label: 'Sumber',
             value: '${attributes['source'] ?? 'tag sumber tidak tercantum'}',
           ),
-          const Text(
+          Text(
             'Jenis bencana tidak ditetapkan dari tag yang tersedia.',
             style: TextStyle(
-              color: Color(0xFFC7D2E0),
+              color: tokens.textSecondary,
               fontSize: 13,
               height: 1.4,
             ),
@@ -515,52 +537,61 @@ class _FeatureListCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: selected ? const Color(0xFF1C588A) : const Color(0xFF174A7D),
-    borderRadius: BorderRadius.circular(RanahRadii.md),
-    child: InkWell(
-      key: ValueKey('select-osm-reference-${feature.id}'),
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(RanahRadii.md),
-      child: Padding(
-        padding: const EdgeInsets.all(RanahSpacing.sm),
-        child: Row(
-          children: [
-            Icon(
-              feature.geometryType == 'Polygon'
-                  ? Icons.crop_square_rounded
-                  : Icons.location_on,
-              color: const Color(0xFF68D3E3),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    feature.name ?? 'Objek OSM tanpa nama',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  Text(
-                    '${feature.geometryType} · ${feature.status}',
-                    style: const TextStyle(
-                      color: Color(0xFFC7D2E0),
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Material(
+      color: selected ? tokens.accentSoft : tokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(RanahRadii.md),
+        side: BorderSide(color: selected ? tokens.accent : tokens.line),
+      ),
+      child: InkWell(
+        key: ValueKey('select-osm-reference-${feature.id}'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(RanahRadii.md),
+        child: Padding(
+          padding: const EdgeInsets.all(RanahSpacing.sm),
+          child: Row(
+            children: [
+              Icon(
+                feature.geometryType == 'Polygon'
+                    ? Icons.crop_square_rounded
+                    : Icons.location_on,
+                color: tokens.accent,
               ),
-            ),
-            const Icon(
-              Icons.center_focus_strong,
-              color: Colors.white70,
-              size: 18,
-            ),
-          ],
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      feature.name ?? 'Objek OSM tanpa nama',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: tokens.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      '${feature.geometryType} · ${feature.status}',
+                      style: TextStyle(
+                        color: tokens.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.center_focus_strong,
+                color: tokens.textMuted,
+                size: 18,
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _FeatureMetadataLine extends StatelessWidget {
@@ -570,24 +601,27 @@ class _FeatureMetadataLine extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: RanahSpacing.xs),
-    child: Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$label: ',
-            style: const TextStyle(
-              color: Color(0xFFC7D8E8),
-              fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: RanahSpacing.xs),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$label: ',
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-          TextSpan(text: value),
-        ],
+            TextSpan(text: value),
+          ],
+        ),
+        style: TextStyle(color: tokens.textPrimary, fontSize: 13, height: 1.4),
       ),
-      style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
-    ),
-  );
+    );
+  }
 }
 
 class _SourceAndCoverageCard extends StatelessWidget {
@@ -596,36 +630,55 @@ class _SourceAndCoverageCard extends StatelessWidget {
   final Map<String, dynamic> metadata;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(RanahSpacing.md),
-    decoration: BoxDecoration(
-      color: const Color(0xFF123E68),
-      borderRadius: BorderRadius.circular(RanahRadii.md),
-      border: Border.all(color: const Color(0xFF286D9C)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Sumber dan cakupan',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 6),
-        Text('${metadata['sumber']}'),
-        Text('${metadata['atribusi']} · ${metadata['lisensi']}'),
-        SelectableText('${metadata['url_lisensi']}'),
-        const SizedBox(height: 6),
-        Text('${metadata['cakupan']}'),
-        Text(
-          'Tanggal ekspor: ${metadata['tanggal_export'] ?? 'tidak tersedia'}',
-        ),
-        const Text(
-          'OSM adalah referensi pemetaan terbuka; data ini bukan daftar fasilitas BPBD yang telah diperiksa.',
-          style: TextStyle(color: Color(0xFFC7D2E0), fontSize: 12),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      padding: const EdgeInsets.all(RanahSpacing.md),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(RanahRadii.md),
+        border: Border.all(color: tokens.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Sumber dan cakupan',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: tokens.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${metadata['sumber']}',
+            style: TextStyle(color: tokens.textPrimary),
+          ),
+          Text(
+            '${metadata['atribusi']} · ${metadata['lisensi']}',
+            style: TextStyle(color: tokens.textSecondary),
+          ),
+          SelectableText(
+            '${metadata['url_lisensi']}',
+            style: TextStyle(color: tokens.accent),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${metadata['cakupan']}',
+            style: TextStyle(color: tokens.textPrimary),
+          ),
+          Text(
+            'Tanggal ekspor: ${metadata['tanggal_export'] ?? 'tidak tersedia'}',
+            style: TextStyle(color: tokens.textSecondary),
+          ),
+          Text(
+            'OSM adalah referensi pemetaan terbuka; data ini bukan daftar fasilitas BPBD yang telah diperiksa.',
+            style: TextStyle(color: tokens.textMuted, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _StatusCard extends StatelessWidget {
@@ -634,16 +687,19 @@ class _StatusCard extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 92),
-    padding: const EdgeInsets.all(RanahSpacing.md),
-    decoration: BoxDecoration(
-      color: const Color(0xFF174A7D),
-      borderRadius: BorderRadius.circular(RanahRadii.md),
-      border: Border.all(color: const Color(0xFF286D9C)),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 92),
+      padding: const EdgeInsets.all(RanahSpacing.md),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(RanahRadii.md),
+        border: Border.all(color: tokens.line),
+      ),
+      child: child,
+    );
+  }
 }
 
 class _MapBadge extends StatelessWidget {
@@ -652,24 +708,27 @@ class _MapBadge extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: const Color(0xE6102639),
-      borderRadius: BorderRadius.circular(RanahRadii.sm),
-      border: Border.all(color: const Color(0xFF67D3E3)),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tokens.surface.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(RanahRadii.sm),
+        border: Border.all(color: tokens.accent),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        child: Text(
+          text,
+          style: TextStyle(
+            color: tokens.textPrimary,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 LatLng _referenceCenter(List<OsmAssemblyPoint> features) {

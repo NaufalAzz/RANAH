@@ -1,17 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 abstract final class AppBackground {
-  static const decoration = BoxDecoration(
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFF123650), Color(0xFF0F2B41), Color(0xFF164555)],
-      stops: [0, .55, 1],
-    ),
-  );
+  static const decoration = BoxDecoration(gradient: RanahPalette.pageGradient);
 
-  static const ringColor = Color(0x09FFFFFF);
-  static const ringWidth = AppSpacing.xl;
+  static BoxDecoration of(BuildContext context) =>
+      BoxDecoration(gradient: context.ranah.pageGradient);
 }

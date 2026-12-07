@@ -47,17 +47,18 @@ class AppPageBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     // Pushed pages sit outside the shell's SafeArea; keep the banner text clear
     // of the status bar while the gradient still paints behind it.
+    final tokens = context.ranah;
     final topInset = MediaQuery.paddingOf(context).top;
     return Container(
       constraints: BoxConstraints(minHeight: minHeight),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: gradient,
+        color: tokens.headerBg,
         borderRadius: borderRadius,
-        border: border,
+        border: border ?? Border(bottom: BorderSide(color: tokens.line)),
       ),
       child: CustomPaint(
-        painter: const RanahContours(),
+        painter: RanahContours(color: tokens.contourColor),
         child: Padding(
           padding: padding
               .resolve(Directionality.of(context))
@@ -67,15 +68,17 @@ class AppPageBanner extends StatelessWidget {
             children: [
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: const Color(0x183FAEBC),
-                  border: Border.all(color: const Color(0x465EC3C4)),
-                  borderRadius: BorderRadius.circular(12),
+                  color: tokens.accentSoft,
+                  border: Border.all(
+                    color: tokens.accent.withValues(alpha: .35),
+                  ),
+                  borderRadius: BorderRadius.circular(2),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(8),
                   child: Icon(
                     icon,
-                    color: const Color(0xFFD4F2F2),
+                    color: tokens.accentWarm,
                     size: iconSize * .84,
                   ),
                 ),
@@ -86,9 +89,20 @@ class AppPageBanner extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(eyebrow, style: eyebrowStyle),
-                    Text(title, style: titleStyle),
-                    Text(subtitle, style: subtitleStyle),
+                    Text(
+                      eyebrow,
+                      style: eyebrowStyle.copyWith(color: tokens.accentWarm),
+                    ),
+                    Text(
+                      title,
+                      style: titleStyle.copyWith(color: tokens.textPrimary),
+                    ),
+                    Text(
+                      subtitle,
+                      style: subtitleStyle.copyWith(
+                        color: tokens.textSecondary,
+                      ),
+                    ),
                   ],
                 ),
               ),

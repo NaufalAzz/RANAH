@@ -66,6 +66,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/images/home_hero.png
     - assets/images/App.png
     - assets/images/brand_mark.png
     - assets/geojson/ranah_krb_simulasi.geojson

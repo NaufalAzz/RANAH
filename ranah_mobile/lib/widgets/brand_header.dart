@@ -21,25 +21,19 @@ class BrandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return Container(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSizes.brandHeaderVerticalPadding + 2,
+        AppSizes.brandHeaderVerticalPadding,
         AppSpacing.sm,
-        AppSizes.brandHeaderVerticalPadding + 2,
+        AppSizes.brandHeaderVerticalPadding,
       ),
-      decoration: const BoxDecoration(
-        gradient: AppGradients.brandHeader,
+      decoration: BoxDecoration(
+        color: tokens.headerBg,
         border: Border(
-          bottom: BorderSide(color: Color(0x26FFFFFF), width: 1.0),
+          bottom: BorderSide(color: tokens.line, width: 1.0),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x3D020614),
-            blurRadius: 20,
-            offset: Offset(0, 6),
-          ),
-        ],
       ),
       child: Row(
         children: [
@@ -50,18 +44,12 @@ class BrandHeader extends StatelessWidget {
               width: AppSizes.brandMark,
               height: AppSizes.brandMark,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  width: 1.5,
+                  color: tokens.lineStrong,
+                  width: 1.2,
                 ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x33000000),
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
-                  ),
-                ],
+                boxShadow: tokens.elevation,
               ),
               clipBehavior: Clip.antiAlias,
               child:
@@ -72,40 +60,33 @@ class BrandHeader extends StatelessWidget {
                   ),
             ),
           ),
-          const SizedBox(width: AppSpacing.md),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Container(
               constraints: const BoxConstraints(minHeight: AppSizes.brandMark),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm + 2,
-                vertical: AppSpacing.xxs + 1,
-              ),
-              decoration: BoxDecoration(
-                color: const Color(0xFF09213D).withValues(alpha: 0.72),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-              ),
               alignment: Alignment.centerLeft,
-              child: const Column(
+              child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'RANAH',
                     style: TextStyle(
-                      color: AppColors.onDark,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.1,
+                      color: tokens.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.8,
                     ),
                   ),
-                  SizedBox(height: 2),
+                  const SizedBox(height: 2),
                   Text(
-                    'Aplikasi Informasi Bencana dan Evakuasi',
+                    'Informasi bencana dan evakuasi',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Color(0xFFBACADB),
-                      fontSize: 12,
-                      height: 1.25,
+                      color: tokens.textMuted,
+                      fontSize: 11,
+                      height: 1.2,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -119,32 +100,24 @@ class BrandHeader extends StatelessWidget {
                 : 'Tidak terhubung ke internet. Data tersimpan mungkin belum terbaru.',
             child: Focus(
               child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.08),
-                  ),
-                ),
+                margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _ConnectionIndicator(isOnline: isOnline),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: 4),
                     Icon(
                       isOnline ? Icons.wifi_rounded : Icons.wifi_off_rounded,
-                      size: 16,
-                      color: isOnline
-                          ? const Color(0xFF67D391)
-                          : AppColors.danger,
+                      size: 15,
+                      color: isOnline ? tokens.safe : tokens.eruption,
                     ),
                   ],
                 ),
               ),
             ),
           ),
+          const RanahThemeToggle(compact: true),
           RanahTooltip(
             message: 'Buka notifikasi gempa terbaru',
             child: IconButton(
@@ -169,7 +142,7 @@ class BrandHeader extends StatelessWidget {
                     ),
                 ],
               ),
-              color: AppColors.onDark,
+              color: tokens.textPrimary,
               constraints: const BoxConstraints.tightFor(
                 width: AppSizes.minimumTapTarget,
                 height: AppSizes.minimumTapTarget,
@@ -227,16 +200,9 @@ class _NotificationBadge extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
-        color: const Color(0xFFE53935),
+        color: context.ranah.eruption,
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: Border.all(color: Colors.white, width: 1.5),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x66E53935),
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: context.ranah.headerBg, width: 1.5),
       ),
       alignment: Alignment.center,
       child: Text(label, style: AppTypography.badge.copyWith(fontSize: 10.5)),

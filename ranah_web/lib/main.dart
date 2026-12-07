@@ -23,6 +23,12 @@ class _MyAppState extends State<MyApp> {
   bool _showWelcome = true;
   bool _voiceSheetOpen = false;
 
+  @override
+  void initState() {
+    super.initState();
+    ranahThemeController.load();
+  }
+
   void _onVoiceVisibilityChanged(bool visible) {
     if (!mounted || _voiceSheetOpen == visible) return;
     setState(() => _voiceSheetOpen = visible);
@@ -35,11 +41,17 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'RANAH',
-      debugShowCheckedModeBanner: false,
-      theme: RanahTheme.light,
-      home: Builder(
+    return AnimatedBuilder(
+      animation: ranahThemeController,
+      builder: (context, _) => MaterialApp(
+        title: 'RANAH',
+        debugShowCheckedModeBanner: false,
+        theme: RanahTheme.light,
+        darkTheme: RanahTheme.dark,
+        themeMode: ranahThemeController.mode,
+        themeAnimationDuration: const Duration(milliseconds: 220),
+        themeAnimationCurve: Curves.easeOutCubic,
+        home: Builder(
         builder: (context) => AnimatedSwitcher(
           duration: MediaQuery.of(context).disableAnimations
               ? Duration.zero
@@ -114,6 +126,7 @@ class _MyAppState extends State<MyApp> {
           );
         },
       ),
+      ),
     );
   }
 }
@@ -125,10 +138,14 @@ class _TextSizeControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return Material(
-      color: RanahColors.primary,
-      shape: const CircleBorder(),
-      elevation: 5,
+      color: tokens.accentWarm,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(2),
+        side: BorderSide(color: tokens.lineStrong),
+      ),
+      elevation: 0,
       child: KeyedSubtree(
         key: const ValueKey('text-size-control'),
         child: RanahTooltip(
@@ -136,9 +153,9 @@ class _TextSizeControl extends StatelessWidget {
           child: IconButton(
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             onPressed: onPressed,
-            icon: const Icon(
+            icon: Icon(
               Icons.text_fields,
-              color: Colors.white,
+              color: tokens.onAccent,
               semanticLabel: 'Atur ukuran teks',
             ),
           ),
@@ -158,45 +175,51 @@ class _TextSizeOptions extends StatelessWidget {
   final ValueChanged<double> onSelected;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    elevation: 6,
-    borderRadius: BorderRadius.circular(RanahRadii.md),
-    child: SizedBox(
-      width: 184,
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(8),
-              child: Text(
-                'Ukuran teks',
-                style: TextStyle(
-                  color: RanahColors.ink,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            for (final scale in [1.0, 1.15, 1.3])
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Material(
+      color: tokens.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(2),
+        side: BorderSide(color: tokens.lineStrong),
+      ),
+      child: SizedBox(
+        width: 184,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: OutlinedButton(
-                    onPressed: () => onSelected(scale),
-                    child: Text(
-                      '${(scale * 100).round()}%${selectedScale == scale ? ' · Dipilih' : ''}',
-                    ),
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  'Ukuran teks',
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-          ],
+              for (final scale in [1.0, 1.15, 1.3])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: () => onSelected(scale),
+                      child: Text(
+                        '${(scale * 100).round()}%${selectedScale == scale ? ' · Dipilih' : ''}',
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

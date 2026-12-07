@@ -1,3 +1,4 @@
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -53,7 +54,7 @@ void main() {
         home: NotificationsPage(onBack: () {}, repository: repository),
       ),
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoadingSkeleton), findsOneWidget);
 
     completer.complete(_feed());
     await tester.pumpAndSettle();

@@ -43,6 +43,7 @@ void main() {
       await _tapLocationButton(tester);
       expect(locationCalls, 1);
       expect(osmCalls, 0);
+      await _openLocationDetails(tester);
       expect(find.textContaining('-0.910000, 100.460000'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('device-location-marker')),
@@ -98,13 +99,14 @@ void main() {
     await _tapRefreshLocation(tester);
     expect(repository.calls, 2);
     expect(
-      find.text('Tidak ditemukan irisan KRB pada titik ini'),
+      find.text('Anda berada di luar zona bahaya gunung pada peta ini'),
       findsOneWidget,
     );
     expect(
       tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).loading,
       isFalse,
     );
+    await _openLocationDetails(tester);
     expect(find.textContaining('-0.910000, 100.460000'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -302,7 +304,7 @@ void main() {
       );
 
       expect(find.text('Peta dan Siaga Erupsi'), findsOneWidget);
-      expect(find.text('PETA INTERAKTIF'), findsOneWidget);
+      expect(find.text('Peta interaktif'), findsOneWidget);
       expect(find.text('Temukan Lokasi Saya'), findsOneWidget);
       expect(
         find.textContaining('Tekan tombol untuk melihat gunung terdekat'),
@@ -332,7 +334,7 @@ void main() {
       expect(
         (((tooltip.child as Semantics).child as GestureDetector).child as Icon)
             .size,
-        18,
+        inInclusiveRange(46, 96),
       );
 
       final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
@@ -367,7 +369,7 @@ void main() {
       final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
       expect(map.options.initialCenter, const LatLng(-0.91, 100.46));
       final polygons = map.children.whereType<PolygonLayer>().single;
-      final markers = map.children.whereType<MarkerLayer>().single.markers;
+      final markers = tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers;
       expect(polygons.polygons, isEmpty);
       expect(markers, hasLength(70));
       expect(
@@ -471,7 +473,7 @@ void main() {
       expect(routeLine.points.length, 3);
       expect(routeLine.points.first, const LatLng(-0.87718, 100.38339));
       expect(routeLine.points.last, const LatLng(-0.8771866, 100.3833966));
-      final markerLayer = map.children.whereType<MarkerLayer>().single;
+      final markerLayer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
       expect(markerLayer.markers.last.point, const LatLng(-0.87718, 100.38339));
       expect(
         find.textContaining('Akurasi perangkat: sekitar Â±12 meter'),
@@ -697,6 +699,7 @@ void main() {
       expect(requests, 1);
       expect(osmRequests, 1);
       expect(find.text('Lokasi Anda'), findsOneWidget);
+      await _openLocationDetails(tester);
       expect(find.textContaining('-0.914700, 100.466800'), findsOneWidget);
       expect(find.textContaining('Akurasi perangkat: sekitar'), findsOneWidget);
       expect(
@@ -768,6 +771,7 @@ void main() {
 
     final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
     expect(map.options.initialCenter, const LatLng(-1.2345678, 101.8765432));
+    await _openLocationDetails(tester);
     expect(find.textContaining('-1.234568, 101.876543'), findsOneWidget);
     expect(find.textContaining('Akurasi perangkat: sekitar'), findsOneWidget);
     expect(find.text('Sumatera Barat'), findsOneWidget);
@@ -801,6 +805,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await _openLocationDetails(tester);
       expect(find.textContaining('-1.200000, 101.200000'), findsOneWidget);
       expect(find.text('Provinsi: Sumatera Barat'), findsNothing);
       expect(find.text('Mengidentifikasi provinsi...'), findsNothing);
@@ -829,6 +834,7 @@ void main() {
     await _tapLocationButton(tester);
 
     expect(find.text('Kota Padang'), findsOneWidget);
+    await _openLocationDetails(tester);
     expect(find.text('Provinsi: Sumatera Barat'), findsOneWidget);
     expect(find.textContaining('Tidak tersedia pada data peta'), findsNothing);
     expect(find.text('Mengambil perkiraan alamat...'), findsNothing);
@@ -957,10 +963,7 @@ void main() {
 
       expect(osmRequests, 2);
       final markerPoints = tester
-          .widget<FlutterMap>(find.byType(FlutterMap))
-          .children
-          .whereType<MarkerLayer>()
-          .single
+          .widget<MarkerLayer>(find.byType(MarkerLayer))
           .markers
           .map((marker) => marker.point);
       expect(markerPoints, contains(const LatLng(-0.8771866, 100.3833966)));
@@ -1248,8 +1251,8 @@ void main() {
         ),
         findsNWidgets(2),
       );
-      expect(find.text('TERINDIKASI PADA DATA YANG DIPERIKSA'), findsOneWidget);
-      expect(find.text('BELUM DAPAT DIPASTIKAN'), findsNWidgets(3));
+      expect(find.text('Terindikasi pada data yang diperiksa'), findsOneWidget);
+      expect(find.text('Belum dapat dipastikan'), findsNWidgets(3));
       expect(find.textContaining('Nilai piksel raster (mentah)'), findsNothing);
       expect(find.textContaining('https://big.example/layer'), findsNothing);
       for (final key in const [
@@ -1300,6 +1303,7 @@ void main() {
             .initialCenter,
         const LatLng(-0.91, 100.46),
       );
+      await _openLocationDetails(tester);
       expect(find.textContaining('-0.910000, 100.460000'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -1353,6 +1357,7 @@ void main() {
       );
       expect(repository.calls, 2);
       expect(locationRequests, 2);
+      await _openLocationDetails(tester);
       expect(find.textContaining('-0.914700, 100.466800'), findsOneWidget);
       expect(find.textContaining('Akurasi perangkat: sekitar'), findsOneWidget);
       expect(cameraAfter.center, cameraBefore.center);
@@ -1408,6 +1413,7 @@ void main() {
             .initialCenter,
         const LatLng(-0.91, 100.46),
       );
+      await _openLocationDetails(tester);
       expect(find.textContaining('-0.910000, 100.460000'), findsOneWidget);
       expect(
         find.textContaining('Layanan analisis tidak tersedia.'),
@@ -1507,6 +1513,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
+    await _openLocationDetails(tester);
     expect(find.textContaining('-1.200000, 101.200000'), findsOneWidget);
     expect(find.text('Hasil untuk koordinat lama.'), findsNothing);
     expect(find.text('Data untuk koordinat lama.'), findsNothing);
@@ -1534,7 +1541,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('Tidak ditemukan irisan KRB pada titik ini'),
+      find.text('Anda berada di luar zona bahaya gunung pada peta ini'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
@@ -1713,4 +1720,12 @@ class _FakeHazardAnalysisRepository extends HazardAnalysisRepository {
     calls++;
     return _result();
   }
+}
+
+Future<void> _openLocationDetails(WidgetTester tester) async {
+  final details = find.text('Detail lokasi');
+  await tester.ensureVisible(details);
+  await tester.tap(details);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 250));
 }

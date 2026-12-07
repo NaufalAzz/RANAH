@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import 'ranah_visuals.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'guide_illustration.dart';
 import 'mitigation_content.dart';
@@ -79,9 +81,9 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
     final sources = {for (final source in values) source.id: source}.values;
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF102F49),
+        color: RanahPalette.pageBackground,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF315674)),
+        border: Border.all(color: const Color(0x1FFFFFFF)),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -92,7 +94,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
           title: _text(
             'Sumber materi',
             color: Colors.white,
-            weight: FontWeight.w700,
+            weight: FontWeight.w600,
           ),
           subtitle: _text(
             'Ringkasan RANAH dari ${sources.map((s) => s.organization).toSet().join(' & ')}',
@@ -109,7 +111,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
                     _text(
                       '${source.organization} · ${source.title}',
                       color: Colors.white,
-                      weight: FontWeight.w700,
+                      weight: FontWeight.w600,
                     ),
                     _text(source.locator, size: 14),
                     _text('Diakses ${GuideSource.checkedAt}', size: 13),
@@ -138,7 +140,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
       SizedBox(
         width: width,
         child: Material(
-          color: const Color(0xFF133D5C),
+          color: const Color(0xFF131E31),
           borderRadius: BorderRadius.circular(18),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -172,7 +174,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
                         '0${index + 1}',
                         color: lesson.accent,
                         size: 20,
-                        weight: FontWeight.w800,
+                        weight: FontWeight.w600,
                       ),
                     ],
                   ),
@@ -181,7 +183,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
                     lesson.title,
                     color: Colors.white,
                     size: 22,
-                    weight: FontWeight.w800,
+                    weight: FontWeight.w600,
                   ),
                   const SizedBox(height: 5),
                   _text(lesson.subtitle),
@@ -211,7 +213,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
       'Kenali langkahnya, pahami alasannya.',
       size: 28,
       color: Colors.white,
-      weight: FontWeight.w800,
+      weight: FontWeight.w600,
     ),
     const SizedBox(height: 10),
     _text(
@@ -248,14 +250,14 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
   Widget _action(MitigationLesson lesson, IllustratedGuideStep step) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _text(step.title, color: Colors.white, size: 26, weight: FontWeight.w800),
+      _text(step.title, color: Colors.white, size: 26, weight: FontWeight.w600),
       const SizedBox(height: 14),
       _text(step.action, size: 20, color: Colors.white),
       const SizedBox(height: 20),
       Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF173D59),
+          color: const Color(0xFF1A2740),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
@@ -273,7 +275,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
                   child: _text(
                     'Kenapa penting?',
                     color: lesson.accent,
-                    weight: FontWeight.w700,
+                    weight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -297,7 +299,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
             _text(
               'Hindari',
               color: const Color(0xFFFFBDC7),
-              weight: FontWeight.w800,
+              weight: FontWeight.w600,
             ),
             const SizedBox(height: 6),
             _text(step.avoid, color: const Color(0xFFFFE2E7)),
@@ -319,14 +321,14 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
               label: Text(item.title),
               selected: item.id == lesson.id,
               selectedColor: item.accent,
-              backgroundColor: const Color(0xFF163C59),
+              backgroundColor: const Color(0xFF1A2740),
               labelStyle: TextStyle(
                 color: item.id == lesson.id
-                    ? const Color(0xFF102F49)
+                    ? const Color(0xFF0A101C)
                     : Colors.white,
                 fontWeight: FontWeight.w600,
               ),
-              checkmarkColor: const Color(0xFF102F49),
+              checkmarkColor: const Color(0xFF0A101C),
               onSelected: (_) {
                 if (item.id != lesson.id) _choose(item);
               },
@@ -337,7 +339,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
       _text(
         lesson.title,
         color: lesson.accent,
-        weight: FontWeight.w700,
+        weight: FontWeight.w600,
         size: 18,
       ),
       const SizedBox(height: 8),
@@ -354,7 +356,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
           value: _summary ? 1 : (_step + 1) / lesson.steps.length,
           minHeight: 6,
           color: lesson.accent,
-          backgroundColor: const Color(0xFF244C66),
+          backgroundColor: const Color(0xFF1A2740),
         ),
       ),
       const SizedBox(height: 22),
@@ -363,7 +365,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
           lesson.takeaway,
           color: Colors.white,
           size: 25,
-          weight: FontWeight.w800,
+          weight: FontWeight.w600,
         ),
         const SizedBox(height: 18),
         for (var i = 0; i < lesson.steps.length; i++)
@@ -452,7 +454,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
               },
               style: FilledButton.styleFrom(
                 backgroundColor: lesson.accent,
-                foregroundColor: const Color(0xFF102F49),
+                foregroundColor: const Color(0xFF0A101C),
                 minimumSize: const Size(48, 52),
               ),
               icon: Icon(
@@ -471,7 +473,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
         const SizedBox(height: 18),
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF102F49),
+            color: const Color(0xFF0A101C),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Material(
@@ -483,7 +485,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
               title: _text(
                 'Lihat semua langkah',
                 color: Colors.white,
-                weight: FontWeight.w700,
+                weight: FontWeight.w600,
               ),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
@@ -493,7 +495,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
                     title: _text(
                       '${i + 1}. ${lesson.steps[i].title}',
                       color: lesson.accent,
-                      weight: FontWeight.w700,
+                      weight: FontWeight.w600,
                     ),
                     subtitle: _text(lesson.steps[i].action),
                     onTap: () {
@@ -522,14 +524,8 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
     onPopInvokedWithResult: (didPop, result) {
       if (!didPop && _lesson != null) _choose(null);
     },
-    child: DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0D2846), Color(0xFF103C56)],
-        ),
-      ),
+    child: ColoredBox(
+      color: const Color(0xFF0A101C),
       child: LayoutBuilder(
         builder: (context, constraints) => Align(
           alignment: Alignment.topCenter,
@@ -554,7 +550,7 @@ class _MitigationLearningPageState extends State<MitigationLearningPage> {
                           'Panduan Mitigasi',
                           color: Colors.white,
                           size: 23,
-                          weight: FontWeight.w800,
+                          weight: FontWeight.w600,
                         ),
                       ),
                     ],

@@ -201,6 +201,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       onGoBack: _voiceGoBack,
     );
     if (!mounted || destination == null) return;
+    _goToDestination(destination);
+  }
+
+  void _goToDestination(VoiceDestination destination) {
     switch (destination) {
       case VoiceDestination.home:
         _openTab(0);
@@ -259,6 +263,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     final pages = <Widget>[
       HomePage(
+        onMap: () => _openTab(1),
+        onGuide: () => _goToDestination(VoiceDestination.guide),
+        onAlerts: () => setState(() => _showingNotifications = true),
+        onActivity: () => _goToDestination(VoiceDestination.activity),
+        onAllNews: () => _openTab(2),
         onOpenContacts: _openContacts,
         onOpenNews: _openNews,
         items: _newsItems,
@@ -368,60 +377,86 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               return Center(
                 child: Container(
                   width: contentWidth,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primaryDark,
+                  decoration: BoxDecoration(
+                    color: context.ranah.headerBg,
                     border: Border(
-                      top: BorderSide(color: Color(0x22FFFFFF), width: 1.0),
+                      top: BorderSide(color: context.ranah.line, width: 1.0),
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Color(0x33000511),
-                        blurRadius: 16,
-                        offset: Offset(0, -4),
-                      ),
-                    ],
+                    boxShadow: context.ranah.elevation,
                   ),
-                  child: NavigationBar(
-                    height: responsiveNavigationHeight,
-                    selectedIndex: _selectedIndex < 2
-                        ? _selectedIndex
-                        : _selectedIndex + 1,
-                    onDestinationSelected: (index) {
-                      if (index == 2) {
-                        _openVoice();
-                      } else {
-                        _openTab(index < 2 ? index : index - 1);
-                      }
-                    },
-                    labelBehavior:
-                        NavigationDestinationLabelBehavior.alwaysShow,
-                    destinations: const [
-                      NavigationDestination(
-                        icon: Icon(Icons.home_outlined),
-                        selectedIcon: Icon(Icons.home_rounded),
-                        label: 'Beranda',
+                  child: NavigationBarTheme(
+                    data: NavigationBarThemeData(
+                      backgroundColor: Colors.transparent,
+                      surfaceTintColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      indicatorColor: Colors.transparent,
+                      elevation: 0,
+                      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                        final selected = states.contains(WidgetState.selected);
+                        return TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: selected
+                              ? context.ranah.accent
+                              : context.ranah.textMuted,
+                        );
+                      }),
+                      iconTheme: WidgetStateProperty.resolveWith(
+                        (states) => IconThemeData(
+                          size: 22,
+                          color: states.contains(WidgetState.selected)
+                              ? context.ranah.accent
+                              : context.ranah.textMuted,
+                        ),
                       ),
-                      NavigationDestination(
-                        icon: Icon(Icons.map_outlined),
-                        selectedIcon: Icon(Icons.map_rounded),
-                        label: 'Peta',
-                      ),
-                      NavigationDestination(
-                        icon: _VoiceNavigationIcon(),
-                        selectedIcon: _VoiceNavigationIcon(),
-                        label: 'Suara',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.newspaper_outlined),
-                        selectedIcon: Icon(Icons.newspaper_rounded),
-                        label: 'Berita',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.menu_rounded),
-                        selectedIcon: Icon(Icons.grid_view_rounded),
-                        label: 'Menu',
-                      ),
-                    ],
+                    ),
+                    child: NavigationBar(
+                      height: responsiveNavigationHeight,
+                      animationDuration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      selectedIndex: _selectedIndex < 2
+                          ? _selectedIndex
+                          : _selectedIndex + 1,
+                      onDestinationSelected: (index) {
+                        if (index == 2) {
+                          _openVoice();
+                        } else {
+                          _openTab(index < 2 ? index : index - 1);
+                        }
+                      },
+                      labelBehavior:
+                          NavigationDestinationLabelBehavior.alwaysShow,
+                      destinations: const [
+                        NavigationDestination(
+                          icon: Icon(Icons.home_outlined),
+                          selectedIcon: Icon(Icons.home_rounded),
+                          label: 'Beranda',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.map_outlined),
+                          selectedIcon: Icon(Icons.map_rounded),
+                          label: 'Peta',
+                        ),
+                        NavigationDestination(
+                          icon: _VoiceNavigationIcon(),
+                          selectedIcon: _VoiceNavigationIcon(),
+                          label: 'Suara',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.newspaper_outlined),
+                          selectedIcon: Icon(Icons.newspaper_rounded),
+                          label: 'Berita',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.menu_rounded),
+                          selectedIcon: Icon(Icons.grid_view_rounded),
+                          label: 'Menu',
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -437,22 +472,22 @@ class _VoiceNavigationIcon extends StatelessWidget {
   const _VoiceNavigationIcon();
 
   @override
-  Widget build(BuildContext context) => Transform.translate(
-    offset: const Offset(0, -5),
-    child: Container(
-      key: const ValueKey('voice-navigation-circle'),
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF385D7B), Color(0xFF343461)],
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Transform.translate(
+      offset: const Offset(0, -5),
+      child: Container(
+        key: const ValueKey('voice-navigation-circle'),
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: tokens.accent,
+          border: Border.all(color: tokens.headerBg, width: 2),
+          boxShadow: tokens.elevation,
         ),
-        border: Border.all(color: const Color(0xFF92BFCB), width: 1.5),
+        child: Icon(Icons.mic_rounded, color: tokens.onAccent, size: 24),
       ),
-      child: const Icon(Icons.mic_rounded, color: Colors.white, size: 26),
-    ),
-  );
+    );
+  }
 }

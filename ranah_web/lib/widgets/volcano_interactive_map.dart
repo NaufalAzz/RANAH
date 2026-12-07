@@ -79,13 +79,15 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
   }
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: const Color(0xFF102B43),
-      borderRadius: BorderRadius.circular(RanahRadii.sm),
-      border: Border.all(color: const Color(0xFF4B91B4)),
-    ),
-    clipBehavior: Clip.antiAlias,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(RanahRadii.sm),
+        border: Border.all(color: tokens.line),
+      ),
+      clipBehavior: Clip.antiAlias,
     child: FutureBuilder<VerifiedKrbDataset>(
       future: _datasetFuture,
       builder: (context, snapshot) {
@@ -267,31 +269,35 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
       },
     ),
   );
+  }
 
   void _showMarker(_VolcanoMarker marker) {
+    final tokens = context.ranah;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF142B40),
+      backgroundColor: tokens.surface,
+      showDragHandle: true,
       builder: (context) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 widget.gunung.nama,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: tokens.textPrimary,
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 7),
               Text(
                 _region(widget.gunung),
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(color: tokens.textSecondary),
               ),
+              const SizedBox(height: 4),
               Text(
                 widget.gunung.statusAktivitas ?? 'Status belum diketahui',
                 style: TextStyle(
@@ -299,19 +305,21 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                     activityLevelPresentation(widget.gunung.activityLevel)
                         .textColor,
                   ),
+                  fontWeight: FontWeight.w700,
                 ),
               ),
+              const SizedBox(height: 4),
               Text(
                 'Diperbarui server: ${_formatDate(widget.gunung.waktuPengambilan)}',
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(color: tokens.textSecondary),
               ),
               Text(
                 'Koordinat terverifikasi: ${marker.position.latitude}, ${marker.position.longitude}',
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(color: tokens.textSecondary),
               ),
               Text(
                 'Sumber koordinat: ${volcanoReference(widget.gunung.nama) != null ? VolcanoReference.source : widget.gunung.sumberKoordinat ?? 'tidak tersedia'}',
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(color: tokens.textSecondary),
               ),
             ],
           ),
@@ -400,17 +408,24 @@ class _KrbMapLegend extends StatelessWidget {
             .toSet()
             .toList()
           ..sort();
+    final tokens = context.ranah;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-      color: const Color(0xFF102B43),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        border: Border(top: BorderSide(color: tokens.line)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
+          Text(
             'Legenda Kawasan Rawan Bencana (KRB)',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 5),
           Wrap(
@@ -447,13 +462,13 @@ class _KrbMapLegend extends StatelessWidget {
               child: Text(
                 'Data KRB: ${gunung.nama} · '
                 'Tahun ${years.isEmpty ? 'tidak tersedia' : years.join(', ')}.',
-                style: const TextStyle(color: Color(0xFFD5E2ED), fontSize: 10),
+                style: TextStyle(color: tokens.textSecondary, fontSize: 10),
               ),
             ),
             if (dataset != null)
               Text(
                 'Sumber data: ${dataset!.sourceName}.',
-                style: const TextStyle(color: Color(0xFFD5E2ED), fontSize: 10),
+                style: TextStyle(color: tokens.textSecondary, fontSize: 10),
               ),
           ],
           const _LegendNote(
@@ -478,7 +493,10 @@ class _LegendItem extends StatelessWidget {
     children: [
       Icon(Icons.crop_square, size: 14, color: color),
       const SizedBox(width: 4),
-      Text(label, style: const TextStyle(color: Colors.white, fontSize: 10)),
+      Text(
+        label,
+        style: TextStyle(color: context.ranah.textPrimary, fontSize: 10),
+      ),
     ],
   );
 }
@@ -490,21 +508,29 @@ class _MapNotice extends StatelessWidget {
   final bool warning;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-    decoration: BoxDecoration(
-      color: warning ? const Color(0xE7663D0B) : const Color(0xE6102639),
-      borderRadius: BorderRadius.circular(RanahRadii.xs),
-    ),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        color: warning ? const Color(0xFFFFE6AC) : Colors.white,
-        fontSize: 11,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: warning
+            ? tokens.warningBg.withValues(alpha: 0.94)
+            : tokens.surface.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(RanahRadii.xs),
+        border: Border.all(
+          color: warning ? tokens.warningBorder : tokens.lineStrong,
+        ),
       ),
-    ),
-  );
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: warning ? tokens.warningText : tokens.textPrimary,
+          fontSize: 11,
+        ),
+      ),
+    );
+  }
 }
 
 class _LegendNote extends StatelessWidget {
@@ -514,16 +540,19 @@ class _LegendNote extends StatelessWidget {
   final bool warning;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 5),
-    child: Text(
-      text,
-      style: TextStyle(
-        color: warning ? const Color(0xFFFFD166) : const Color(0xFFB8C7D4),
-        fontSize: 10,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: warning ? tokens.warningText : tokens.textMuted,
+          fontSize: 10,
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 String _region(GunungRecord gunung) {

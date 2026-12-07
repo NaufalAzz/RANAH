@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'siaga_guide.dart';
 import 'eruption_assessment.dart';
+import 'loading_skeleton.dart';
+import 'ranah_theme_system.dart';
 
 class SiagaMapCard extends StatelessWidget {
   const SiagaMapCard({
@@ -24,6 +26,7 @@ class SiagaMapCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = context.ranah;
     final selectedGuide = assessment == null ? guide : assessment!.guide;
     final showRecommendation = assessment?.showRecommendation ?? true;
     final points = showRecommendation
@@ -31,16 +34,10 @@ class SiagaMapCard extends StatelessWidget {
         : const <String>[];
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF174476),
+        color: tokens.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF456A91)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x55000000),
-            blurRadius: 5,
-            offset: Offset(0, 3),
-          ),
-        ],
+        border: Border.all(color: tokens.line),
+        boxShadow: tokens.elevation,
       ),
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -49,10 +46,10 @@ class SiagaMapCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const CircleAvatar(
-                  backgroundColor: Color(0xFF105675),
-                  foregroundColor: Colors.white,
-                  child: Icon(Icons.landscape_rounded),
+                CircleAvatar(
+                  backgroundColor: tokens.accentSoft,
+                  foregroundColor: tokens.accent,
+                  child: const Icon(Icons.landscape_rounded),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -62,8 +59,8 @@ class SiagaMapCard extends StatelessWidget {
                       Text(
                         assessment?.title ?? 'Siaga Erupsi · $volcanoName',
                         style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          color: tokens.textPrimary,
                         ),
                       ),
                       Text(
@@ -72,7 +69,7 @@ class SiagaMapCard extends StatelessWidget {
                                 ? 'Status sedang dimuat'
                                 : 'Hasil pemeriksaan lokasi'),
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: const Color(0xFFD9E8F5),
+                          color: tokens.textSecondary,
                         ),
                       ),
                     ],
@@ -81,15 +78,14 @@ class SiagaMapCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            if (loading)
-              const LinearProgressIndicator(color: Color(0xFF62D2E0)),
+            if (loading) const LoadingSkeleton(),
             if (error != null)
-              Text(error!, style: const TextStyle(color: Color(0xFFFFD166))),
+              Text(error!, style: TextStyle(color: tokens.warningText)),
             if (assessment != null) ...[
               Text(
                 assessment!.reason,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: Colors.white,
+                  color: tokens.textPrimary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -98,7 +94,7 @@ class SiagaMapCard extends StatelessWidget {
               Text(
                 'Sumber: ${selectedGuide.source} · ${selectedGuide.displayPeriod}',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: const Color(0xFFD9E8F5),
+                  color: tokens.textMuted,
                 ),
               ),
               const SizedBox(height: 8),
@@ -110,24 +106,29 @@ class SiagaMapCard extends StatelessWidget {
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white,
+                      color: tokens.textPrimary,
                     ),
                   ),
                 ),
               if (points.isEmpty)
-                const Text(
+                Text(
                   'Rekomendasi belum tersedia pada laporan ini.',
-                  style: TextStyle(color: Color(0xFFD9E8F5)),
+                  style: TextStyle(color: tokens.textSecondary),
                 ),
             ],
             const SizedBox(height: 10),
             FilledButton.icon(
               onPressed: loading ? null : onOpenGuide,
+              style: FilledButton.styleFrom(
+                backgroundColor: tokens.accent,
+                foregroundColor: tokens.onAccent,
+                minimumSize: const Size(48, 48),
+              ),
               icon: const Icon(Icons.health_and_safety_outlined),
               label: Text(
                 showRecommendation
                     ? 'Buka Panduan Siaga Lengkap'
-                    : 'Lihat Alasan dan Data',
+                    : 'Lihat penjelasan',
               ),
             ),
           ],

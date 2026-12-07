@@ -26,7 +26,7 @@ void main() {
     );
     expect(result.kind, EruptionAssessmentKind.noIntersection);
     expect(result.showRecommendation, isFalse);
-    expect(result.reason, contains('bukan jaminan'));
+    expect(result.reason, contains('Dampak erupsi bisa mencapai luar zona'));
   });
 
   test(
@@ -49,7 +49,7 @@ void main() {
       );
       expect(result.kind, EruptionAssessmentKind.normalInKrb);
       expect(result.showRecommendation, isFalse);
-      expect(result.reason, contains('KRB tetap'));
+      expect(result.reason, contains('patuhi larangan'));
     },
   );
 
@@ -152,10 +152,10 @@ void main() {
       ),
     );
     expect(
-      find.text('Tidak ditemukan irisan KRB pada titik ini'),
+      find.text('Anda berada di luar zona bahaya gunung pada peta ini'),
       findsOneWidget,
     );
     expect(find.textContaining('Ikuti arahan PVMBG'), findsNothing);
-    expect(find.text('Lihat Alasan dan Data'), findsOneWidget);
+    expect(find.text('Lihat penjelasan'), findsOneWidget);
   });
 }

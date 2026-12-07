@@ -143,8 +143,9 @@ class _VolcanicActivityPageState extends State<VolcanicActivityPage> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return Scaffold(
-      backgroundColor: const Color(0xFF0B233A),
+      backgroundColor: tokens.pageBg,
       appBar: AppBar(
         leading: IconButton(
           onPressed: widget.onBack,
@@ -163,10 +164,9 @@ class _VolcanicActivityPageState extends State<VolcanicActivityPage> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          DecoratedBox(decoration: AppBackground.decoration),
-          ColoredBox(color: const Color(0x66091C30)),
+          DecoratedBox(decoration: AppBackground.of(context)),
           if (_isLoading)
-            const Center(child: CircularProgressIndicator())
+            const Center(child: LoadingSkeleton())
           else if (_items.isEmpty && _syncError != null)
             _ActivityMessage(
               icon: Icons.cloud_off_outlined,
@@ -265,13 +265,13 @@ class _VolcanicActivityPageState extends State<VolcanicActivityPage> {
               _UnverifiedSection(items: unverified, onOpenReport: _openReport),
           ],
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Daftar status berasal dari halaman MAGMA yang berhasil dibaca; '
             'cakupannya bukan seluruh gunung api Indonesia. Level I–IV '
             'menyatakan tingkat aktivitas, bukan klasifikasi gunung aktif '
             'atau tidak aktif. Data ini bukan peringatan resmi RANAH.',
             style: TextStyle(
-              color: Color(0xFFE2EDF5),
+              color: context.ranah.textSecondary,
               fontSize: 13,
               height: 1.4,
             ),
@@ -315,6 +315,7 @@ class _TitlePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return AppPageBanner(
       icon: Icons.landscape_outlined,
       eyebrow: 'INFORMASI RANAH',
@@ -329,22 +330,31 @@ class _TitlePanel extends StatelessWidget {
       ),
       iconSize: 38,
       iconGap: AppSpacing.lg,
-      eyebrowStyle: const TextStyle(
-        color: AppColors.bannerEyebrow,
+      eyebrowStyle: TextStyle(
+        color: tokens.accent,
         fontSize: 13,
         fontWeight: FontWeight.w800,
         letterSpacing: 1.1,
       ),
       titleStyle: AppTypography.pageTitle.copyWith(
-        color: AppColors.onDark,
+        color: tokens.textPrimary,
         fontSize: 20,
         height: 1.1,
         fontWeight: FontWeight.w800,
       ),
-      gradient: AppGradients.sectionBanner,
     );
   }
 }
+
+(Color bg, Color fg, Color border) _activityLevelColors(
+  RanahThemeTokens tokens,
+  String key,
+) => switch (key) {
+  'iv' => (tokens.eruptionBg, tokens.eruptionText, tokens.eruptionBorder),
+  'iii' => (tokens.watchBg, tokens.watchText, tokens.watchBorder),
+  'ii' => (tokens.warningBg, tokens.warningText, tokens.warningBorder),
+  _ => (tokens.safeBg, tokens.safeText, tokens.safeBorder),
+};
 
 class _LevelCountCard extends StatelessWidget {
   const _LevelCountCard({required this.level, required this.count});
@@ -352,48 +362,52 @@ class _LevelCountCard extends StatelessWidget {
   final int count;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-    decoration: BoxDecoration(
-      color: const Color(0xD9173551),
-      borderRadius: BorderRadius.circular(9),
-      border: Border.all(color: level.color.withValues(alpha: .8)),
-    ),
-    child: Row(
-      children: [
-        Icon(level.icon, color: level.color, size: 23),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '$count',
-                style: TextStyle(
-                  color: level.color,
-                  fontSize: 20,
-                  height: 1,
-                  fontWeight: FontWeight.w900,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    final (bg, fg, border) = _activityLevelColors(tokens, level.key);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: border.withValues(alpha: .8)),
+      ),
+      child: Row(
+        children: [
+          Icon(level.icon, color: fg, size: 23),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 20,
+                    height: 1,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                level.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: level.color,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                const SizedBox(height: 3),
+                Text(
+                  level.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _SearchField extends StatelessWidget {
@@ -409,28 +423,41 @@ class _SearchField extends StatelessWidget {
   final VoidCallback onClear;
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: controller,
-    onChanged: onChanged,
-    decoration: InputDecoration(
-      hintText: 'Cari nama gunung atau provinsi',
-      prefixIcon: const Icon(Icons.search_rounded),
-      suffixIcon: query.isEmpty
-          ? null
-          : IconButton(
-              onPressed: onClear,
-              icon: const Icon(Icons.close_rounded),
-              tooltip: 'Hapus pencarian',
-            ),
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(vertical: 10),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(28),
-        borderSide: BorderSide.none,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      style: TextStyle(color: tokens.textPrimary),
+      decoration: InputDecoration(
+        hintText: 'Cari nama gunung atau provinsi',
+        hintStyle: TextStyle(color: tokens.textMuted),
+        prefixIcon: Icon(Icons.search_rounded, color: tokens.textSecondary),
+        suffixIcon: query.isEmpty
+            ? null
+            : IconButton(
+                onPressed: onClear,
+                icon: Icon(Icons.close_rounded, color: tokens.textSecondary),
+                tooltip: 'Hapus pencarian',
+              ),
+        filled: true,
+        fillColor: tokens.surface,
+        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: BorderSide(color: tokens.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: BorderSide(color: tokens.line),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: BorderSide(color: tokens.accent, width: 1.5),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _LevelSection extends StatelessWidget {
@@ -446,12 +473,15 @@ class _LevelSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
+    final tokens = context.ranah;
+    final (_, fg, _) = _activityLevelColors(tokens, level.key);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: const Color(0xD9163552),
+        color: tokens.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: .17)),
+        border: Border.all(color: tokens.line),
+        boxShadow: tokens.elevation,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -461,7 +491,7 @@ class _LevelSection extends StatelessWidget {
             child: Text(
               '${level.label}  •  ${items.length} gunung',
               style: TextStyle(
-                color: level.color,
+                color: fg,
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
               ),
@@ -470,7 +500,7 @@ class _LevelSection extends StatelessWidget {
           for (final item in items)
             _GunungRow(
               item: item,
-              statusColor: level.color,
+              statusColor: fg,
               onOpenReport: onOpenReport,
             ),
         ],
@@ -485,36 +515,40 @@ class _UnverifiedSection extends StatelessWidget {
   final ValueChanged<Map> onOpenReport;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 12),
-    decoration: BoxDecoration(
-      color: const Color(0xD9163552),
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: const Color(0xFFE1B95C)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 11, 12, 8),
-          child: Text(
-            'Belum diverifikasi  •  ${items.length} gunung',
-            style: const TextStyle(
-              color: Color(0xFFFFD278),
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: tokens.warningBorder),
+        boxShadow: tokens.elevation,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 11, 12, 8),
+            child: Text(
+              'Belum diverifikasi  •  ${items.length} gunung',
+              style: TextStyle(
+                color: tokens.warningText,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
-        ),
-        for (final item in items)
-          _GunungRow(
-            item: item,
-            statusColor: const Color(0xFFFFD278),
-            onOpenReport: onOpenReport,
-          ),
-      ],
-    ),
-  );
+          for (final item in items)
+            _GunungRow(
+              item: item,
+              statusColor: tokens.warningText,
+              onOpenReport: onOpenReport,
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _GunungRow extends StatelessWidget {
@@ -529,6 +563,7 @@ class _GunungRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     final nama = item['nama']?.toString() ?? 'Nama gunung belum tersedia';
     final lokasi = [item['kabupaten'], item['provinsi']]
         .where((value) => value != null && value.toString().trim().isNotEmpty)
@@ -537,7 +572,7 @@ class _GunungRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         border: Border(
-          top: BorderSide(color: Colors.white.withValues(alpha: .14)),
+          top: BorderSide(color: tokens.line),
         ),
       ),
       child: Row(
@@ -546,7 +581,7 @@ class _GunungRow extends StatelessWidget {
             width: 54,
             height: 48,
             decoration: BoxDecoration(
-              color: const Color(0xFF214C68),
+              color: tokens.surfaceRaised,
               borderRadius: BorderRadius.circular(6),
             ),
             child: ClipRRect(
@@ -563,8 +598,8 @@ class _GunungRow extends StatelessWidget {
                   nama,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
@@ -574,8 +609,8 @@ class _GunungRow extends StatelessWidget {
                   lokasi.isEmpty ? 'Lokasi belum tersedia' : lokasi,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFFD1E0E9),
+                  style: TextStyle(
+                    color: tokens.textSecondary,
                     fontSize: 13,
                   ),
                 ),
@@ -597,11 +632,11 @@ class _GunungRow extends StatelessWidget {
           TextButton(
             onPressed: item['id'] is int ? () => onOpenReport(item) : null,
             style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
-              disabledForegroundColor: const Color(0xFFBFD9E8),
+              foregroundColor: tokens.textPrimary,
+              disabledForegroundColor: tokens.textMuted,
               backgroundColor: Colors.transparent,
               disabledBackgroundColor: Colors.transparent,
-              side: BorderSide(color: Colors.white.withValues(alpha: .55)),
+              side: BorderSide(color: tokens.lineStrong),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               minimumSize: const Size(0, 40),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -632,22 +667,25 @@ class _ActivityMessage extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white, size: 42),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 14),
-          ),
-          if (action != null) ...[const SizedBox(height: 12), action!],
-        ],
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: tokens.textPrimary, size: 42),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: tokens.textPrimary, fontSize: 14),
+            ),
+            if (action != null) ...[const SizedBox(height: 12), action!],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

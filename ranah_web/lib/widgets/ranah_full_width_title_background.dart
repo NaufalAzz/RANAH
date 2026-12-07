@@ -25,6 +25,7 @@ class RanahFullWidthTitleBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final viewportWidth = MediaQuery.sizeOf(context).width;
+    final tokens = context.ranah;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -32,7 +33,7 @@ class RanahFullWidthTitleBackground extends StatelessWidget {
         border: bottomBorder == null ? null : Border(bottom: bottomBorder!),
       ),
       child: CustomPaint(
-        foregroundPainter: const RanahContours(),
+        foregroundPainter: RanahContours(color: tokens.contourColor),
         child: Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(

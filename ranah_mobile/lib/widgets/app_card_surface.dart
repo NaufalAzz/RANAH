@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 
-import '../theme/app_theme.dart';
 
 enum AppCardVariant {
   news,
@@ -56,7 +55,8 @@ class _AppCardSurfaceState extends State<AppCardSurface> {
 
   @override
   Widget build(BuildContext context) {
-    final style = _styleFor(widget.variant, widget.accent);
+    final tokens = context.ranah;
+    final style = _styleFor(widget.variant, widget.accent, tokens);
     final radius = BorderRadius.circular(style.radius);
     final animationsDisabled = MediaQuery.of(context).disableAnimations;
 
@@ -67,12 +67,12 @@ class _AppCardSurfaceState extends State<AppCardSurface> {
         borderRadius: radius,
         border: !widget.showBorder || style.borderColor == null
             ? null
-            : Border.all(color: style.borderColor!, width: 1.2),
+            : Border.all(color: style.borderColor!, width: 1.0),
       ),
       padding: widget.padding,
       child: widget.variant == AppCardVariant.notification
           ? DefaultTextStyle.merge(
-              style: const TextStyle(color: RanahPalette.text),
+              style: TextStyle(color: tokens.textPrimary),
               child: widget.child,
             )
           : widget.child,
@@ -81,8 +81,7 @@ class _AppCardSurfaceState extends State<AppCardSurface> {
     final card = Material(
       color: style.background,
       borderRadius: radius,
-      elevation: _isPressed ? (style.elevation * 0.5) : style.elevation,
-      shadowColor: const Color(0x1F06152B),
+      elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: widget.onTap,
@@ -90,10 +89,8 @@ class _AppCardSurfaceState extends State<AppCardSurface> {
         onTapUp: _handleTapUp,
         onTapCancel: _handleTapCancel,
         borderRadius: radius,
-        splashColor: (widget.accent ?? AppColors.primary).withValues(
-          alpha: 0.08,
-        ),
-        highlightColor: (widget.accent ?? AppColors.primary).withValues(
+        splashColor: (widget.accent ?? tokens.accent).withValues(alpha: 0.08),
+        highlightColor: (widget.accent ?? tokens.accent).withValues(
           alpha: 0.04,
         ),
         child: content,
@@ -112,56 +109,52 @@ class _AppCardSurfaceState extends State<AppCardSurface> {
     );
   }
 
-  _AppCardStyle _styleFor(AppCardVariant variant, Color? accent) =>
-      switch (variant) {
-        AppCardVariant.news => const _AppCardStyle(
-          background: AppColors.white,
-          radius: AppRadii.card,
-          elevation: 2.5,
-          borderColor: Color(0xFFE5EBF2),
-        ),
-        AppCardVariant.notification => const _AppCardStyle(
-          background: RanahPalette.panel,
-          radius: AppRadii.card,
-          elevation: 3,
-          borderColor: RanahPalette.line,
-        ),
-        AppCardVariant.contact => _AppCardStyle(
-          background: AppColors.emergencySurface.withValues(alpha: 0.92),
-          radius: AppRadii.compact,
-          elevation: 2,
-          borderColor: AppColors.emergencyBorder,
-        ),
-        AppCardVariant.mitigationStep => _AppCardStyle(
-          background: (accent ?? AppColors.primary).withValues(alpha: 0.28),
-          radius: AppRadii.compact,
-          borderColor: (accent ?? AppColors.primary).withValues(alpha: 0.38),
-        ),
-        AppCardVariant.information => const _AppCardStyle(
-          background: Color(0xFF133F5E),
-          radius: AppRadii.card,
-          elevation: 2,
-          borderColor: Color(0xFF225F83),
-        ),
-        AppCardVariant.menu => const _AppCardStyle(
-          background: AppColors.white,
-          radius: AppRadii.card,
-          elevation: 2.5,
-          borderColor: Color(0xFFE5EBF2),
-        ),
-      };
+  _AppCardStyle _styleFor(
+    AppCardVariant variant,
+    Color? accent,
+    RanahThemeTokens tokens,
+  ) => switch (variant) {
+    AppCardVariant.news => _AppCardStyle(
+      background: tokens.surface,
+      radius: 3,
+      borderColor: tokens.line,
+    ),
+    AppCardVariant.notification => _AppCardStyle(
+      background: tokens.surface,
+      radius: 3,
+      borderColor: tokens.line,
+    ),
+    AppCardVariant.contact => _AppCardStyle(
+      background: tokens.eruptionBg,
+      radius: 2,
+      borderColor: tokens.eruptionBorder,
+    ),
+    AppCardVariant.mitigationStep => _AppCardStyle(
+      background: (accent ?? tokens.accent).withValues(alpha: 0.12),
+      radius: 2,
+      borderColor: (accent ?? tokens.accent).withValues(alpha: 0.36),
+    ),
+    AppCardVariant.information => _AppCardStyle(
+      background: tokens.surfaceRaised,
+      radius: 3,
+      borderColor: tokens.line,
+    ),
+    AppCardVariant.menu => _AppCardStyle(
+      background: tokens.surface,
+      radius: 3,
+      borderColor: tokens.line,
+    ),
+  };
 }
 
 class _AppCardStyle {
   const _AppCardStyle({
     required this.background,
     required this.radius,
-    this.elevation = 0,
     this.borderColor,
   });
 
   final Color background;
   final double radius;
-  final double elevation;
   final Color? borderColor;
 }

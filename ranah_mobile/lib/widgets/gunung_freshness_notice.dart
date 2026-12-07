@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 class GunungFreshnessNotice extends StatelessWidget {
   const GunungFreshnessNotice({
@@ -29,27 +30,28 @@ class GunungFreshnessNotice extends StatelessWidget {
         ? 'Waktu pengambilan data sumber: belum tersedia'
         : 'Data sumber diambil: ${_formatDate(sourceTime)}${DateTime.now().difference(sourceTime.toLocal()).abs() > const Duration(hours: 24) ? ' · mungkin sudah usang' : ''}';
 
+    final tokens = context.ranah;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xE8163854),
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: const Color(0xFF5883A1)),
+        color: tokens.surfaceRaised,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: tokens.line),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
             hasError ? Icons.cloud_off_outlined : Icons.info_outline_rounded,
-            color: const Color(0xFFFFD278),
+            color: hasError ? tokens.warningText : tokens.accent,
             size: 21,
           ),
           const SizedBox(width: 9),
           Expanded(
             child: Text(
               '$source\n$checkedAt\n$fetchedText',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: tokens.textPrimary,
                 fontSize: 13,
                 height: 1.35,
               ),

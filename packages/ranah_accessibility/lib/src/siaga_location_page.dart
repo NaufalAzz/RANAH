@@ -288,17 +288,8 @@ class _SiagaLocationPageState extends State<SiagaLocationPage> {
                 if (widget.initialAssessment case final assessment?)
                   _section(
                     assessment.title,
-                    [
-                      Text(assessment.reason),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Hasil ini memakai data BIG dan laporan MAGMA yang tersedia. Ikuti arahan terbaru PVMBG/BPBD.',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                    ],
+                    [Text(assessment.reason)],
                     icon: Icons.info_outline,
-                    subtitle:
-                        'Penilaian berdasarkan titik lokasi, bukan jaminan keselamatan',
                   ),
                 if (guide != null &&
                     (widget.initialAssessment?.showRecommendation ?? true))

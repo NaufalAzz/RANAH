@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'ranah_theme_system.dart';
+
 // Categories used by the BNPB archive importer. Preserve additional editorial categories.
 List<String> newsCategories(Iterable<String> available, String selected) =>
     {
@@ -138,21 +140,24 @@ bool newsDateMatches(
   return !end.isBefore(range.start) && !start.isAfter(range.end);
 }
 
-ThemeData _pickerTheme(BuildContext context) => ThemeData(
-  useMaterial3: true,
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: const Color(0xFF72CDD6),
-    brightness: Brightness.dark,
-    surface: const Color(0xFF122F47),
-  ),
-  datePickerTheme: DatePickerThemeData(
-    rangePickerHeaderHeadlineStyle: TextStyle(
-      fontSize: MediaQuery.sizeOf(context).width < 430 ? 14 : 18,
-      fontWeight: FontWeight.w600,
+ThemeData _pickerTheme(BuildContext context) {
+  final tokens = context.ranah;
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: tokens.accent,
+      brightness: tokens.isDark ? Brightness.dark : Brightness.light,
+      surface: tokens.surface,
     ),
-  ),
-  visualDensity: Theme.of(context).visualDensity,
-);
+    datePickerTheme: DatePickerThemeData(
+      rangePickerHeaderHeadlineStyle: TextStyle(
+        fontSize: MediaQuery.sizeOf(context).width < 430 ? 14 : 18,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    visualDensity: Theme.of(context).visualDensity,
+  );
+}
 
 class NewsDateRangeField extends StatelessWidget {
   const NewsDateRangeField({
@@ -326,41 +331,45 @@ class _FilterButton extends StatelessWidget {
   final String label, value;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    style: OutlinedButton.styleFrom(
-      foregroundColor: Colors.white,
-      backgroundColor: const Color(0xFF133E59),
-      side: const BorderSide(color: Color(0xFF7699AD)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      minimumSize: const Size(48, 54),
-    ),
-    onPressed: onTap,
-    child: Row(
-      children: [
-        Icon(icon, size: 19, color: const Color(0xFF9EE0E5)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(fontSize: 12, color: Color(0xFFB9D2DF)),
-              ),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: tokens.textPrimary,
+        backgroundColor: tokens.surfaceRaised,
+        side: BorderSide(color: tokens.lineStrong),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        minimumSize: const Size(48, 54),
+      ),
+      onPressed: onTap,
+      child: Row(
+        children: [
+          Icon(icon, size: 19, color: tokens.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 12, color: tokens.textSecondary),
                 ),
-              ),
-            ],
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const Icon(Icons.expand_more, size: 18),
-      ],
-    ),
-  );
+          Icon(Icons.expand_more, size: 18, color: tokens.textSecondary),
+        ],
+      ),
+    );
+  }
 }

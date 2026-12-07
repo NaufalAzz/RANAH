@@ -108,7 +108,7 @@ class _VolcanicActivityPageState extends State<VolcanicActivityPage> {
               )
             else if (widget.error != null && widget.gunung.isEmpty)
               _ActivityLoadState(
-                message: 'Daftar gunung belum dapat dimuat: ${widget.error}',
+                message: 'Daftar gunung belum dapat dimuat.',
                 onRetry: widget.onRetry,
               )
             else if (widget.isLoading)
@@ -144,52 +144,60 @@ class _ActivityTitleBanner extends StatelessWidget {
   final double maxContentWidth;
 
   @override
-  Widget build(BuildContext context) => RanahFullWidthTitleBackground(
-    color: RanahColors.banner,
-    maxContentWidth: maxContentWidth,
-    child: Container(
-      constraints: const BoxConstraints(
-        minHeight: RanahPageHeaderStyle.minHeight,
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: RanahPageHeaderStyle.horizontalPadding,
-        vertical: RanahPageHeaderStyle.verticalPadding,
-      ),
-      color: RanahColors.banner,
-      child: const Row(
-        children: [
-          Icon(Icons.landscape_outlined, size: RanahPageHeaderStyle.iconSize),
-          SizedBox(width: RanahPageHeaderStyle.iconGap),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'SIAGA BENCANA',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: RanahPageHeaderStyle.kicker,
-                ),
-                Text(
-                  'Aktivitas Gunung Api',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: RanahPageHeaderStyle.title,
-                ),
-                Text(
-                  'Memantau aktivitas gunung api',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: RanahPageHeaderStyle.subtitle,
-                ),
-              ],
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return RanahFullWidthTitleBackground(
+      color: tokens.headerBg,
+      maxContentWidth: maxContentWidth,
+      bottomBorder: BorderSide(color: tokens.line),
+      child: Container(
+        constraints: const BoxConstraints(
+          minHeight: RanahPageHeaderStyle.minHeight,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: RanahPageHeaderStyle.horizontalPadding,
+          vertical: RanahPageHeaderStyle.verticalPadding,
+        ),
+        color: tokens.headerBg,
+        child: Row(
+          children: [
+            Icon(
+              Icons.landscape_outlined,
+              size: RanahPageHeaderStyle.iconSize,
+              color: tokens.accent,
             ),
-          ),
-        ],
+            const SizedBox(width: RanahPageHeaderStyle.iconGap),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Siaga bencana',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: RanahPageHeaderStyle.kickerFor(context),
+                  ),
+                  Text(
+                    'Aktivitas Gunung Api',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: RanahPageHeaderStyle.titleFor(context),
+                  ),
+                  Text(
+                    'Memantau aktivitas gunung api',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: RanahPageHeaderStyle.subtitleFor(context),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ActivityBackBar extends StatelessWidget {
@@ -216,30 +224,34 @@ class _SourceDataNotice extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    decoration: BoxDecoration(
-      color: RanahColors.cardBlue,
-      border: Border.all(color: Colors.white.withValues(alpha: .16)),
-      borderRadius: BorderRadius.circular(RanahRadii.sm),
-    ),
-    child: Row(
-      children: [
-        Icon(Icons.info_outline, color: RanahColors.headerMuted, size: 18),
-        SizedBox(width: RanahSpacing.sm),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: 13,
-              height: 1.45,
-              color: Colors.white,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        border: Border.all(color: tokens.line),
+        borderRadius: BorderRadius.circular(RanahRadii.sm),
+        boxShadow: tokens.elevation,
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline, color: tokens.textSecondary, size: 18),
+          const SizedBox(width: RanahSpacing.sm),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                color: tokens.textPrimary,
+              ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _ActivityLoadState extends StatelessWidget {
@@ -254,29 +266,37 @@ class _ActivityLoadState extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(
-      color: RanahColors.cardBlue,
-      borderRadius: BorderRadius.circular(RanahRadii.sm),
-      border: Border.all(color: Colors.white.withValues(alpha: .16)),
-    ),
-    child: Column(
-      children: [
-        if (loading) const CircularProgressIndicator(),
-        Text(message, textAlign: TextAlign.center),
-        if (onRetry != null) ...[
-          const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Coba lagi'),
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(RanahRadii.sm),
+        border: Border.all(color: tokens.line),
+        boxShadow: tokens.elevation,
+      ),
+      child: Column(
+        children: [
+          if (loading) const LoadingSkeleton(),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: tokens.textPrimary),
           ),
+          if (onRetry != null) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Coba lagi'),
+              style: TextButton.styleFrom(foregroundColor: tokens.accent),
+            ),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _LevelSummaryRow extends StatelessWidget {
@@ -310,6 +330,17 @@ class _LevelSummaryRow extends StatelessWidget {
   );
 }
 
+(Color fg, Color bg, Color border) _levelColors(
+  RanahThemeTokens tokens,
+  int level,
+) => switch (level) {
+  4 => (tokens.eruptionText, tokens.eruptionBg, tokens.eruptionBorder),
+  3 => (tokens.watchText, tokens.watchBg, tokens.watchBorder),
+  2 => (tokens.warningText, tokens.warningBg, tokens.warningBorder),
+  1 => (tokens.safeText, tokens.safeBg, tokens.safeBorder),
+  _ => (tokens.textSecondary, tokens.surfaceRaised, tokens.lineStrong),
+};
+
 class _LevelSummaryCard extends StatelessWidget {
   const _LevelSummaryCard({
     required this.level,
@@ -322,51 +353,52 @@ class _LevelSummaryCard extends StatelessWidget {
   final bool compact;
 
   @override
-  Widget build(BuildContext context) => Container(
-    constraints: BoxConstraints(minHeight: compact ? 68 : 76),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-    decoration: BoxDecoration(
-      color: RanahColors.cardBlue,
-      borderRadius: BorderRadius.circular(RanahRadii.sm),
-      border: Border.all(color: Color(level.color).withValues(alpha: .55)),
-    ),
-    child: Row(
-      children: [
-        Icon(
-          Icons.change_history_rounded,
-          color: Color(level.textColor),
-          size: 18,
-        ),
-        const SizedBox(width: RanahSpacing.sm),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$count',
-                style: TextStyle(
-                  fontSize: compact ? 18 : 20,
-                  fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    final (fg, bg, border) = _levelColors(tokens, level.level);
+    return Container(
+      constraints: BoxConstraints(minHeight: compact ? 68 : 76),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(RanahRadii.sm),
+        border: Border.all(color: border.withValues(alpha: .6)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.change_history_rounded, color: fg, size: 18),
+          const SizedBox(width: RanahSpacing.sm),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: compact ? 18 : 20,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textPrimary,
+                  ),
                 ),
-              ),
-              Text(
-                'Level ${level.level} (${level.name})',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.25,
-                  color: Color(level.textColor),
-                  fontWeight: FontWeight.w700,
+                Text(
+                  'Level ${level.level} (${level.name})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.25,
+                    color: fg,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _SearchField extends StatelessWidget {
@@ -376,44 +408,46 @@ class _SearchField extends StatelessWidget {
   final ValueChanged<String> onChanged;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 48,
-    child: TextField(
-      controller: controller,
-      onChanged: onChanged,
-      style: const TextStyle(color: RanahColors.ink, fontSize: 16),
-      decoration: InputDecoration(
-        filled: true,
-        fillColor: Colors.white,
-        hintText: 'Cari nama gunung atau provinsi',
-        hintStyle: TextStyle(color: RanahColors.muted, fontSize: 16),
-        prefixIcon: const Icon(
-          Icons.search,
-          size: 20,
-          color: Color(0xFF697589),
-        ),
-        suffixIcon: controller.text.isEmpty
-            ? null
-            : IconButton(
-                onPressed: () {
-                  controller.clear();
-                  onChanged('');
-                },
-                icon: const Icon(
-                  Icons.close,
-                  size: 18,
-                  color: RanahColors.muted,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return SizedBox(
+      height: 48,
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        style: TextStyle(color: tokens.textPrimary, fontSize: 16),
+        decoration: InputDecoration(
+          filled: true,
+          fillColor: tokens.surfaceRaised,
+          hintText: 'Cari nama gunung atau provinsi',
+          hintStyle: TextStyle(color: tokens.textMuted, fontSize: 16),
+          prefixIcon: Icon(Icons.search, size: 20, color: tokens.textMuted),
+          suffixIcon: controller.text.isEmpty
+              ? null
+              : IconButton(
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
+                  icon: Icon(Icons.close, size: 18, color: tokens.textMuted),
+                  tooltip: 'Hapus pencarian',
                 ),
-                tooltip: 'Hapus pencarian',
-              ),
-        contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(RanahRadii.pill),
-          borderSide: BorderSide.none,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 0,
+            horizontal: 12,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(RanahRadii.pill),
+            borderSide: BorderSide(color: tokens.line),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(RanahRadii.pill),
+            borderSide: BorderSide(color: tokens.line),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ActivityGroups extends StatelessWidget {
@@ -428,33 +462,37 @@ class _ActivityGroups extends StatelessWidget {
   final ValueChanged<GunungRecord> onViewReport;
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: RanahColors.backgroundStart,
-      borderRadius: BorderRadius.circular(RanahRadii.md),
-      border: Border.all(color: Colors.white.withValues(alpha: .16)),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: RanahSpacing.lg,
-            vertical: RanahSpacing.md,
-          ),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Colors.white24)),
-          ),
-          child: const Text(
-            'Daftar Tingkat Aktivitas Gunung Api',
-            style: TextStyle(
-              fontSize: 18,
-              height: 1.25,
-              fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(RanahRadii.md),
+        border: Border.all(color: tokens.line),
+        boxShadow: tokens.elevation,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: RanahSpacing.lg,
+              vertical: RanahSpacing.md,
+            ),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: tokens.line)),
+            ),
+            child: Text(
+              'Daftar Tingkat Aktivitas Gunung Api',
+              style: TextStyle(
+                fontSize: 18,
+                height: 1.25,
+                fontWeight: FontWeight.w600,
+                color: tokens.textPrimary,
+              ),
             ),
           ),
-        ),
         for (final level in activityLevels)
           _ActivityLevelGroup(
             key: ValueKey('activity-level-${level.level}'),
@@ -473,9 +511,10 @@ class _ActivityGroups extends StatelessWidget {
             compact: compact,
             onViewReport: onViewReport,
           ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _ActivityLevelGroup extends StatefulWidget {
@@ -509,6 +548,8 @@ class _ActivityLevelGroupState extends State<_ActivityLevelGroup> {
         : gunung.take(_initialVisibleCount).toList(growable: false);
     final hasMore = gunung.length > _initialVisibleCount;
     if (gunung.isEmpty && level.level != 4) return const SizedBox.shrink();
+    final tokens = context.ranah;
+    final (fg, bg, border) = _levelColors(tokens, level.level);
     return Container(
       padding: const EdgeInsets.fromLTRB(
         RanahSpacing.lg,
@@ -516,8 +557,8 @@ class _ActivityLevelGroupState extends State<_ActivityLevelGroup> {
         RanahSpacing.lg,
         RanahSpacing.md,
       ),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.white24)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: tokens.line)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -529,11 +570,11 @@ class _ActivityLevelGroupState extends State<_ActivityLevelGroup> {
                   level.level == 0
                       ? 'Status aktivitas belum diketahui'
                       : 'Level ${level.level} · ${level.name}',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
                     fontSize: 18,
                     height: 1.25,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -544,16 +585,16 @@ class _ActivityLevelGroupState extends State<_ActivityLevelGroup> {
                   vertical: RanahSpacing.xs,
                 ),
                 decoration: BoxDecoration(
-                  color: RanahColors.backgroundMiddle,
+                  color: bg,
                   borderRadius: BorderRadius.circular(RanahRadii.pill),
-                  border: Border.all(color: Color(level.color)),
+                  border: Border.all(color: border),
                 ),
                 child: Text(
                   '${gunung.length} gunung',
                   style: TextStyle(
-                    color: Color(level.textColor),
+                    color: fg,
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -561,22 +602,25 @@ class _ActivityLevelGroupState extends State<_ActivityLevelGroup> {
           ),
           if (level.level == 0) ...[
             const SizedBox(height: RanahSpacing.xs),
-            const Text(
+            Text(
               'API tidak memberikan level aktivitas yang dapat dikenali.',
               style: TextStyle(
                 fontSize: 13,
                 height: 1.4,
-                color: Color(0xFFE0E6EF),
+                color: tokens.textSecondary,
               ),
             ),
           ],
           if (gunung.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(
+            Padding(
+              padding: const EdgeInsets.only(
                 top: RanahSpacing.md,
                 bottom: RanahSpacing.xs,
               ),
-              child: Text('Belum ada gunung pada tingkat ini di respons API.'),
+              child: Text(
+                'Belum ada gunung pada tingkat ini di respons API.',
+                style: TextStyle(color: tokens.textSecondary),
+              ),
             )
           else
             LayoutBuilder(
@@ -624,8 +668,8 @@ class _ActivityLevelGroupState extends State<_ActivityLevelGroup> {
                         : 'Muat lainnya (${gunung.length - _initialVisibleCount})',
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFF79A8C5)),
+                    foregroundColor: tokens.textPrimary,
+                    side: BorderSide(color: tokens.lineStrong),
                     minimumSize: const Size(48, 44),
                     padding: const EdgeInsets.symmetric(
                       horizontal: RanahSpacing.lg,
@@ -655,109 +699,116 @@ class _ActivityVolcanoRow extends StatelessWidget {
   final VoidCallback onViewReport;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(RanahSpacing.md),
-    decoration: BoxDecoration(
-      color: RanahColors.cardBlue,
-      borderRadius: BorderRadius.circular(RanahRadii.md),
-      border: Border.all(color: Colors.white.withValues(alpha: .16)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(RanahRadii.sm),
-              child: Container(
-                width: 48,
-                height: 48,
-                color: RanahColors.backgroundStart,
-                alignment: Alignment.center,
-                child: VolcanoArtwork(name: gunung.nama, showLabel: false),
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    final (fg, _, _) = _levelColors(tokens, level.level);
+    return Container(
+      padding: const EdgeInsets.all(RanahSpacing.md),
+      decoration: BoxDecoration(
+        color: tokens.surfaceRaised,
+        borderRadius: BorderRadius.circular(RanahRadii.md),
+        border: Border.all(color: tokens.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(RanahRadii.sm),
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  color: tokens.surface,
+                  alignment: Alignment.center,
+                  child: VolcanoArtwork(name: gunung.nama, showLabel: false),
+                ),
               ),
-            ),
-            const SizedBox(width: RanahSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    gunung.nama.trim().isEmpty
-                        ? 'Nama gunung belum tersedia'
-                        : gunung.nama.trim(),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      height: 1.2,
-                      fontWeight: FontWeight.w700,
+              const SizedBox(width: RanahSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      gunung.nama.trim().isEmpty
+                          ? 'Nama gunung belum tersedia'
+                          : gunung.nama.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.2,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.textPrimary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: RanahSpacing.xs),
-                  Text(
-                    _region(gunung),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.25,
-                      color: Color(0xFFE0E6EF),
+                    const SizedBox(height: RanahSpacing.xs),
+                    Text(
+                      _region(gunung),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.25,
+                        color: tokens.textSecondary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: RanahSpacing.xs),
-                  Text(
-                    _activityStatus(gunung.statusAktivitas),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.25,
-                      fontWeight: FontWeight.w700,
-                      color: Color(level.textColor),
+                    const SizedBox(height: RanahSpacing.xs),
+                    Text(
+                      _activityStatus(gunung.statusAktivitas),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.25,
+                        fontWeight: FontWeight.w600,
+                        color: fg,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: RanahSpacing.xs),
-                  Text(
-                    'Sumber: ${_sourceName(gunung.sumberData)} · '
-                    'Diambil server: ${_formatDateTime(gunung.waktuPengambilan)}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      height: 1.25,
-                      color: Color(0xFFE0E6EF),
+                    const SizedBox(height: RanahSpacing.xs),
+                    Text(
+                      'Sumber: ${_sourceName(gunung.sumberData)} · '
+                      'Diambil server: ${_formatDateTime(gunung.waktuPengambilan)}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.25,
+                        color: tokens.textMuted,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: RanahSpacing.sm),
-        Align(
-          alignment: Alignment.centerRight,
-          child: OutlinedButton.icon(
-            onPressed: onViewReport,
-            icon: const Icon(Icons.open_in_new_rounded, size: 18),
-            label: const Text('Lihat Laporan'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: RanahColors.white,
-              side: BorderSide(color: Colors.white.withValues(alpha: .55)),
-              padding: const EdgeInsets.symmetric(horizontal: RanahSpacing.md),
-              minimumSize: const Size(48, 48),
-              tapTargetSize: MaterialTapTargetSize.padded,
-              textStyle: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+            ],
+          ),
+          const SizedBox(height: RanahSpacing.sm),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: onViewReport,
+              icon: const Icon(Icons.open_in_new_rounded, size: 18),
+              label: const Text('Lihat Laporan'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: tokens.textPrimary,
+                side: BorderSide(color: tokens.lineStrong),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: RanahSpacing.md,
+                ),
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 String _activityStatus(String? value) {
@@ -776,21 +827,27 @@ class _EmptySearchResult extends StatelessWidget {
   const _EmptySearchResult();
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(24),
-    decoration: BoxDecoration(
-      color: RanahColors.cardBlue,
-      borderRadius: BorderRadius.circular(RanahRadii.sm),
-      border: Border.all(color: Colors.white.withValues(alpha: .16)),
-    ),
-    child: const Column(
-      children: [
-        Icon(Icons.search_off, size: 30, color: Color(0xFFC7D2E0)),
-        SizedBox(height: 7),
-        Text('Tidak ada data gunung yang cocok dengan pencarian.'),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(RanahRadii.sm),
+        border: Border.all(color: tokens.line),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.search_off, size: 30, color: tokens.textMuted),
+          const SizedBox(height: 7),
+          Text(
+            'Tidak ada data gunung yang cocok dengan pencarian.',
+            style: TextStyle(color: tokens.textPrimary),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 String _region(GunungRecord gunung) {

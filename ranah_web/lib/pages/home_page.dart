@@ -1,397 +1,99 @@
+import 'package:flutter/material.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../data/emergency_contacts.dart';
-
-import 'package:flutter/material.dart';
-
 import '../data/home_stories.dart';
-import '../theme/ranah_theme.dart';
+import '../models/gunung_data.dart';
 import '../widgets/home_story_image.dart';
-import '../widgets/voice_navigation_hint.dart';
 
-class HomePage extends StatefulWidget {
+class HomePage extends StatelessWidget {
   const HomePage({
     required this.onStoryTap,
     this.onOpenContacts,
+    this.onAllNews,
+    this.onMap,
+    this.onGuide,
+    this.onAlerts,
+    this.onActivity,
     this.onOpenVoice,
+    this.onEvacuation,
     this.stories = homeStories,
+    this.volcanoes = const [],
+    this.alertCount = 0,
+    this.heroTopInset = 20,
     this.isLoading = false,
     this.error,
     this.onRetry,
     super.key,
   });
 
-  final VoidCallback? onOpenContacts;
-  final VoidCallback? onOpenVoice;
-
   final ValueChanged<HomeStory> onStoryTap;
+  final VoidCallback? onOpenContacts;
+  final VoidCallback? onAllNews;
+  final VoidCallback? onMap, onGuide, onAlerts, onActivity, onOpenVoice;
+  final VoidCallback? onEvacuation;
   final List<HomeStory> stories;
+  final List<GunungRecord> volcanoes;
+  final int alertCount;
+  final double heroTopInset;
   final bool isLoading;
   final String? error;
   final VoidCallback? onRetry;
-
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  int _highlightIndex = 0;
-
-  @override
-  void didUpdateWidget(covariant HomePage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.stories.isEmpty) {
-      _highlightIndex = 0;
-    } else if (_highlightIndex >= widget.stories.length) {
-      _highlightIndex = widget.stories.length - 1;
-    }
-  }
-
-  void _moveHighlight(int amount) {
-    if (widget.stories.length < 2) return;
-    setState(() {
-      _highlightIndex =
-          (_highlightIndex + amount + widget.stories.length) %
-          widget.stories.length;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-    valueListenable: padangContactRegion,
-    builder: (context, _, _) => _contactContent(context),
-  );
-
-  Widget _contactContent(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final mobile = constraints.maxWidth < 560;
-        final horizontalInset = mobile
-            ? 18.0
-            : (constraints.maxWidth < 760 ? 26.0 : 40.0);
-        final contentWidth = constraints.maxWidth > RanahLayout.maxContentWidth
-            ? RanahLayout.maxContentWidth
-            : constraints.maxWidth;
-        return Align(
-          alignment: Alignment.topCenter,
-          child: SizedBox(
-            width: contentWidth,
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                horizontalInset,
-                mobile ? RanahSpacing.lg : RanahSpacing.xl,
-                horizontalInset,
-                RanahSpacing.xxl,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (widget.onOpenVoice != null)
-                    VoiceNavigationHint(onOpen: widget.onOpenVoice!),
-                  EmergencyContactsCard(
-                    onOpenAll: widget.onOpenContacts,
-                    contacts: [
-                      for (final contact in emergencyContacts.take(3))
-                        QuickEmergencyContact(
-                          name: contact.organization,
-                          icon: contact.icon,
-                          numbers: contact.dialNumbers,
-                          verified: contact.numberVerified,
-                          source:
-                              '${contact.sourceTitle} (${contact.sourceOrganization}), diakses ${contact.sourceAccessedAt}.\n${contact.sourceUrl}',
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _HeroCard(
-                    story: widget.stories.isEmpty
-                        ? null
-                        : widget.stories[_highlightIndex],
-                    isLoading: widget.isLoading,
-                    error: widget.error,
-                    onRetry: widget.onRetry,
-                    onPrevious: () => _moveHighlight(-1),
-                    onNext: () => _moveHighlight(1),
-                    onTap: widget.stories.isEmpty
-                        ? null
-                        : () => widget.onStoryTap(
-                            widget.stories[_highlightIndex],
-                          ),
-                  ),
-                  const SizedBox(height: RanahSpacing.xl),
-                  Row(
-                    children: [
-                      Container(
-                        width: 4,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF00C6FF),
-                          borderRadius: BorderRadius.circular(4),
-                          boxShadow: const [
-                            BoxShadow(color: Color(0x6600C6FF), blurRadius: 6),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Berita Terbaru',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: RanahSpacing.sm),
-                  if (widget.isLoading && widget.stories.isEmpty)
-                    const _NewsFeedMessage(
-                      message: 'Memuat berita dari server...',
-                    )
-                  else if (widget.error != null)
-                    _NewsFeedMessage(
-                      message: widget.stories.isEmpty
-                          ? 'Berita belum dapat dimuat: ${widget.error}'
-                          : 'Pembaruan berita gagal. Menampilkan data terakhir yang berhasil dimuat.',
-                      onRetry: widget.onRetry,
-                    )
-                  else if (widget.stories.isEmpty)
-                    const _NewsFeedMessage(
-                      message: 'Belum ada berita tersedia dari server.',
-                    ),
-                  if (widget.isLoading && widget.stories.isNotEmpty)
-                    const LinearProgressIndicator(),
-                  LayoutBuilder(
-                    builder: (context, gridConstraints) {
-                      final columns = gridConstraints.maxWidth < 560
-                          ? 1
-                          : gridConstraints.maxWidth >= 1240
-                          ? 3
-                          : 2;
-                      final gap = columns == 1
-                          ? RanahSpacing.md
-                          : RanahSpacing.xl;
-                      final cardWidth = columns == 1
-                          ? gridConstraints.maxWidth
-                          : (gridConstraints.maxWidth - gap * (columns - 1)) /
-                                columns;
-                      return Wrap(
-                        spacing: gap,
-                        runSpacing: gap,
-                        children: [
-                          for (final story in widget.stories)
-                            SizedBox(
-                              width: cardWidth,
-                              child: _NewsCard(
-                                story: story,
-                                compact: columns > 1,
-                                onTap: () => widget.onStoryTap(story),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({
-    required this.story,
-    required this.isLoading,
-    required this.error,
-    required this.onRetry,
-    required this.onPrevious,
-    required this.onNext,
-    required this.onTap,
-  });
-
-  final HomeStory? story;
-  final bool isLoading;
-  final String? error;
-  final VoidCallback? onRetry;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final height = width < 560 ? 205.0 : (width < 900 ? 185.0 : 300.0);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: SizedBox(
-        height: height,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
+    final tokens = context.ranah;
+    return Material(
+      color: tokens.pageBg,
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: story == null
-                  ? const ColoredBox(
-                      key: ValueKey('empty-news-hero'),
-                      color: Color(0xFF26384A),
-                    )
-                  : HomeStoryImage(
-                      key: ValueKey(
-                        story!.imageUrl ??
-                            '${story!.heroImage ?? story!.image}-${story!.id}',
-                      ),
-                      story: story!,
-                      fit: BoxFit.cover,
-                      assetPath: story!.heroImage ?? story!.image,
-                      width: double.infinity,
-                      height: height,
-                    ),
+            LandscapeIntro(
+              onMap: onMap,
+              onGuide: onGuide,
+              onAlerts: onAlerts,
+              alertCount: alertCount,
+              topInset: heroTopInset,
             ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x113B5D83),
-                    Color(0x55394E70),
-                    Color(0xD800102E),
-                  ],
-                  stops: [0, .62, 1],
-                ),
-              ),
-            ),
-            Positioned(
-              left: 22,
-              top: 22,
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFE53935), Color(0xFFC62828)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(RanahRadii.pill),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x44E53935),
-                          blurRadius: 6,
-                          offset: Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: const Text(
-                      'Berita Utama',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (story != null && !story!.isApiRecord)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: RanahSpacing.sm,
-                        vertical: RanahSpacing.xs,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xE6102639),
-                        borderRadius: BorderRadius.circular(RanahRadii.xs),
-                      ),
-                      child: const Text(
-                        'CONTOH',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: .7,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (story != null)
-              Positioned(
-                left: 22,
-                bottom: 10,
-                right: 64,
-                child: InkWell(
-                  onTap: onTap,
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1200),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 64),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        story!.category,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      _BentoGrid(
+                        volcanoes: volcanoes,
+                        alertCount: alertCount,
+                        onMap: onMap,
+                        onActivity: onActivity,
+                        onAlerts: onAlerts,
+                        onOpenContacts: onOpenContacts,
+                        onOpenVoice: onOpenVoice,
+                        onEvacuation: onEvacuation,
+                        onGuide: onGuide,
                       ),
+                      const SizedBox(height: 52),
+                      _NewsPreview(
+                        stories: stories,
+                        isLoading: isLoading,
+                        error: error,
+                        onRetry: onRetry,
+                        onStoryTap: onStoryTap,
+                        onAllNews: onAllNews,
+                      ),
+                      const SizedBox(height: 36),
                       Text(
-                        key: ValueKey('home-highlight-${story!.id}'),
-                        story!.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          height: 1.05,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        'Foto Bromo-Tengger: Indra Bastari · CC BY 2.0 · '
+                        'Peta dan status dirujuk dari sumber resmi.',
+                        style: TextStyle(color: tokens.textMuted, fontSize: 11),
                       ),
                     ],
                   ),
                 ),
               ),
-            if (story == null)
-              Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isLoading) const CircularProgressIndicator(),
-                    if (!isLoading)
-                      Text(
-                        error == null
-                            ? 'Belum ada berita utama.'
-                            : 'Berita belum dapat dimuat.',
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                    if (error != null && onRetry != null)
-                      TextButton(
-                        onPressed: onRetry,
-                        child: const Text('Coba lagi'),
-                      ),
-                  ],
-                ),
-              ),
-            Positioned(
-              left: 22,
-              top: 0,
-              bottom: 0,
-              child: _HeroArrow(icon: Icons.chevron_left, onTap: onPrevious),
-            ),
-            Positioned(
-              right: 22,
-              top: 0,
-              bottom: 0,
-              child: _HeroArrow(icon: Icons.chevron_right, onTap: onNext),
             ),
           ],
         ),
@@ -400,203 +102,957 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-class _HeroArrow extends StatefulWidget {
-  const _HeroArrow({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  State<_HeroArrow> createState() => _HeroArrowState();
-}
-
-class _HeroArrowState extends State<_HeroArrow> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    child: MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedScale(
-        scale: _hovered ? 1.08 : 1.0,
-        duration: const Duration(milliseconds: 140),
-        child: InkWell(
-          onTap: widget.onTap,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 48,
-            height: 48,
-            child: Center(
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: _hovered
-                      ? const Color(0xF0183F66)
-                      : const Color(0xD9102639),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.2),
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x33000000),
-                      blurRadius: 8,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
-                ),
-                alignment: Alignment.center,
-                child: Icon(widget.icon, size: 24, color: Colors.white),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _NewsCard extends StatefulWidget {
-  const _NewsCard({
-    required this.story,
-    required this.compact,
-    required this.onTap,
+class _BentoGrid extends StatelessWidget {
+  const _BentoGrid({
+    required this.volcanoes,
+    required this.alertCount,
+    required this.onMap,
+    required this.onActivity,
+    required this.onAlerts,
+    required this.onOpenContacts,
+    required this.onOpenVoice,
+    required this.onEvacuation,
+    required this.onGuide,
   });
 
-  final HomeStory story;
-  final bool compact;
-  final VoidCallback onTap;
-
-  @override
-  State<_NewsCard> createState() => _NewsCardState();
-}
-
-class _NewsCardState extends State<_NewsCard> {
-  bool _isHovered = false;
+  final List<GunungRecord> volcanoes;
+  final int alertCount;
+  final VoidCallback? onMap, onActivity, onAlerts;
+  final VoidCallback? onOpenContacts, onOpenVoice, onEvacuation, onGuide;
 
   @override
   Widget build(BuildContext context) {
-    final imageSize = widget.compact ? 68.0 : 80.0;
-    final borderRadius = BorderRadius.circular(14);
-    final animationsDisabled = MediaQuery.of(context).disableAnimations;
-
-    final card = Material(
-      color: Colors.white,
-      borderRadius: borderRadius,
-      elevation: _isHovered ? 4 : 2,
-      shadowColor: const Color(0x24000A18),
-      child: InkWell(
-        onTap: widget.onTap,
-        borderRadius: borderRadius,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: borderRadius,
-            border: Border.all(
-              color: _isHovered
-                  ? const Color(0xFFB5D4EA)
-                  : const Color(0xFFE3E9F0),
-              width: 1.2,
-            ),
-          ),
-          constraints: BoxConstraints(minHeight: widget.compact ? 96 : 110),
-          padding: EdgeInsets.all(widget.compact ? 10 : 12),
-          child: Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        const gap = 16.0;
+        if (width < 760 || MediaQuery.textScalerOf(context).scale(16) > 16) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: HomeStoryImage(
-                  story: widget.story,
-                  fit: BoxFit.cover,
-                  width: imageSize,
-                  height: imageSize,
-                ),
+              _MapTile(onMap: onMap, height: 300),
+              const SizedBox(height: gap),
+              _AlertTile(count: alertCount, onTap: onAlerts, height: 156),
+              const SizedBox(height: gap),
+              _ContactsTile(onOpenContacts: onOpenContacts),
+              const SizedBox(height: gap),
+              _VolcanoTile(volcanoes: volcanoes, onTap: onActivity),
+              const SizedBox(height: gap),
+              _SmallTile(
+                icon: Icons.route_outlined,
+                kicker: 'Jalur aman',
+                title: 'Rute evakuasi',
+                body:
+                    'Simulasi jalur pejalan kaki menuju titik kumpul terdekat.',
+                onTap: onEvacuation,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      widget.story.isApiRecord
-                          ? widget.story.category.toUpperCase()
-                          : 'CONTOH \u00B7 ${widget.story.category.toUpperCase()}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Color(widget.story.color),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: .35,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      widget.story.title,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: RanahColors.ink,
-                        fontSize: 16,
-                        height: 1.15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      widget.story.date,
-                      style: const TextStyle(
-                        color: RanahColors.ink,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
+              const SizedBox(height: gap),
+              _SmallTile(
+                icon: Icons.mic_none_rounded,
+                kicker: 'Aksesibilitas',
+                title: 'Navigasi suara',
+                body: 'Sebutkan fitur yang dibutuhkan tanpa menyentuh layar.',
+                onTap: onOpenVoice,
               ),
             ],
-          ),
-        ),
-      ),
+          );
+        }
+        final mapWidth = (width - gap) * 0.6;
+        final sideWidth = width - gap - mapWidth;
+        final leftMapHeight = 372.0;
+        final sideHeight = (leftMapHeight - gap) / 2;
+        final third = (width - gap * 2) / 3;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: mapWidth,
+                  child: _MapTile(onMap: onMap, height: leftMapHeight),
+                ),
+                const SizedBox(width: gap),
+                SizedBox(
+                  width: sideWidth,
+                  child: Column(
+                    children: [
+                      _AlertTile(
+                        count: alertCount,
+                        onTap: onAlerts,
+                        height: sideHeight,
+                      ),
+                      const SizedBox(height: gap),
+                      _ContactsTile(
+                        onOpenContacts: onOpenContacts,
+                        height: sideHeight,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: gap),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: third,
+                  child: _VolcanoTile(volcanoes: volcanoes, onTap: onActivity),
+                ),
+                const SizedBox(width: gap),
+                SizedBox(
+                  width: third,
+                  child: _SmallTile(
+                    icon: Icons.route_outlined,
+                    kicker: 'Jalur aman',
+                    title: 'Rute evakuasi',
+                    body: 'Simulasi jalur pejalan kaki menuju titik kumpul terdekat.',
+                    onTap: onEvacuation,
+                  ),
+                ),
+                const SizedBox(width: gap),
+                SizedBox(
+                  width: third,
+                  child: _SmallTile(
+                    icon: Icons.mic_none_rounded,
+                    kicker: 'Aksesibilitas',
+                    title: 'Navigasi suara',
+                    body:
+                        'Sebutkan fitur yang dibutuhkan tanpa menyentuh layar.',
+                    onTap: onOpenVoice,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
     );
+  }
+}
 
-    if (animationsDisabled) return card;
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.child,
+    this.onTap,
+    this.height,
+    this.color,
+    this.padding = const EdgeInsets.all(22),
+  });
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: AnimatedScale(
-        scale: _isHovered ? 1.015 : 1.0,
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        child: card,
+  final Widget child;
+  final VoidCallback? onTap;
+  final double? height;
+  final Color? color;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height ?? 0),
+      child: Material(
+        color: color ?? tokens.surface,
+        borderRadius: BorderRadius.circular(6),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          splashColor: tokens.accentSoft,
+          highlightColor: tokens.accentSoft,
+          child: Padding(padding: padding, child: child),
+        ),
       ),
     );
   }
 }
 
-class _NewsFeedMessage extends StatelessWidget {
-  const _NewsFeedMessage({required this.message, this.onRetry});
+class _MapTile extends StatelessWidget {
+  const _MapTile({required this.onMap, required this.height});
+
+  final VoidCallback? onMap;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return _Tile(
+      height: height,
+      onTap: onMap,
+      padding: EdgeInsets.zero,
+      color: tokens.isDark ? tokens.surfaceRaised : tokens.surface,
+      child: Padding(
+        padding: EdgeInsets.all(height < 320 ? 18 : 26),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.public_rounded, size: 16, color: tokens.accent),
+                const SizedBox(width: 8),
+                Text(
+                  'PETA & EVAKUASI',
+                  style: TextStyle(
+                    color: tokens.accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.6,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Temukan gunung terdekat\ndan jalur aman',
+              style: TextStyle(
+                fontFamily: 'Georgia',
+                fontFamilyFallback: const ['serif'],
+                color: tokens.textPrimary,
+                fontSize: height < 320 ? 24 : 32,
+                height: 1.12,
+                letterSpacing: -.6,
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (height >= 320)
+              Wrap(
+                spacing: 18,
+                runSpacing: 4,
+                children: [
+                  _MapFact(
+                    icon: Icons.landscape_outlined,
+                    label: 'Gunung terdekat',
+                  ),
+                  _MapFact(
+                    icon: Icons.alt_route_rounded,
+                    label: 'Simulasi rute',
+                  ),
+                  _MapFact(
+                    icon: Icons.pin_drop_outlined,
+                    label: 'Titik kumpul OSM',
+                  ),
+                ],
+              ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: onMap,
+              icon: const Icon(Icons.map_outlined, size: 18),
+              label: const Text('Buka peta'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                backgroundColor: tokens.accent,
+                foregroundColor: tokens.onAccent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                textStyle: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MapFact extends StatelessWidget {
+  const _MapFact({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: tokens.textMuted),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(
+            color: tokens.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AlertTile extends StatelessWidget {
+  const _AlertTile({
+    required this.count,
+    required this.onTap,
+    required this.height,
+  });
+
+  final int count;
+  final VoidCallback? onTap;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return _Tile(
+      height: height,
+      onTap: onTap,
+      color: tokens.eruptionBg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.notifications_active_outlined,
+                size: 19,
+                color: tokens.eruptionText,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'PERINGATAN',
+                  style: TextStyle(
+                    color: tokens.eruptionText,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.6,
+                  ),
+                ),
+              ),
+              if (count > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.eruption,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            count > 0
+                ? '$count peringatan gempa belum dibaca'
+                : 'Tidak ada peringatan baru',
+            style: TextStyle(
+              color: tokens.eruptionText,
+              fontSize: height < 170 ? 15 : 18,
+              fontWeight: FontWeight.w700,
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Umpan resmi BMKG dan BNPB.',
+            style: TextStyle(color: tokens.textSecondary, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ContactsTile extends StatelessWidget {
+  const _ContactsTile({required this.onOpenContacts, this.height});
+
+  final VoidCallback? onOpenContacts;
+  final double? height;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    final contacts = emergencyContacts.take(3).toList();
+    return _Tile(
+      height: height,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+      color: tokens.isDark ? tokens.surface : tokens.surfaceSubtle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.call_outlined, size: 17, color: tokens.accentWarm),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Kontak Darurat',
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .2,
+                  ),
+                ),
+              ),
+              if (onOpenContacts != null)
+                TextButton(
+                  onPressed: onOpenContacts,
+                  style: TextButton.styleFrom(
+                    foregroundColor: tokens.accent,
+                    minimumSize: const Size(48, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: const Text('Semua kontak'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          for (final contact in contacts)
+            InkWell(
+              onTap: contact.numberVerified && contact.dialNumbers.isNotEmpty
+                  ? () => confirmContactDial(
+                      context,
+                      name: contact.organization,
+                      numbers: contact.dialNumbers,
+                      source:
+                          '${contact.sourceTitle} '
+                          '(${contact.sourceOrganization}), '
+                          'diakses ${contact.sourceAccessedAt}.\n'
+                          '${contact.sourceUrl}',
+                    )
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 104,
+                      child: Text(
+                        contact.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: tokens.textSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        contact.dialNumbers.join(' / '),
+                        style: TextStyle(
+                          color: tokens.textPrimary,
+                          fontSize: 20,
+                          height: 1.1,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -.4,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VolcanoTile extends StatelessWidget {
+  const _VolcanoTile({required this.volcanoes, required this.onTap});
+
+  final List<GunungRecord> volcanoes;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    final levels = volcanoes
+        .map((v) => v.activityLevel)
+        .whereType<int>()
+        .toList();
+    final highest = levels.isEmpty
+        ? null
+        : levels.reduce((a, b) => a > b ? a : b);
+    final label = switch (highest) {
+      4 => 'Level IV · Awas',
+      3 => 'Level III · Siaga',
+      2 => 'Level II · Waspada',
+      1 => 'Level I · Normal',
+      _ => null,
+    };
+    return _Tile(
+      onTap: onTap,
+      height: 176,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.landscape_outlined, size: 17, color: tokens.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Aktivitas gunung api',
+                  style: TextStyle(
+                    color: tokens.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.arrow_outward_rounded,
+                size: 16,
+                color: tokens.textMuted,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (volcanoes.isEmpty)
+            Text(
+              'Data gunung\nbelum dimuat',
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontSize: 22,
+                height: 1.15,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -.4,
+              ),
+            )
+          else ...[
+            Text(
+              '${volcanoes.length}',
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontSize: 38,
+                height: 1,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'gunung dipantau · $label',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontSize: 12,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SmallTile extends StatelessWidget {
+  const _SmallTile({
+    required this.icon,
+    required this.kicker,
+    required this.title,
+    required this.body,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String kicker;
+  final String title;
+  final String body;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return _Tile(
+      onTap: onTap,
+      height: 176,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: tokens.accentWarm),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  kicker,
+                  style: TextStyle(
+                    color: tokens.textSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .4,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.arrow_outward_rounded,
+                size: 16,
+                color: tokens.textMuted,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontSize: 21,
+              height: 1.15,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -.4,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            body,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: tokens.textSecondary,
+              fontSize: 12.5,
+              height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NewsPreview extends StatelessWidget {
+  const _NewsPreview({
+    required this.stories,
+    required this.isLoading,
+    required this.error,
+    required this.onRetry,
+    required this.onStoryTap,
+    required this.onAllNews,
+  });
+
+  final List<HomeStory> stories;
+  final bool isLoading;
+  final String? error;
+  final VoidCallback? onRetry;
+  final ValueChanged<HomeStory> onStoryTap;
+  final VoidCallback? onAllNews;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    final preview = stories.take(3).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 12,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Berita Utama',
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -.5,
+              ),
+            ),
+            if (onAllNews != null)
+              TextButton.icon(
+                onPressed: onAllNews,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                label: const Text('Lihat semua berita'),
+                style: TextButton.styleFrom(
+                  foregroundColor: tokens.accent,
+                  minimumSize: const Size(48, 44),
+                  textStyle: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        if (error != null)
+          _NewsMessage(message: 'Berita belum dapat dimuat.', onRetry: onRetry)
+        else if (isLoading)
+          const LoadingSkeleton()
+        else if (preview.isEmpty)
+          Text(
+            'Belum ada berita utama.',
+            style: TextStyle(color: tokens.textSecondary, fontSize: 14),
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 760;
+              if (!wide) {
+                return Column(
+                  children: [
+                    for (final (index, story) in preview.indexed) ...[
+                      if (index > 0) const SizedBox(height: 14),
+                      _NewsCompactCard(
+                        story: story,
+                        onTap: () => onStoryTap(story),
+                      ),
+                    ],
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 7,
+                    child: _NewsLeadCard(
+                      story: preview.first,
+                      onTap: () => onStoryTap(preview.first),
+                    ),
+                  ),
+                  const SizedBox(width: 20),
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      children: [
+                        for (final story in preview.skip(1))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: _NewsCompactCard(
+                              story: story,
+                              onTap: () => onStoryTap(story),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class _NewsLeadCard extends StatefulWidget {
+  const _NewsLeadCard({required this.story, required this.onTap});
+
+  final HomeStory story;
+  final VoidCallback onTap;
+
+  @override
+  State<_NewsLeadCard> createState() => _NewsLeadCardState();
+}
+
+class _NewsLeadCardState extends State<_NewsLeadCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    final story = widget.story;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      cursor: SystemMouseCursors.click,
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: AnimatedScale(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  scale: _hovered ? 1.02 : 1,
+                  child: HomeStoryImage(
+                    story: story,
+                    fit: BoxFit.cover,
+                    assetPath: story.heroImage ?? story.image,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              story.category.toUpperCase(),
+              style: TextStyle(
+                color: tokens.accentWarm,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              story.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _hovered ? tokens.accent : tokens.textPrimary,
+                fontSize: 21,
+                height: 1.22,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -.5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              story.summary,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontSize: 13,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              story.date,
+              style: TextStyle(color: tokens.textMuted, fontSize: 11.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NewsCompactCard extends StatefulWidget {
+  const _NewsCompactCard({required this.story, required this.onTap});
+
+  final HomeStory story;
+  final VoidCallback onTap;
+
+  @override
+  State<_NewsCompactCard> createState() => _NewsCompactCardState();
+}
+
+class _NewsCompactCardState extends State<_NewsCompactCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    final story = widget.story;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      cursor: SystemMouseCursors.click,
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: SizedBox(
+                width: 132,
+                height: 92,
+                child: HomeStoryImage(
+                  story: story,
+                  fit: BoxFit.cover,
+                  assetPath: story.heroImage ?? story.image,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    story.category.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: tokens.accentWarm,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    story.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _hovered ? tokens.accent : tokens.textPrimary,
+                      fontSize: 15,
+                      height: 1.28,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -.2,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    story.date,
+                    style: TextStyle(color: tokens.textMuted, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NewsMessage extends StatelessWidget {
+  const _NewsMessage({required this.message, this.onRetry});
 
   final String message;
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Row(
       children: [
-        Text(message, style: const TextStyle(color: Colors.white)),
+        Icon(Icons.cloud_off_outlined, size: 18, color: tokens.textMuted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            message,
+            style: TextStyle(color: tokens.textSecondary, fontSize: 13),
+          ),
+        ),
         if (onRetry != null)
-          TextButton.icon(
+          TextButton(
             onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Coba lagi'),
+            style: TextButton.styleFrom(foregroundColor: tokens.accent),
+            child: const Text('Coba lagi'),
           ),
       ],
-    ),
-  );
+    );
+  }
 }

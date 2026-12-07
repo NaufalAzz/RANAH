@@ -270,12 +270,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 horizontal,
                 0,
               ),
-              child: const Text(
+              child: Text(
                 'Notifikasi BMKG · Sumatera Barat',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.ranah.textPrimary,
                   fontSize: 17,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -317,14 +317,20 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       ChoiceChip(
                         label: Text(category),
                         selected: _category == category,
-                        selectedColor: const Color(0xFF2A7398),
-                        backgroundColor: const Color(0xFF174664),
-                        labelStyle: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                        selectedColor: context.ranah.accentSoft,
+                        backgroundColor: context.ranah.surfaceRaised,
+                        labelStyle: TextStyle(
+                          color: _category == category
+                              ? context.ranah.accent
+                              : context.ranah.textPrimary,
+                          fontWeight: FontWeight.w600,
                         ),
-                        checkmarkColor: Colors.white,
-                        side: const BorderSide(color: Color(0xFF5E91AA)),
+                        checkmarkColor: context.ranah.accent,
+                        side: BorderSide(
+                          color: _category == category
+                              ? context.ranah.accent
+                              : context.ranah.line,
+                        ),
                         onSelected: (_) => _selectCategory(category),
                       ),
                   ],
@@ -344,7 +350,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             if (_loading && feed == null && _category != 'Cuaca')
               const Padding(
                 padding: EdgeInsets.all(RanahSpacing.xxxl),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: LoadingSkeleton()),
               )
             else if (_error != null && feed == null && _category != 'Cuaca')
               Padding(
@@ -355,7 +361,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   0,
                 ),
                 child: _FeedError(
-                  error: _error!,
                   onRetry: () => _load(page: 1),
                 ),
               )
@@ -493,59 +498,71 @@ class _NotificationsBanner extends StatelessWidget {
   final VoidCallback? onRefresh;
 
   @override
-  Widget build(BuildContext context) => RanahFullWidthTitleBackground(
-    color: RanahColors.banner,
-    maxContentWidth: maxContentWidth,
-    child: Container(
-      constraints: const BoxConstraints(
-        minHeight: RanahPageHeaderStyle.minHeight,
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: RanahPageHeaderStyle.horizontalPadding,
-        vertical: RanahPageHeaderStyle.verticalPadding,
-      ),
-      color: RanahColors.banner,
-      child: Row(
-        children: [
-          const Icon(
-            Icons.notifications_none_rounded,
-            size: RanahPageHeaderStyle.iconSize,
-          ),
-          const SizedBox(width: RanahPageHeaderStyle.iconGap),
-          const Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'SIAGA BENCANA',
-                  maxLines: 1,
-                  style: RanahPageHeaderStyle.kicker,
-                ),
-                Text(
-                  'Notifikasi',
-                  maxLines: 1,
-                  style: RanahPageHeaderStyle.title,
-                ),
-                Text(
-                  'Peringatan dan informasi terkini',
-                  maxLines: 1,
-                  style: RanahPageHeaderStyle.subtitle,
-                ),
-              ],
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return RanahFullWidthTitleBackground(
+      color: tokens.headerBg,
+      maxContentWidth: maxContentWidth,
+      bottomBorder: BorderSide(color: tokens.line),
+      child: Container(
+        constraints: const BoxConstraints(
+          minHeight: RanahPageHeaderStyle.minHeight,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: RanahPageHeaderStyle.horizontalPadding,
+          vertical: RanahPageHeaderStyle.verticalPadding,
+        ),
+        color: tokens.headerBg,
+        child: Row(
+          children: [
+            Icon(
+              Icons.notifications_none_rounded,
+              size: RanahPageHeaderStyle.iconSize,
+              color: tokens.accent,
             ),
-          ),
-          IconButton(
-            onPressed: onRefresh,
-            tooltip: 'Muat ulang notifikasi',
-            constraints: const BoxConstraints.tightFor(width: 44, height: 48),
-            padding: EdgeInsets.zero,
-            icon: const Icon(Icons.refresh, size: 19),
-          ),
-        ],
+            const SizedBox(width: RanahPageHeaderStyle.iconGap),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Siaga bencana',
+                    maxLines: 1,
+                    style: RanahPageHeaderStyle.kicker.copyWith(
+                      color: tokens.accent,
+                    ),
+                  ),
+                  Text(
+                    'Notifikasi',
+                    maxLines: 1,
+                    style: RanahPageHeaderStyle.title.copyWith(
+                      color: tokens.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    'Peringatan dan informasi terkini',
+                    maxLines: 1,
+                    style: RanahPageHeaderStyle.subtitle.copyWith(
+                      color: tokens.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: onRefresh,
+              tooltip: 'Muat ulang notifikasi',
+              color: tokens.textPrimary,
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.refresh, size: 19),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _NotificationCard extends StatelessWidget {
@@ -556,8 +573,9 @@ class _NotificationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     final danger = notification.isWarning;
-    final accent = danger ? RanahPalette.warning : RanahPalette.highlight;
+    final accent = danger ? tokens.eruptionText : tokens.accent;
     final itemTime = notification.eventAt ?? notification.publishedAt;
 
     return Material(
@@ -568,16 +586,12 @@ class _NotificationCard extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 84),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: RanahPalette.panel,
+          color: tokens.surface,
           borderRadius: BorderRadius.circular(RanahRadii.md),
-          border: Border.all(color: RanahPalette.line),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x22000000),
-              blurRadius: 3,
-              offset: Offset(0, 1),
-            ),
-          ],
+          border: Border.all(
+            color: danger ? tokens.eruptionBorder : tokens.line,
+          ),
+          boxShadow: tokens.elevation,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -587,9 +601,7 @@ class _NotificationCard extends StatelessWidget {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: danger
-                    ? const Color(0xFF503444)
-                    : const Color(0xFF20536B),
+                color: danger ? tokens.eruptionBg : tokens.accentSoft,
                 borderRadius: BorderRadius.circular(13),
               ),
               child: Icon(
@@ -614,12 +626,12 @@ class _NotificationCard extends StatelessWidget {
                     children: [
                       Text(
                         danger
-                            ? 'PERINGATAN AKTIF'
-                            : notification.category.toUpperCase(),
+                            ? 'Peringatan aktif'
+                            : notification.category,
                         style: TextStyle(
                           color: accent,
                           fontSize: 12,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
@@ -630,8 +642,8 @@ class _NotificationCard extends StatelessWidget {
                                   : notification.eventAt == null
                                   ? 'Terbit'
                                   : 'Kejadian'} ${_formatTime(itemTime)}',
-                        style: const TextStyle(
-                          color: RanahPalette.secondary,
+                        style: TextStyle(
+                          color: tokens.textMuted,
                           fontSize: 12,
                         ),
                       ),
@@ -640,18 +652,18 @@ class _NotificationCard extends StatelessWidget {
                   const SizedBox(height: RanahSpacing.xs),
                   Text(
                     notification.title,
-                    style: const TextStyle(
-                      color: RanahPalette.text,
+                    style: TextStyle(
+                      color: tokens.textPrimary,
                       fontSize: 18,
                       height: 1.32,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: RanahSpacing.xs),
                   Text(
                     notification.summary,
-                    style: const TextStyle(
-                      color: RanahPalette.secondary,
+                    style: TextStyle(
+                      color: tokens.textSecondary,
                       fontSize: 16,
                       height: 1.45,
                     ),
@@ -659,8 +671,8 @@ class _NotificationCard extends StatelessWidget {
                   const SizedBox(height: RanahSpacing.xs),
                   Text(
                     notification.region ?? 'Wilayah dari sumber tidak tersedia',
-                    style: const TextStyle(
-                      color: RanahPalette.secondary,
+                    style: TextStyle(
+                      color: tokens.textMuted,
                       fontSize: 12,
                       height: 1.1,
                     ),
@@ -668,8 +680,8 @@ class _NotificationCard extends StatelessWidget {
                   const SizedBox(height: RanahSpacing.xs),
                   Text(
                     notification.source ?? 'Sumber tidak tersedia',
-                    style: const TextStyle(
-                      color: RanahPalette.secondary,
+                    style: TextStyle(
+                      color: tokens.textMuted,
                       fontSize: 12,
                       height: 1.1,
                     ),
@@ -678,8 +690,8 @@ class _NotificationCard extends StatelessWidget {
                     const SizedBox(height: RanahSpacing.xs),
                     Text(
                       'Data diambil ${_formatTime(notification.retrievedAt!)}',
-                      style: const TextStyle(
-                        color: RanahPalette.secondary,
+                      style: TextStyle(
+                        color: tokens.textMuted,
                         fontSize: 11,
                         height: 1.1,
                       ),
@@ -702,6 +714,7 @@ class _SourceStatusPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     const sources = <String, String>{
       'gempa': 'Gempa',
       'prakiraan_cuaca': 'Prakiraan cuaca',
@@ -710,16 +723,19 @@ class _SourceStatusPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF102B43),
+        color: tokens.surfaceSubtle,
         borderRadius: BorderRadius.circular(RanahRadii.sm),
-        border: Border.all(color: const Color(0xFF45627B)),
+        border: Border.all(color: tokens.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Pemeriksaan sumber BMKG',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 5),
           for (final entry in sources.entries)
@@ -727,8 +743,8 @@ class _SourceStatusPanel extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 '${entry.value}: ${_statusSummary(statuses[entry.key])}',
-                style: const TextStyle(
-                  color: Color(0xFFD7E0EA),
+                style: TextStyle(
+                  color: tokens.textSecondary,
                   fontSize: 12,
                   height: 1.3,
                 ),
@@ -794,15 +810,17 @@ class _WeatherForecastPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     final forecastData = forecast;
     return Material(
       color: Colors.transparent,
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF102B43),
+          color: tokens.surface,
           borderRadius: BorderRadius.circular(RanahRadii.md),
-          border: Border.all(color: const Color(0xFF45627B)),
+          border: Border.all(color: tokens.line),
+          boxShadow: tokens.elevation,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -812,15 +830,15 @@ class _WeatherForecastPanel extends StatelessWidget {
                   ? 'Prakiraan Cuaca BMKG'
                   : 'Prakiraan Cuaca — ${selectedArea!.village}, ${selectedArea!.district}, ${selectedArea!.city}',
               style: TextStyle(
-                color: Colors.white,
+                color: tokens.textPrimary,
                 fontSize: 16,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Prakiraan BMKG untuk lokasi Anda, bukan pengamatan cuaca langsung.',
-              style: TextStyle(color: Color(0xFFD7E0EA), fontSize: 12),
+              style: TextStyle(color: tokens.textSecondary, fontSize: 12),
             ),
             const SizedBox(height: 12),
             if (areaLoading || locationLoading)
@@ -834,46 +852,46 @@ class _WeatherForecastPanel extends StatelessWidget {
                 onPressed: onRetryAreas,
               )
             else if (areas.isEmpty)
-              const _FeedMessage(
+              _FeedMessage(
                 text: 'Prakiraan belum tersedia. Server belum memiliki wilayah BMKG terverifikasi.',
-                color: Color(0xFFFFE0A6),
+                color: tokens.warningText,
               )
             else if (locationError != null)
               _InlineRetry(message: locationError!, onPressed: onRetryLocation)
             else if (selectedArea == null)
-              const _FeedMessage(
+              _FeedMessage(
                 text: 'Mencari prakiraan untuk lokasi Anda…',
-                color: Color(0xFFD7E0EA),
+                color: tokens.textSecondary,
               ),
             if (selectedArea != null) ...[
               const SizedBox(height: 12),
               if (forecastLoading)
-                const Center(child: CircularProgressIndicator())
+                const Center(child: LoadingSkeleton())
               else if (forecastError != null)
                 _InlineRetry(
                   message: 'Prakiraan belum dapat dimuat dari cache server.',
                   onPressed: onRetryForecast,
                 )
               else if (forecastData == null)
-                const _FeedMessage(
+                _FeedMessage(
                   text: 'Prakiraan belum tersedia. Data akan tampil setelah sinkronisasi server berhasil.',
-                  color: Color(0xFFD7E0EA),
+                  color: tokens.textSecondary,
                 )
               else if (forecastData.status == 'belum_tersedia')
-                const _FeedMessage(
+                _FeedMessage(
                   text: 'Belum ada prakiraan tersimpan untuk wilayah ini.',
-                  color: Color(0xFFD7E0EA),
+                  color: tokens.textSecondary,
                 )
               else ...[
                 if (forecastData.isStale || forecastData.status == 'data_lama')
-                  const _FeedMessage(
+                  _FeedMessage(
                     text: 'Data prakiraan terakhir sudah lama. Periksa waktu pembaruan sebelum menggunakannya.',
-                    color: Color(0xFFFFE0A6),
+                    color: tokens.warningText,
                   ),
                 if (forecastData.intervals.isEmpty)
-                  const _FeedMessage(
+                  _FeedMessage(
                     text: 'Tidak ada waktu prakiraan mendatang pada data tersimpan.',
-                    color: Color(0xFFD7E0EA),
+                    color: tokens.textSecondary,
                   )
                 else ...[
                   for (final interval in forecastData.intervals.take(8))
@@ -881,8 +899,8 @@ class _WeatherForecastPanel extends StatelessWidget {
                   if (forecastData.analysisAt != null)
                     Text(
                       'Data dibuat ${_formatTime(forecastData.analysisAt!)} · Sumber: BMKG',
-                      style: const TextStyle(
-                        color: Color(0xFFD7E0EA),
+                      style: TextStyle(
+                        color: tokens.textMuted,
                         fontSize: 11,
                       ),
                     ),
@@ -903,6 +921,7 @@ class _WeatherIntervalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     final facts = <String>[];
     if (interval.temperature != null) {
       facts.add('${interval.temperature!.round()} °C');
@@ -917,12 +936,13 @@ class _WeatherIntervalCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 7),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
       decoration: BoxDecoration(
-        color: const Color(0xFF174A7D),
+        color: tokens.surfaceRaised,
         borderRadius: BorderRadius.circular(RanahRadii.sm),
+        border: Border.all(color: tokens.line),
       ),
       child: Row(
         children: [
-          const Icon(Icons.cloud_outlined, color: Color(0xFFBBD7E7)),
+          Icon(Icons.cloud_outlined, color: tokens.accent),
           const SizedBox(width: 9),
           Expanded(
             child: Column(
@@ -930,20 +950,20 @@ class _WeatherIntervalCard extends StatelessWidget {
               children: [
                 Text(
                   _formatTime(interval.localTime),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   interval.condition,
-                  style: const TextStyle(color: Color(0xFFE0E8F1)),
+                  style: TextStyle(color: tokens.textSecondary),
                 ),
                 if (facts.isNotEmpty)
                   Text(
                     facts.join(' · '),
-                    style: const TextStyle(
-                      color: Color(0xFFD7E0EA),
+                    style: TextStyle(
+                      color: tokens.textMuted,
                       fontSize: 12,
                     ),
                   ),
@@ -963,18 +983,21 @@ class _InlineRetry extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Text(message, style: const TextStyle(color: Color(0xFFFFE0A6))),
-      ),
-      TextButton(
-        style: TextButton.styleFrom(foregroundColor: RanahPalette.highlight),
-        onPressed: onPressed,
-        child: const Text('Coba lagi'),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(message, style: TextStyle(color: tokens.warningText)),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: tokens.accent),
+          onPressed: onPressed,
+          child: const Text('Coba lagi'),
+        ),
+      ],
+    );
+  }
 }
 
 class _FeedMessage extends StatelessWidget {
@@ -989,37 +1012,45 @@ class _FeedMessage extends StatelessWidget {
 }
 
 class _FeedError extends StatelessWidget {
-  const _FeedError({required this.error, required this.onRetry});
+  const _FeedError({required this.onRetry});
 
-  final Object error;
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: const Color(0xFF542B3A),
-      borderRadius: BorderRadius.circular(RanahRadii.sm),
-      border: Border.all(color: const Color(0xFFFF9B9B)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Notifikasi BMKG belum dapat dimuat.',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: RanahSpacing.sm),
-        Text('$error', style: const TextStyle(color: Colors.white)),
-        const SizedBox(height: RanahSpacing.md),
-        FilledButton.icon(
-          onPressed: onRetry,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Coba lagi'),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(RanahRadii.sm),
+        border: Border.all(color: tokens.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Notifikasi BMKG belum dapat dimuat.',
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: RanahSpacing.sm),
+          Text(
+            'Periksa koneksi lalu coba lagi.',
+            style: TextStyle(color: tokens.textSecondary),
+          ),
+          const SizedBox(height: RanahSpacing.md),
+          FilledButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Coba lagi'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _EmptyFeed extends StatelessWidget {
@@ -1031,28 +1062,31 @@ class _EmptyFeed extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(
-      color: RanahPalette.deep,
-      border: Border.all(color: RanahPalette.line),
-      borderRadius: BorderRadius.circular(RanahRadii.sm),
-    ),
-    child: Column(
-      children: [
-        Icon(Icons.notifications_none, size: 34, color: RanahPalette.highlight),
-        SizedBox(height: RanahSpacing.sm),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: RanahPalette.text,
-            fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        border: Border.all(color: tokens.line),
+        borderRadius: BorderRadius.circular(RanahRadii.sm),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.notifications_none, size: 34, color: tokens.accent),
+          const SizedBox(height: RanahSpacing.sm),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 String _formatTime(DateTime value) {

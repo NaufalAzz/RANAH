@@ -6,21 +6,29 @@ import '../models/news_item.dart';
 import '../theme/app_theme.dart';
 
 class NewsArtwork extends StatelessWidget {
-  const NewsArtwork({required this.item, this.featured = false, super.key});
+  const NewsArtwork({
+    required this.item,
+    this.featured = false,
+    this.height,
+    this.borderRadius,
+    super.key,
+  });
 
   final NewsItem item;
   final bool featured;
+  final double? height;
+  final BorderRadius? borderRadius;
 
   @override
   Widget build(BuildContext context) {
     final imageUrl = item.imageUrl;
-    final radius = BorderRadius.circular(
-      featured ? AppRadii.image : AppRadii.control,
-    );
+    final radius =
+        borderRadius ??
+        BorderRadius.circular(featured ? AppRadii.image : AppRadii.control);
 
     final cover = RanahNewsCover(category: item.category);
     return Container(
-      height: featured ? 188 : 86,
+      height: height ?? (featured ? 188 : 86),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(borderRadius: radius),
       child: imageUrl == null
