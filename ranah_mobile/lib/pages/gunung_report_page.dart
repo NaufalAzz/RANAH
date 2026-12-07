@@ -123,7 +123,7 @@ class _GunungReportPageState extends State<GunungReportPage> {
           DecoratedBox(decoration: AppBackground.decoration),
           const ColoredBox(color: Color(0x66091C30)),
           if (_isLoading)
-            const Center(child: CircularProgressIndicator())
+            const Center(child: LoadingSkeleton())
           else if (_data == null)
             _ReportState(
               icon: Icons.cloud_off_outlined,

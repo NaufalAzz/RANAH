@@ -1141,75 +1141,90 @@ class _InteractiveMobileMap extends StatelessWidget {
                       ),
                     ],
                   ),
-                MarkerLayer(
-                  markers: [
-                    // Reported level only; no KRB overlay.
-                    for (final volcano in volcanoReferences.values)
-                      Marker(
-                        point: LatLng(volcano.latitude, volcano.longitude),
-                        width: 32,
-                        height: 32,
-                        child: Tooltip(
-                          key: ValueKey(
-                            'overview-volcano-${normalizeVolcanoName(volcano.name)}',
-                          ),
-                          message:
-                              'Gunung ${volcano.name} · ${statuses[normalizeVolcanoName(volcano.name)] ?? 'Status belum tersedia'}',
-                          triggerMode: TooltipTriggerMode.manual,
-                          child: Semantics(
-                            label: 'Gunung ${volcano.name}',
-                            button: true,
-                            image: true,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => onVolcanoTap(volcano),
-                              child: Icon(
-                                Icons.terrain,
-                                color: eruptionActivityColor(
-                                  statuses[normalizeVolcanoName(volcano.name)],
+                Builder(
+                  builder: (context) {
+                    final size =
+                        (46 * (1 + (MapCamera.of(context).zoom - 4) * .1))
+                            .clamp(46.0, 96.0);
+                    return MarkerLayer(
+                      markers: [
+                        // Reported level only; no KRB overlay.
+                        for (final volcano in volcanoReferences.values)
+                          Marker(
+                            point: LatLng(volcano.latitude, volcano.longitude),
+                            width: size + 6,
+                            height: size + 10,
+                            child: Tooltip(
+                              key: ValueKey(
+                                'overview-volcano-${normalizeVolcanoName(volcano.name)}',
+                              ),
+                              message:
+                                  'Gunung ${volcano.name} · ${statuses[normalizeVolcanoName(volcano.name)] ?? 'Status belum tersedia'}',
+                              triggerMode: TooltipTriggerMode.manual,
+                              child: Semantics(
+                                label: 'Gunung ${volcano.name}',
+                                button: true,
+                                image: true,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => onVolcanoTap(volcano),
+                                  child: Icon(
+                                    Icons.terrain,
+                                    color: eruptionActivityColor(
+                                      statuses[normalizeVolcanoName(
+                                        volcano.name,
+                                      )],
+                                    ),
+                                    size: size,
+                                    shadows: const [
+                                      Shadow(
+                                        color: Colors.white,
+                                        blurRadius: 3,
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                size: 18,
-                                shadows: const [
-                                  Shadow(color: Colors.white, blurRadius: 3),
-                                ],
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                    for (final feature in points)
-                      Marker(
-                        point: feature.point!,
-                        width: 48,
-                        height: 56,
-                        child: Semantics(
-                          button: true,
-                          label:
-                              '${feature.name ?? 'Titik referensi'}, ${feature.status}',
-                          child: GestureDetector(
-                            onTap: () => onSelectDestination(feature),
-                            child: Icon(
-                              Icons.location_on,
-                              color: selectedDestinationId == feature.id
-                                  ? const Color(0xFFFFD166)
-                                  : const Color(0xFF59D1D4),
-                              size: 42,
+                        for (final feature in points)
+                          Marker(
+                            point: feature.point!,
+                            width: 48,
+                            height: 56,
+                            child: Semantics(
+                              button: true,
+                              label:
+                                  '${feature.name ?? 'Titik referensi'}, ${feature.status}',
+                              child: GestureDetector(
+                                onTap: () => onSelectDestination(feature),
+                                child: Icon(
+                                  Icons.location_on,
+                                  color: selectedDestinationId == feature.id
+                                      ? const Color(0xFFFFD166)
+                                      : const Color(0xFF59D1D4),
+                                  size: 42,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                    if (location != null)
-                      Marker(
-                        point: LatLng(location!.latitude, location!.longitude),
-                        width: 48,
-                        height: 56,
-                        child: const Icon(
-                          Icons.my_location,
-                          color: Color(0xFF69E3A5),
-                          size: 38,
-                        ),
-                      ),
-                  ],
+                        if (location != null)
+                          Marker(
+                            point: LatLng(
+                              location!.latitude,
+                              location!.longitude,
+                            ),
+                            width: 48,
+                            height: 56,
+                            child: const Icon(
+                              Icons.my_location,
+                              color: Color(0xFF69E3A5),
+                              size: 38,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
                 RichAttributionWidget(
                   attributions: [
@@ -1472,7 +1487,7 @@ class _LocationSummary extends StatelessWidget {
             ? locationLoading
                   ? 'Mencari lokasi perangkat...'
                   : locationError ?? 'Tekan Temukan Lokasi Saya untuk meminta posisi perangkat.'
-            : '${loading ? 'Memuat alamat...' : address?.shortLabel ?? error ?? 'Alamat belum tersedia.'}\nKoordinat ${location!.latitude.toStringAsFixed(5)}, ${location!.longitude.toStringAsFixed(5)} · akurasi ±${location!.accuracyMeters.round()} m',
+            : '${loading ? 'Memuat alamat...' : address?.shortLabel ?? error ?? 'Alamat belum tersedia.'}\nPerkiraan lokasi: ±${location!.accuracyMeters.round()} m',
         action: locationError != null || (location != null && error != null)
             ? _retryButton(onRetry)
             : null,
@@ -1655,7 +1670,7 @@ class _NearbyVolcanoPanel extends StatelessWidget {
                   : error != null
                   ? 'Daftar gunung belum dapat dimuat.'
                   : 'Belum ada data gunung untuk wilayah ini.',
-              detail: loading ? 'Memuat daftar gunung dari Laravel.' : error ?? 'Daftar akan tampil setelah provinsi lokasi berhasil dikenali.',
+              detail: loading ? 'Mohon tunggu.' : error ?? 'Daftar akan tampil setelah provinsi lokasi berhasil dikenali.',
             ),
           ],
           if (error != null)

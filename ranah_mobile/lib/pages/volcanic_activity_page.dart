@@ -166,7 +166,7 @@ class _VolcanicActivityPageState extends State<VolcanicActivityPage> {
           DecoratedBox(decoration: AppBackground.decoration),
           ColoredBox(color: const Color(0x66091C30)),
           if (_isLoading)
-            const Center(child: CircularProgressIndicator())
+            const Center(child: LoadingSkeleton())
           else if (_items.isEmpty && _syncError != null)
             _ActivityMessage(
               icon: Icons.cloud_off_outlined,

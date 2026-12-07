@@ -242,7 +242,7 @@ class _ReportState extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (loading)
-          const CircularProgressIndicator()
+          const LoadingSkeleton()
         else
           Icon(icon, size: 30, color: Colors.white70),
         const SizedBox(height: RanahSpacing.sm),

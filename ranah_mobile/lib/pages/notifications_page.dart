@@ -288,7 +288,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             result == null)
                           const Padding(
                             padding: EdgeInsets.all(28),
-                            child: Center(child: CircularProgressIndicator()),
+                            child: Center(child: LoadingSkeleton()),
                           )
                         else if (result?.error != null && result!.items.isEmpty)
                           _ErrorState(

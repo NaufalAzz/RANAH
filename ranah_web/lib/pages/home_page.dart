@@ -365,7 +365,7 @@ class _HeroCard extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (isLoading) const CircularProgressIndicator(),
+                    if (isLoading) const LoadingSkeleton(),
                     if (!isLoading)
                       Text(
                         error == null

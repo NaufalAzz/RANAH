@@ -206,6 +206,10 @@ void main() {
         find.byKey(const ValueKey('current-device-location')),
         findsOneWidget,
       );
+      final details = find.text('Detail lokasi');
+      await tester.ensureVisible(details);
+      await tester.tap(details);
+      await tester.pumpAndSettle();
       expect(find.text('Provinsi: Sumatera Barat'), findsOneWidget);
       expect(locationRequests, 1);
       expect(tester.takeException(), isNull);

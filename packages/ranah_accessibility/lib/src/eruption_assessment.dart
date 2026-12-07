@@ -105,15 +105,15 @@ EruptionAssessment assessEruptionLocation({
       kind: EruptionAssessmentKind.unknown,
       title: 'Posisi perlu diperiksa lagi',
       reason:
-          'Akurasi lokasi terlalu rendah untuk menyimpulkan apakah titik Anda beririsan dengan KRB. Perbarui lokasi atau periksa peta resmi.',
+          'Lokasi perangkat belum cukup tepat. Tekan Perbarui Lokasi untuk mencoba lagi.',
     );
   }
   if (spatialStatus == 'no_data') {
     return const EruptionAssessment(
       kind: EruptionAssessmentKind.noIntersection,
-      title: 'Tidak ditemukan irisan KRB pada titik ini',
+      title: 'Anda berada di luar zona bahaya gunung pada peta ini',
       reason:
-          'Titik lokasi tidak beririsan dengan poligon KRB pada layer BIG yang diperiksa. Cakupan dan tahun peta bisa berbeda; ini bukan jaminan bebas dampak erupsi.',
+          'Dampak erupsi bisa mencapai luar zona. Tetap ikuti arahan petugas.',
     );
   }
   if (spatialStatus != 'hasil_tersedia' || features.isEmpty) {
@@ -121,7 +121,7 @@ EruptionAssessment assessEruptionLocation({
       kind: EruptionAssessmentKind.unknown,
       title: 'Paparan erupsi belum dapat ditentukan',
       reason:
-          'Data KRB untuk titik ini belum dapat divalidasi. Jangan menyimpulkan lokasi aman; periksa peta dan arahan terbaru PVMBG/BPBD.',
+          'Belum ada informasi yang cukup untuk menilai lokasi Anda. Ikuti arahan petugas setempat.',
     );
   }
   final byName = {
@@ -134,18 +134,18 @@ EruptionAssessment assessEruptionLocation({
     if (report == null || level == null) {
       return const EruptionAssessment(
         kind: EruptionAssessmentKind.unknown,
-        title: 'KRB terdeteksi, status belum cocok',
+        title: 'Anda berada di zona bahaya pada peta',
         reason:
-            'Titik beririsan dengan KRB BIG, tetapi laporan aktivitas untuk seluruh gunung yang terkait belum dapat dicocokkan. Periksa peta dan laporan resmi.',
+            'Status gunung belum dapat dipastikan. Periksa pengumuman terbaru dari petugas.',
       );
     }
     if (report.retrievedAt != null &&
         DateTime.now().difference(report.retrievedAt!).inDays > 7) {
       return const EruptionAssessment(
         kind: EruptionAssessmentKind.unknown,
-        title: 'KRB terdeteksi, laporan aktivitas sudah lama',
+        title: 'Anda berada di zona bahaya pada peta',
         reason:
-            'Titik beririsan dengan KRB, tetapi laporan aktivitas terakhir yang tersedia lebih dari tujuh hari. Periksa status terbaru di PVMBG/BPBD sebelum mengambil keputusan.',
+            'Laporan terakhir sudah lebih dari tujuh hari. Tanyakan kondisi terbaru kepada petugas.',
       );
     }
     matches.add((feature, report, level));
@@ -154,15 +154,12 @@ EruptionAssessment assessEruptionLocation({
   final selected = matches.first;
   final feature = selected.$1;
   final guide = selected.$2;
-  final mapYear = feature.mapYear == null
-      ? 'tahun tidak tersedia'
-      : 'tahun ${feature.mapYear}';
   if (selected.$3 == 1) {
     return EruptionAssessment(
       kind: EruptionAssessmentKind.normalInKrb,
-      title: 'Aktivitas normal, lokasi berada di KRB',
+      title: 'Gunung berstatus normal, lokasi Anda tetap di zona bahaya',
       reason:
-          'Titik beririsan dengan ${feature.zone} Gunung ${guide.name} pada peta BIG $mapYear. Laporan MAGMA mencatat Level I (Normal); KRB tetap menunjukkan potensi bahaya dan larangan setempat tetap berlaku.',
+          'Gunung ${guide.name} berstatus Normal. Tetap patuhi larangan di sekitar gunung.',
       guide: guide,
       zone: feature.zone,
       mapYear: feature.mapYear,
@@ -172,7 +169,7 @@ EruptionAssessment assessEruptionLocation({
     kind: EruptionAssessmentKind.monitor,
     title: 'Perhatikan rekomendasi Gunung ${guide.name}',
     reason:
-        'Titik beririsan dengan ${feature.zone} pada peta BIG $mapYear dan laporan MAGMA mencatat ${guide.status}. Ikuti rekomendasi resmi dan arahan petugas; peta bukan penetapan jalur aman.',
+        'Lokasi Anda berada di zona bahaya Gunung ${guide.name}. Status gunung: ${guide.status}. Ikuti arahan petugas.',
     guide: guide,
     zone: feature.zone,
     mapYear: feature.mapYear,

@@ -1,3 +1,4 @@
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
@@ -42,7 +43,7 @@ class _GunungApiPageState extends State<GunungApiPage> {
         future: _futureGunung,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: LoadingSkeleton());
           }
 
           if (snapshot.hasError) {

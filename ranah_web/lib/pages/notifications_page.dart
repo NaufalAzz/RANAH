@@ -344,7 +344,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             if (_loading && feed == null && _category != 'Cuaca')
               const Padding(
                 padding: EdgeInsets.all(RanahSpacing.xxxl),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: LoadingSkeleton()),
               )
             else if (_error != null && feed == null && _category != 'Cuaca')
               Padding(
@@ -848,7 +848,7 @@ class _WeatherForecastPanel extends StatelessWidget {
             if (selectedArea != null) ...[
               const SizedBox(height: 12),
               if (forecastLoading)
-                const Center(child: CircularProgressIndicator())
+                const Center(child: LoadingSkeleton())
               else if (forecastError != null)
                 _InlineRetry(
                   message: 'Prakiraan belum dapat dimuat dari cache server.',

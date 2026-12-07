@@ -176,7 +176,7 @@ void main() {
   );
 
   testWidgets(
-    'initial map shows 69 small volcano icons without KRB or permission',
+    'initial map shows 69 zoom-scaled volcano icons without KRB or permission',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -210,7 +210,7 @@ void main() {
       expect(
         (((tooltip.child as Semantics).child as GestureDetector).child as Icon)
             .size,
-        18,
+        inInclusiveRange(46, 96),
       );
       final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
       expect(map.options.initialCameraFit, isNotNull);

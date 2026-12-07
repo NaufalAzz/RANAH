@@ -526,7 +526,7 @@ class _EmptyNewsResults extends StatelessWidget {
             if (isLoading)
               const Padding(
                 padding: EdgeInsets.only(top: 12),
-                child: LinearProgressIndicator(),
+                child: LoadingSkeleton(),
               )
             else if (loadError != null && onRetry != null)
               TextButton.icon(

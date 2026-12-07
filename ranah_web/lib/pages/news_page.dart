@@ -261,7 +261,7 @@ class _NewsPageState extends State<NewsPage> {
                   const Center(
                     child: Padding(
                       padding: EdgeInsets.all(RanahSpacing.xl),
-                      child: CircularProgressIndicator(),
+                      child: LoadingSkeleton(),
                     ),
                   )
                 else if (widget.error != null && widget.stories.isEmpty)

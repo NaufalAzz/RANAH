@@ -263,7 +263,7 @@ class _ActivityLoadState extends StatelessWidget {
     ),
     child: Column(
       children: [
-        if (loading) const CircularProgressIndicator(),
+        if (loading) const LoadingSkeleton(),
         Text(message, textAlign: TextAlign.center),
         if (onRetry != null) ...[
           const SizedBox(height: 8),

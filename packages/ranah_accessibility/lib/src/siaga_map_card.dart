@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'siaga_guide.dart';
 import 'eruption_assessment.dart';
+import 'loading_skeleton.dart';
 
 class SiagaMapCard extends StatelessWidget {
   const SiagaMapCard({
@@ -82,7 +83,7 @@ class SiagaMapCard extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             if (loading)
-              const LinearProgressIndicator(color: Color(0xFF62D2E0)),
+              const LoadingSkeleton(),
             if (error != null)
               Text(error!, style: const TextStyle(color: Color(0xFFFFD166))),
             if (assessment != null) ...[
@@ -127,7 +128,7 @@ class SiagaMapCard extends StatelessWidget {
               label: Text(
                 showRecommendation
                     ? 'Buka Panduan Siaga Lengkap'
-                    : 'Lihat Alasan dan Data',
+                    : 'Lihat penjelasan',
               ),
             ),
           ],

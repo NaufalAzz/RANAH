@@ -1,3 +1,4 @@
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -233,7 +234,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoadingSkeleton), findsOneWidget);
     expect(find.textContaining('Contoh Berita:'), findsNothing);
 
     await tester.pumpWidget(

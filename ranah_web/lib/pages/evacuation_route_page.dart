@@ -1,3 +1,4 @@
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -120,7 +121,7 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
             if (_loading)
               const _StatusCard(
                 child: Center(
-                  child: CircularProgressIndicator(color: Colors.white),
+                  child: LoadingSkeleton(),
                 ),
               )
             else if (_error != null)

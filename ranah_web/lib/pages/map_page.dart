@@ -1239,98 +1239,109 @@ class _InteractiveMap extends StatelessWidget {
                     ),
                   ],
                 ),
-              MarkerLayer(
-                markers: [
-                  // Markers show reported activity level; no KRB overlay.
-                  for (final volcano in volcanoReferences.values)
-                    Marker(
-                      point: LatLng(volcano.latitude, volcano.longitude),
-                      width: 32,
-                      height: 32,
-                      child: Tooltip(
-                        key: ValueKey(
-                          'overview-volcano-${normalizeVolcanoName(volcano.name)}',
-                        ),
-                        message:
-                            'Gunung ${volcano.name} · ${statuses[normalizeVolcanoName(volcano.name)] ?? 'Status belum tersedia'}',
-                        triggerMode: TooltipTriggerMode.manual,
-                        child: Semantics(
-                          label: 'Gunung ${volcano.name}',
-                          button: true,
-                          image: true,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => onVolcanoTap(volcano),
-                            child: Icon(
-                              Icons.terrain,
-                              color: eruptionActivityColor(
-                                statuses[normalizeVolcanoName(volcano.name)],
+              Builder(
+                builder: (context) {
+                  final size =
+                      (46 * (1 + (MapCamera.of(context).zoom - 4) * .1)).clamp(
+                        46.0,
+                        96.0,
+                      );
+                  return MarkerLayer(
+                    markers: [
+                      // Markers show reported activity level; no KRB overlay.
+                      for (final volcano in volcanoReferences.values)
+                        Marker(
+                          point: LatLng(volcano.latitude, volcano.longitude),
+                          width: size + 6,
+                          height: size + 10,
+                          child: Tooltip(
+                            key: ValueKey(
+                              'overview-volcano-${normalizeVolcanoName(volcano.name)}',
+                            ),
+                            message:
+                                'Gunung ${volcano.name} · ${statuses[normalizeVolcanoName(volcano.name)] ?? 'Status belum tersedia'}',
+                            triggerMode: TooltipTriggerMode.manual,
+                            child: Semantics(
+                              label: 'Gunung ${volcano.name}',
+                              button: true,
+                              image: true,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => onVolcanoTap(volcano),
+                                child: Icon(
+                                  Icons.terrain,
+                                  color: eruptionActivityColor(
+                                    statuses[normalizeVolcanoName(
+                                      volcano.name,
+                                    )],
+                                  ),
+                                  size: size,
+                                  shadows: const [
+                                    Shadow(color: Colors.white, blurRadius: 3),
+                                  ],
+                                ),
                               ),
-                              size: 18,
-                              shadows: const [
-                                Shadow(color: Colors.white, blurRadius: 3),
-                              ],
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  for (final feature in osmFeatures)
-                    Marker(
-                      point: feature.displayPosition,
-                      width: 54,
-                      height: 58,
-                      child: Semantics(
-                        button: true,
-                        label:
-                            '${feature.name ?? 'Objek OSM'}, ${feature.geometryType}, belum diverifikasi',
-                        child: GestureDetector(
-                          onTap: () => onFeatureTap(feature),
-                          child: Icon(
-                            feature.geometryType == 'Point'
-                                ? Icons.location_on
-                                : Icons.crop_square_rounded,
-                            key: ValueKey('map-osm-feature-${feature.id}'),
-                            color: feature.id == selectedFeatureId
-                                ? const Color(0xFFFFD166)
-                                : const Color(0xFF62D2E0),
-                            size: 40,
-                            shadows: const [
-                              Shadow(
-                                color: Colors.black54,
-                                blurRadius: 4,
-                                offset: Offset(0, 2),
+                      for (final feature in osmFeatures)
+                        Marker(
+                          point: feature.displayPosition,
+                          width: 54,
+                          height: 58,
+                          child: Semantics(
+                            button: true,
+                            label:
+                                '${feature.name ?? 'Objek OSM'}, ${feature.geometryType}, belum diverifikasi',
+                            child: GestureDetector(
+                              onTap: () => onFeatureTap(feature),
+                              child: Icon(
+                                feature.geometryType == 'Point'
+                                    ? Icons.location_on
+                                    : Icons.crop_square_rounded,
+                                key: ValueKey('map-osm-feature-${feature.id}'),
+                                color: feature.id == selectedFeatureId
+                                    ? const Color(0xFFFFD166)
+                                    : const Color(0xFF62D2E0),
+                                size: 40,
+                                shadows: const [
+                                  Shadow(
+                                    color: Colors.black54,
+                                    blurRadius: 4,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  if (location != null)
-                    Marker(
-                      point: center,
-                      width: 48,
-                      height: 56,
-                      child: IgnorePointer(
-                        child: Semantics(
-                          label: 'Lokasi perangkat saat ini',
-                          child: const Icon(
-                            Icons.location_pin,
-                            key: ValueKey('device-location-marker'),
-                            color: Color(0xFFFF3941),
-                            size: 44,
-                            shadows: [
-                              Shadow(
-                                color: Colors.black54,
-                                blurRadius: 4,
-                                offset: Offset(0, 2),
+                      if (location != null)
+                        Marker(
+                          point: center,
+                          width: 48,
+                          height: 56,
+                          child: IgnorePointer(
+                            child: Semantics(
+                              label: 'Lokasi perangkat saat ini',
+                              child: const Icon(
+                                Icons.location_pin,
+                                key: ValueKey('device-location-marker'),
+                                color: Color(0xFFFF3941),
+                                size: 44,
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.black54,
+                                    blurRadius: 4,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                ],
+                    ],
+                  );
+                },
               ),
               if (tilesEnabled)
                 const RichAttributionWidget(
@@ -1545,7 +1556,7 @@ class _RouteSimulationPanel extends StatelessWidget {
             const LinearProgressIndicator(),
             const SizedBox(height: 5),
             const Text(
-              'Meminta rute pejalan kaki ke Laravel...',
+              'Mencari rute jalan kaki…',
               style: TextStyle(color: Color(0xFFD1DCE9), fontSize: 12),
             ),
           ],
@@ -1867,18 +1878,6 @@ class _CurrentLocationCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    for (final detail in addressDetails)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          '${detail.$1}: ${detail.$2}',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            height: 1.4,
-                            color: Color(0xFFE2EAF2),
-                          ),
-                        ),
-                      ),
                     if (loading && primary != null)
                       const Padding(
                         padding: EdgeInsets.only(top: 4),
@@ -1920,15 +1919,6 @@ class _CurrentLocationCard extends StatelessWidget {
           ),
           const Divider(color: Color(0x557FA4C2), height: 14),
           Text(
-            'Koordinat: ${location.latitude.toStringAsFixed(6)}, ${location.longitude.toStringAsFixed(6)}',
-            key: const ValueKey('device-location-coordinates'),
-            style: const TextStyle(
-              fontSize: 13,
-              height: 1.45,
-              color: Color(0xFFD1DCE9),
-            ),
-          ),
-          Text(
             accuracy == null
                 ? 'Akurasi perangkat: tidak tersedia'
                 : 'Akurasi perangkat: sekitar ±${accuracy.round()} meter${lowAccuracy ? ' · akurasi rendah' : ''}',
@@ -1940,32 +1930,62 @@ class _CurrentLocationCard extends StatelessWidget {
                   : const Color(0xFFD1DCE9),
             ),
           ),
-          Text(
-            'Lokasi diukur: ${location.measuredAt == null ? 'waktu tidak tersedia' : _formatDate(location.measuredAt!)}',
-            style: const TextStyle(
-              fontSize: 12,
-              height: 1.4,
-              color: Color(0xFFC7D2E0),
+          Material(
+            color: Colors.transparent,
+            child: ExpansionTile(
+              title: const Text('Detail lokasi'),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final detail in addressDetails)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '${detail.$1}: ${detail.$2}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.4,
+                        color: Color(0xFFE2EAF2),
+                      ),
+                    ),
+                  ),
+                Text(
+                  'Koordinat: ${location.latitude.toStringAsFixed(6)}, ${location.longitude.toStringAsFixed(6)}',
+                  key: const ValueKey('device-location-coordinates'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.45,
+                    color: Color(0xFFD1DCE9),
+                  ),
+                ),
+                Text(
+                  'Lokasi diukur: ${location.measuredAt == null ? 'waktu tidak tersedia' : _formatDate(location.measuredAt!)}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: Color(0xFFC7D2E0),
+                  ),
+                ),
+                if (area?.source != null && area!.source!.trim().isNotEmpty)
+                  Text(
+                    'Sumber alamat: ${area!.source}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: Color(0xFFC7D2E0),
+                    ),
+                  ),
+                if (area?.retrievedAt != null)
+                  Text(
+                    'Alamat diperbarui: ${_formatDate(area!.retrievedAt!)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: Color(0xFFC7D2E0),
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (area?.source != null && area!.source!.trim().isNotEmpty)
-            Text(
-              'Sumber alamat: ${area!.source}',
-              style: const TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: Color(0xFFC7D2E0),
-              ),
-            ),
-          if (area?.retrievedAt != null)
-            Text(
-              'Alamat diperbarui: ${_formatDate(area!.retrievedAt!)}',
-              style: const TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: Color(0xFFC7D2E0),
-              ),
-            ),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
@@ -1987,7 +2007,7 @@ class _CurrentLocationCard extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.only(top: 4),
             child: Text(
-              'Alamat adalah perkiraan dari Nominatim, bukan alamat bangunan yang dijamin tepat. © OpenStreetMap contributors · ODbL',
+              'Alamat perkiraan · © OpenStreetMap contributors · ODbL',
               style: TextStyle(
                 fontSize: 12,
                 height: 1.4,
@@ -2123,12 +2143,7 @@ class _NearbyVolcanoList extends StatelessWidget {
       );
     }
     if (isLoading && records.isEmpty) {
-      return const _UnavailableCard(
-        icon: Icons.hourglass_top,
-        title: 'Memuat daftar gunung dari Laravel...',
-        description:
-            'Data aktivitas akan ditampilkan setelah respons API tersedia.',
-      );
+      return const LoadingSkeleton();
     }
     if (error != null && records.isEmpty) {
       return _UnavailableCard(
