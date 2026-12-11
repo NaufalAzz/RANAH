@@ -4,17 +4,26 @@ import 'contact_repository.dart';
 import 'device_contact_picker.dart';
 import 'phone_actions.dart';
 import 'phone_number.dart';
+import 'contact_privacy_settings.dart';
+import 'ranah_theme_system.dart';
 
 class ContactManagement extends StatefulWidget {
   const ContactManagement({
     required this.repository,
     this.builtInBuilder,
     this.dialer,
+    this.onOpenPrivacy,
     super.key,
   });
   final ContactRepository repository;
-  final Widget Function(BuildContext, RanahContact)? builtInBuilder;
+  final Widget Function(
+    BuildContext,
+    RanahContact,
+    Widget Function(Widget number) numberGroup,
+  )?
+  builtInBuilder;
   final Future<void> Function(String)? dialer;
+  final VoidCallback? onOpenPrivacy;
   @override
   State<ContactManagement> createState() => _ContactManagementState();
 }
@@ -23,55 +32,166 @@ class _ContactManagementState extends State<ContactManagement> {
   String _query = '';
   ContactCategory? _category;
   bool _favorites = false;
+  final _searchController = TextEditingController();
   @override
   void initState() {
     super.initState();
     widget.repository.load();
+    widget.repository.addListener(_privacyChanged);
+  }
+
+  void _privacyChanged() {
+    if (mounted && widget.repository.restricted) {
+      _searchController.clear();
+      setState(() {
+        _query = '';
+        _category = null;
+        _favorites = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.repository.removeListener(_privacyChanged);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _feedback(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _run(Future<void> Function() action) async {
     try {
       await action();
     } catch (_) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Perubahan kontak tidak dapat disimpan. Coba lagi.'),
-          ),
-        );
+      _feedback('Perubahan kontak tidak dapat disimpan. Coba lagi.');
     }
   }
+
+  RanahContact? _currentContact(RanahContact contact) => widget
+      .repository
+      .contacts
+      .where(
+        (current) =>
+            current.id == contact.id &&
+            current.name == contact.name &&
+            current.numbers.length == contact.numbers.length &&
+            current.numbers.every(contact.numbers.contains),
+      )
+      .firstOrNull;
+
+  Future<void> _toggleFavorite(RanahContact contact) async {
+    if (widget.repository.restricted || _currentContact(contact) == null)
+      return;
+    await _run(() async {
+      await widget.repository.toggleFavorite(contact.id);
+      if (widget.repository.restricted) return;
+      if (_currentContact(contact) case final current?) {
+        _feedback(
+          current.favorite
+              ? 'Ditambahkan ke favorit.'
+              : 'Dihapus dari favorit.',
+        );
+      }
+    });
+  }
+
+  Future<void> _copyNumber(RanahContact contact) async {
+    if ((!contact.builtIn && widget.repository.restricted) ||
+        _currentContact(contact) == null) {
+      return;
+    }
+    try {
+      await Clipboard.setData(ClipboardData(text: contact.numbers.join('\n')));
+      _feedback('Nomor disalin.');
+    } catch (_) {
+      _feedback('Nomor tidak dapat disalin. Coba lagi.');
+    }
+  }
+
+  Widget _numberGroup(RanahContact contact, Widget number) => Builder(
+    builder: (context) {
+      final tokens = context.ranah;
+      return Material(
+        color: tokens.surfaceSubtle,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          child: Wrap(
+            spacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              number,
+              _ContactNumberAction(
+                icon: contact.favorite ? Icons.star : Icons.star_border,
+                color: contact.favorite
+                    ? tokens.accentWarm
+                    : tokens.textSecondary,
+                tooltip: widget.repository.restricted
+                    ? 'Buka perlindungan kontak untuk mengubah favorit'
+                    : contact.favorite
+                    ? 'Hapus favorit ${contact.name}'
+                    : 'Favoritkan ${contact.name}',
+                onPressed: widget.repository.restricted
+                    ? null
+                    : () => _toggleFavorite(contact),
+              ),
+              if (contact.numbers.isNotEmpty &&
+                  (!contact.builtIn || contact.verified))
+                _ContactNumberAction(
+                  icon: Icons.copy_rounded,
+                  tooltip: 'Salin nomor ${contact.name}',
+                  onPressed: () => _copyNumber(contact),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 
   Future<void> _edit(
     BuildContext themedContext, [
     RanahContact? contact,
   ]) async {
+    if (widget.repository.restricted) return;
     await showDialog<void>(
       context: themedContext,
       barrierDismissible: false,
-      builder: (_) =>
-          _ContactEditor(contact: contact, onSave: widget.repository.save),
+      builder: (_) => ContactAccessGuard(
+        repository: widget.repository,
+        child: _ContactEditor(contact: contact, onSave: widget.repository.save),
+      ),
     );
   }
 
   Future<void> _delete(BuildContext themedContext, RanahContact contact) async {
+    if (widget.repository.restricted) return;
     final approved = await showDialog<bool>(
       context: themedContext,
-      builder: (context) => AlertDialog(
-        title: Text('Hapus ${contact.name}?'),
-        content: const Text(
-          'Kontak tambahan ini akan dihapus dari penyimpanan lokal.',
+      builder: (context) => ContactAccessGuard(
+        repository: widget.repository,
+        child: AlertDialog(
+          title: Text('Hapus ${contact.name}?'),
+          content: const Text(
+            'Kontak tambahan ini akan dihapus dari penyimpanan lokal.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Hapus'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Hapus'),
-          ),
-        ],
       ),
     );
     if (approved == true)
@@ -79,278 +199,332 @@ class _ContactManagementState extends State<ContactManagement> {
   }
 
   @override
-  Widget build(BuildContext context) => Theme(
-    data: Theme.of(context).copyWith(
-      textTheme: Theme.of(
-        context,
-      ).textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white),
-      dialogTheme: const DialogThemeData(
-        backgroundColor: Color(0xFF163F60),
-        titleTextStyle: TextStyle(
-          color: Colors.white,
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Theme(
+      data: Theme.of(context).copyWith(
+        textTheme: Theme.of(context).textTheme.apply(
+          bodyColor: tokens.textPrimary,
+          displayColor: tokens.textPrimary,
         ),
-        contentTextStyle: TextStyle(color: Colors.white, fontSize: 16),
-      ),
-      inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
-        labelStyle: const TextStyle(color: Color(0xFFD1D9E2)),
-        floatingLabelStyle: const TextStyle(color: Color(0xFF8DE5EC)),
-        helperStyle: const TextStyle(color: Color(0xFFD1D9E2)),
-        errorStyle: const TextStyle(color: Color(0xFFFFBAC2)),
-        enabledBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFF7392AA)),
-        ),
-        focusedBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFF8DE5EC), width: 2),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF8DE5EC),
-          foregroundColor: const Color(0xFF0C2B45),
-          minimumSize: const Size(48, 48),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: const Color(0xFF8DE5EC)),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFF8DE5EC),
-          side: const BorderSide(color: Color(0xFF7392AA)),
-        ),
-      ),
-      iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(foregroundColor: Colors.white),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: const Color(0xFF163F60),
-        selectedColor: const Color(0xFF8DE5EC),
-        checkmarkColor: const Color(0xFF0C2B45),
-        side: const BorderSide(color: Color(0xFF7392AA)),
-        labelStyle: WidgetStateTextStyle.resolveWith(
-          (states) => TextStyle(
-            color: states.contains(WidgetState.selected)
-                ? const Color(0xFF0C2B45)
-                : Colors.white,
+        dialogTheme: DialogThemeData(
+          backgroundColor: tokens.surface,
+          titleTextStyle: TextStyle(
+            color: tokens.textPrimary,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+          contentTextStyle: TextStyle(
+            color: tokens.textSecondary,
+            fontSize: 16,
           ),
         ),
+        inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
+          labelStyle: TextStyle(color: tokens.textSecondary),
+          floatingLabelStyle: TextStyle(color: tokens.accent),
+          helperStyle: TextStyle(color: tokens.textMuted),
+          errorStyle: TextStyle(color: tokens.eruptionText),
+          enabledBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: tokens.lineStrong),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: tokens.accent, width: 1.5),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: tokens.accent,
+            foregroundColor: tokens.onAccent,
+            minimumSize: const Size(48, 48),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: tokens.accent),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: tokens.textPrimary,
+            side: BorderSide(color: tokens.lineStrong),
+          ),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: IconButton.styleFrom(foregroundColor: tokens.textPrimary),
+        ),
+        chipTheme: ChipThemeData(
+          backgroundColor: tokens.surface,
+          selectedColor: tokens.accent,
+          checkmarkColor: tokens.onAccent,
+          side: BorderSide(color: tokens.line),
+          labelStyle: TextStyle(color: tokens.textPrimary),
+        ),
+        colorScheme: Theme.of(context).colorScheme.copyWith(
+          primary: tokens.accent,
+          onPrimary: tokens.onAccent,
+          surface: tokens.surface,
+          onSurface: tokens.textPrimary,
+        ),
       ),
-      colorScheme: const ColorScheme.dark(
-        primary: Color(0xFF8DE5EC),
-        onPrimary: Color(0xFF0C2B45),
-        surface: Color(0xFF163F60),
-        onSurface: Colors.white,
-      ),
-    ),
-    child: Builder(
-      builder: (context) => AnimatedBuilder(
-        animation: widget.repository,
-        builder: (context, _) {
-          final contacts = widget.repository
-              .search(_query)
-              .where(
-                (c) =>
-                    (_category == null || c.category == _category) &&
-                    (!_favorites || c.favorite),
-              )
-              .toList();
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Kontak tambahan disimpan di perangkat atau browser ini. Tidak dikirim ke server.',
-                style: TextStyle(color: Color(0xFFD1D9E2), height: 1.4),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('contact-search'),
-                onChanged: (value) => setState(() => _query = value),
-                decoration: const InputDecoration(
-                  labelText: 'Cari nama, alias, atau nomor',
-                  prefixIcon: Icon(Icons.search),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  ChoiceChip(
-                    label: Text(
-                      'Semua',
-                      style: TextStyle(
-                        color: _category == null
-                            ? const Color(0xFF0C2B45)
-                            : Colors.white,
+      child: Builder(
+        builder: (context) => AnimatedBuilder(
+          animation: widget.repository,
+          builder: (context, _) {
+            final contacts = widget.repository
+                .search(_query)
+                .where(
+                  (c) =>
+                      (_category == null || c.category == _category) &&
+                      (!_favorites || c.favorite),
+                )
+                .toList();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  spacing: 8,
+                  children: [
+                    Flexible(
+                      child: OutlinedButton(
+                        key: const ValueKey('contact-add'),
+                        onPressed: widget.repository.restricted
+                            ? null
+                            : () => _edit(context),
+                        child: const Text('Tambah kontak'),
                       ),
                     ),
-                    selected: _category == null,
-                    onSelected: (_) => setState(() => _category = null),
-                  ),
-                  for (final category in ContactCategory.values)
-                    ChoiceChip(
-                      label: Text(
-                        category.label,
-                        style: TextStyle(
-                          color: _category == category
-                              ? const Color(0xFF0C2B45)
-                              : Colors.white,
-                        ),
-                      ),
-                      selected: _category == category,
-                      onSelected: (_) => setState(() => _category = category),
+                    Expanded(
+                      child: widget.repository.restricted
+                          ? TextButton(
+                              onPressed: () => _run(widget.repository.unlock),
+                              child: const Text('Buka perlindungan kontak'),
+                            )
+                          : Text(
+                              'Kontak tambahan hanya disimpan di perangkat ini.',
+                              style: TextStyle(
+                                color: tokens.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
                     ),
-                  FilterChip(
-                    label: Text(
-                      'Favorit',
-                      style: TextStyle(
-                        color: _favorites
-                            ? const Color(0xFF0C2B45)
-                            : Colors.white,
+                    if (widget.onOpenPrivacy != null)
+                      _ContactNumberAction(
+                        icon: Icons.privacy_tip_outlined,
+                        tooltip: 'Privasi kontak',
+                        onPressed: widget.onOpenPrivacy,
                       ),
-                    ),
-                    selected: _favorites,
-                    onSelected: (value) => setState(() => _favorites = value),
-                  ),
-                  OutlinedButton.icon(
-                    key: const ValueKey('contact-add'),
-                    onPressed: () => _edit(context),
-                    icon: const Icon(Icons.person_add_alt),
-                    label: const Text('Tambah kontak'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (widget.repository.error != null)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    widget.repository.error!,
-                    style: const TextStyle(color: Color(0xFFFFBAC2)),
+                  ],
+                ),
+
+                const SizedBox(height: 8),
+                TextField(
+                  key: const ValueKey('contact-search'),
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _query = value),
+                  decoration: const InputDecoration(
+                    labelText: 'Cari nama, alias, atau nomor',
+                    prefixIcon: Icon(Icons.search),
                   ),
                 ),
-              if (!widget.repository.loaded && widget.repository.error == null)
-                const Text('Memuat kontak tersimpan…'),
-              if (contacts.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'Kontak tidak ditemukan. Coba nama lain atau tambahkan kontak.',
-                  ),
-                ),
-              for (final contact in contacts)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  key: const ValueKey('contact-filters'),
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    spacing: 8,
                     children: [
-                      if (contact.builtIn && widget.builtInBuilder != null)
-                        widget.builtInBuilder!(context, contact)
-                      else
-                        Material(
-                          color: const Color(0xFF163F60),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  contact.name,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  '${contact.category.label}${contact.region.isEmpty ? '' : ' · ${contact.region}'}',
-                                  style: const TextStyle(
-                                    color: Color(0xFFD1D9E2),
-                                  ),
-                                ),
-                                Text(
-                                  contact.numbers.join(' / '),
-                                  style: const TextStyle(color: Colors.white),
-                                ),
-                                if (contact.aliases.isNotEmpty)
-                                  Text('Alias: ${contact.aliases.join(', ')}'),
-                                Text(
-                                  contact.builtIn && contact.verified
-                                      ? contact.source
-                                      : 'Ditambahkan pengguna · bukan layanan resmi terverifikasi',
-                                ),
-                                TextButton.icon(
-                                  onPressed: () => confirmContactDial(
-                                    context,
-                                    name: contact.name,
-                                    numbers: contact.numbers,
-                                    source: contact.source,
-                                    dialer: widget.dialer,
-                                  ),
-                                  icon: const Icon(Icons.phone),
-                                  label: const Text('Telepon'),
-                                ),
-                              ],
-                            ),
-                          ),
+                      ChoiceChip(
+                        label: const Text('Semua'),
+                        labelStyle: TextStyle(
+                          color: _category == null
+                              ? tokens.onAccent
+                              : tokens.textPrimary,
                         ),
-                      Wrap(
-                        spacing: 4,
-                        children: [
-                          IconButton(
-                            tooltip: contact.favorite
-                                ? 'Hapus favorit ${contact.name}'
-                                : 'Favoritkan ${contact.name}',
-                            onPressed: () => _run(
-                              () =>
-                                  widget.repository.toggleFavorite(contact.id),
-                            ),
-                            icon: Icon(
-                              contact.favorite ? Icons.star : Icons.star_border,
-                            ),
+                        selected: _category == null,
+                        onSelected: (_) => setState(() => _category = null),
+                      ),
+                      for (final category in ContactCategory.values)
+                        ChoiceChip(
+                          label: Text(category.label),
+                          labelStyle: TextStyle(
+                            color: _category == category
+                                ? tokens.onAccent
+                                : tokens.textPrimary,
                           ),
-                          IconButton(
-                            tooltip: 'Salin nomor ${contact.name}',
-                            onPressed: () async {
-                              await Clipboard.setData(
-                                ClipboardData(text: contact.numbers.join('\n')),
-                              );
-                              if (context.mounted)
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Nomor disalin.'),
-                                  ),
-                                );
-                            },
-                            icon: const Icon(Icons.copy),
-                          ),
-                          if (!contact.builtIn) ...[
-                            IconButton(
-                              tooltip: 'Edit ${contact.name}',
-                              onPressed: () => _edit(context, contact),
-                              icon: const Icon(Icons.edit_outlined),
-                            ),
-                            IconButton(
-                              tooltip: 'Hapus ${contact.name}',
-                              onPressed: () => _delete(context, contact),
-                              icon: const Icon(Icons.delete_outline),
-                            ),
-                          ],
-                        ],
+                          selected: _category == category,
+                          onSelected: (_) =>
+                              setState(() => _category = category),
+                        ),
+                      FilterChip(
+                        label: const Text('Favorit'),
+                        labelStyle: TextStyle(
+                          color: _favorites
+                              ? tokens.onAccent
+                              : tokens.textPrimary,
+                        ),
+                        selected: _favorites,
+                        onSelected: (value) =>
+                            setState(() => _favorites = value),
                       ),
                     ],
                   ),
                 ),
-            ],
-          );
-        },
+                const SizedBox(height: 6),
+                if (widget.repository.error != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      widget.repository.error!,
+                      style: TextStyle(color: tokens.eruptionText),
+                    ),
+                  ),
+                if (!widget.repository.loaded &&
+                    widget.repository.error == null)
+                  const Text('Memuat kontak tersimpan…'),
+                if (contacts.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      'Kontak tidak ditemukan. Coba nama lain atau tambahkan kontak.',
+                    ),
+                  ),
+                for (final (index, contact) in contacts.indexed) ...[
+                  if (index == 0 ||
+                      contacts[index - 1].builtIn != contact.builtIn)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        4,
+                        index == 0 ? 4 : 12,
+                        4,
+                        8,
+                      ),
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          contact.builtIn ? 'Layanan resmi' : 'Kontak pribadi',
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (contact.builtIn && widget.builtInBuilder != null)
+                          widget.builtInBuilder!(
+                            context,
+                            contact,
+                            (number) => _numberGroup(contact, number),
+                          )
+                        else
+                          Material(
+                            color: tokens.surfaceRaised,
+                            borderRadius: BorderRadius.circular(2),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    contact.name,
+                                    style: TextStyle(
+                                      color: tokens.textPrimary,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${contact.category.label}${contact.region.isEmpty ? '' : ' · ${contact.region}'}',
+                                    style: TextStyle(
+                                      color: tokens.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  _numberGroup(
+                                    contact,
+                                    Text(
+                                      contact.numbers.join(' / '),
+                                      style: TextStyle(
+                                        color: tokens.textPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  if (contact.aliases.isNotEmpty)
+                                    Text(
+                                      'Alias: ${contact.aliases.join(', ')}',
+                                    ),
+                                  Text(
+                                    contact.builtIn && contact.verified
+                                        ? contact.source
+                                        : 'Ditambahkan pengguna · bukan layanan resmi terverifikasi',
+                                  ),
+                                  if (!contact.builtIn)
+                                    Text(
+                                      'Panel Suara: ucapkan “Telepon ${contact.name}”.',
+                                      style: TextStyle(
+                                        color: tokens.textMuted,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  Wrap(
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      if (contact.numbers.isNotEmpty &&
+                                          (!contact.builtIn ||
+                                              contact.verified))
+                                        TextButton.icon(
+                                          onPressed: () => confirmContactDial(
+                                            context,
+                                            name: contact.name,
+                                            numbers: contact.numbers,
+                                            source: contact.source,
+                                            dialer: widget.dialer,
+                                            repository: contact.builtIn
+                                                ? null
+                                                : widget.repository,
+                                            canDial: () =>
+                                                _currentContact(contact) !=
+                                                null,
+                                          ),
+                                          icon: const Icon(Icons.phone),
+                                          label: const Text('Telepon'),
+                                        ),
+                                      if (!contact.builtIn) ...[
+                                        _ContactNumberAction(
+                                          icon: Icons.edit_outlined,
+                                          tooltip: 'Edit ${contact.name}',
+                                          onPressed: () =>
+                                              _edit(context, contact),
+                                        ),
+                                        _ContactNumberAction(
+                                          icon: Icons.delete_outline,
+                                          tooltip: 'Hapus ${contact.name}',
+                                          onPressed: () =>
+                                              _delete(context, contact),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ContactEditor extends StatefulWidget {
@@ -583,5 +757,33 @@ class _ContactEditorState extends State<_ContactEditor> {
         ),
       ],
     ),
+  );
+}
+
+class _ContactNumberAction extends StatelessWidget {
+  const _ContactNumberAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.color,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    onPressed: onPressed,
+    iconSize: 20,
+    style: IconButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      visualDensity: VisualDensity.standard,
+      foregroundColor: color ?? context.ranah.textSecondary,
+    ),
+    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+    icon: Icon(icon),
   );
 }

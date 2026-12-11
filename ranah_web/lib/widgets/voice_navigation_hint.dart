@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../services/voice_hint_preferences.dart';
-import '../theme/ranah_theme.dart';
 
 class VoiceNavigationHint extends StatefulWidget {
   const VoiceNavigationHint({
@@ -30,11 +30,15 @@ class _VoiceNavigationHintState extends State<VoiceNavigationHint> {
   @override
   Widget build(BuildContext context) {
     if (_dismissed) return const SizedBox.shrink();
+    final tokens = context.ranah;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Material(
         key: const ValueKey('voice-navigation-hint'),
-        color: RanahColors.banner,
+        color: tokens.surface,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: tokens.line),
+        ),
         child: Row(
           children: [
             Expanded(
@@ -45,7 +49,7 @@ class _VoiceNavigationHintState extends State<VoiceNavigationHint> {
                   widget.onOpen();
                 },
                 style: TextButton.styleFrom(
-                  foregroundColor: Colors.white,
+                  foregroundColor: tokens.textPrimary,
                   alignment: Alignment.centerLeft,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -53,7 +57,7 @@ class _VoiceNavigationHintState extends State<VoiceNavigationHint> {
                   ),
                   minimumSize: const Size(48, 48),
                 ),
-                icon: const Icon(Icons.mic_rounded, color: Color(0xFF9FDCE6)),
+                icon: Icon(Icons.mic_rounded, color: tokens.accent),
                 label: const Text(
                   'Buka fitur dengan suara. Coba Navigasi Suara, lalu ucapkan “buka peta” atau “buka panduan”.',
                   style: TextStyle(height: 1.4),
@@ -63,7 +67,7 @@ class _VoiceNavigationHintState extends State<VoiceNavigationHint> {
             IconButton(
               tooltip: 'Tutup petunjuk Navigasi Suara',
               onPressed: _dismiss,
-              color: Colors.white,
+              color: tokens.textSecondary,
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.close_rounded),
             ),

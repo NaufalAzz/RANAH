@@ -134,8 +134,8 @@ class _VolcanoReportPageState extends State<VolcanoReportPage> {
                         ),
                       )
                     else
-                      const Positioned.fill(
-                        child: ColoredBox(color: Color(0xFF102B43)),
+                      Positioned.fill(
+                        child: ColoredBox(color: context.ranah.surface),
                       ),
                     Positioned(
                       right: 10,
@@ -230,87 +230,106 @@ class _ReportState extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 380,
-    padding: const EdgeInsets.all(RanahSpacing.lg),
-    decoration: BoxDecoration(
-      color: const Color(0xE9154770),
-      borderRadius: BorderRadius.circular(RanahRadii.sm),
-      border: Border.all(color: const Color(0xFF4B91B4)),
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (loading)
-          const CircularProgressIndicator()
-        else
-          Icon(icon, size: 30, color: Colors.white70),
-        const SizedBox(height: RanahSpacing.sm),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: RanahSpacing.xs),
-        Text(message, textAlign: TextAlign.center),
-        if (action != null) ...[
-          const SizedBox(height: RanahSpacing.md),
-          action!,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      width: 380,
+      padding: const EdgeInsets.all(RanahSpacing.lg),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(RanahRadii.sm),
+        border: Border.all(color: tokens.line),
+        boxShadow: tokens.elevation,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (loading)
+            const LoadingSkeleton()
+          else
+            Icon(icon, size: 30, color: tokens.textSecondary),
+          const SizedBox(height: RanahSpacing.sm),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: tokens.textPrimary,
+            ),
+          ),
+          const SizedBox(height: RanahSpacing.xs),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: tokens.textSecondary),
+          ),
+          if (action != null) ...[
+            const SizedBox(height: RanahSpacing.md),
+            action!,
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _ReportTitleBanner extends StatelessWidget {
   const _ReportTitleBanner();
 
   @override
-  Widget build(BuildContext context) => RanahFullWidthTitleBackground(
-    color: const Color(0xFF17003E),
-    child: Container(
-      constraints: const BoxConstraints(
-        minHeight: RanahPageHeaderStyle.minHeight,
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: RanahPageHeaderStyle.horizontalPadding,
-        vertical: RanahPageHeaderStyle.verticalPadding,
-      ),
-      color: const Color(0xFF17003E),
-      child: const Row(
-        children: [
-          Icon(Icons.landscape_outlined, size: RanahPageHeaderStyle.iconSize),
-          SizedBox(width: RanahPageHeaderStyle.iconGap),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'SIAGA BENCANA',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: RanahPageHeaderStyle.kicker,
-                ),
-                Text(
-                  'Aktivitas Gunung Api',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: RanahPageHeaderStyle.title,
-                ),
-                Text(
-                  'Memantau aktivitas gunung api',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: RanahPageHeaderStyle.subtitle,
-                ),
-              ],
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return RanahFullWidthTitleBackground(
+      color: tokens.headerBg,
+      bottomBorder: BorderSide(color: tokens.line),
+      child: Container(
+        constraints: const BoxConstraints(
+          minHeight: RanahPageHeaderStyle.minHeight,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: RanahPageHeaderStyle.horizontalPadding,
+          vertical: RanahPageHeaderStyle.verticalPadding,
+        ),
+        color: tokens.headerBg,
+        child: Row(
+          children: [
+            Icon(
+              Icons.landscape_outlined,
+              size: RanahPageHeaderStyle.iconSize,
+              color: tokens.accent,
             ),
-          ),
-        ],
+            const SizedBox(width: RanahPageHeaderStyle.iconGap),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Siaga bencana',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: RanahPageHeaderStyle.kickerFor(context),
+                  ),
+                  Text(
+                    'Aktivitas Gunung Api',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: RanahPageHeaderStyle.titleFor(context),
+                  ),
+                  Text(
+                    'Memantau aktivitas gunung api',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: RanahPageHeaderStyle.subtitleFor(context),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ReportBackBar extends StatelessWidget {
@@ -320,41 +339,49 @@ class _ReportBackBar extends StatelessWidget {
   final VoidCallback onBack;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 48,
-    padding: const EdgeInsets.symmetric(horizontal: RanahSpacing.md),
-    color: const Color(0xFF12304C),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        RanahBackButton(onPressed: onBack),
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-              decoration: BoxDecoration(
-                color: Color(
-                  activityLevelPresentation(_activityLevel(status)).badgeColor,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: RanahSpacing.md),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        border: Border(bottom: BorderSide(color: tokens.line)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          RanahBackButton(onPressed: onBack),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Color(
+                    activityLevelPresentation(
+                      _activityLevel(status),
+                    ).badgeColor,
+                  ),
+                  borderRadius: BorderRadius.circular(RanahRadii.xs),
                 ),
-                borderRadius: BorderRadius.circular(RanahRadii.xs),
-              ),
-              child: Text(
-                _display(status, 'Status aktivitas belum tersedia'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
+                child: Text(
+                  _display(status, 'Status aktivitas belum tersedia'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _ReportPanel extends StatelessWidget {
@@ -379,14 +406,15 @@ class _ReportPanel extends StatelessWidget {
     final gunung = detail.gunung;
     final report = detail.laporan.isEmpty ? null : detail.laporan.first;
     final photoUrl = _safeImageUrl(report?.foto);
+    final tokens = context.ranah;
     return Container(
       key: ValueKey('report-panel-${gunung.id}'),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: const Color(0xD9154770),
+        color: tokens.surface,
         borderRadius: BorderRadius.circular(RanahRadii.sm),
-        border: Border.all(color: const Color(0xFF4B91B4)),
-        boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 5)],
+        border: Border.all(color: tokens.line),
+        boxShadow: tokens.elevation,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -408,7 +436,7 @@ class _ReportPanel extends StatelessWidget {
                 ),
                 icon: Icon(
                   collapsed ? Icons.expand_more : Icons.expand_less,
-                  color: Colors.white,
+                  color: tokens.textPrimary,
                 ),
               ),
               const SizedBox(width: RanahSpacing.xs),
@@ -416,19 +444,23 @@ class _ReportPanel extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Laporan Gunung Api',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: Color(0xFFE3ECF5)),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: tokens.textSecondary,
+                      ),
                     ),
                     Text(
                       gunung.nama,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.textPrimary,
                       ),
                     ),
                   ],
@@ -493,15 +525,13 @@ class _ReportPanel extends StatelessWidget {
                               child: OutlinedButton(
                                 onPressed: onToggleKrb,
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                  backgroundColor: const Color(0xFF164D79),
+                                  foregroundColor: tokens.textPrimary,
+                                  backgroundColor: tokens.surfaceRaised,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 7,
                                   ),
                                   alignment: Alignment.centerLeft,
-                                  side: const BorderSide(
-                                    color: Color(0xFF7AB2D2),
-                                  ),
+                                  side: BorderSide(color: tokens.lineStrong),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(
                                       RanahRadii.xs,
@@ -517,13 +547,15 @@ class _ReportPanel extends StatelessWidget {
                               ),
                             ),
                             if (showKrb)
-                              const Padding(
-                                padding: EdgeInsets.only(top: RanahSpacing.xs),
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: RanahSpacing.xs,
+                                ),
                                 child: Text(
                                   'Poligon hanya ditampilkan bila cocok dengan ID gunung dan berstatus terverifikasi. Data sumber dapat lama; bukan panduan evakuasi.',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Color(0xFFFFD77D),
+                                    color: tokens.warningText,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -583,20 +615,20 @@ class _ReportPanel extends StatelessWidget {
                                   ),
                                   child: SelectableText(
                                     'URL sumber: ${_safeDisplayUrl(url)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
-                                      color: Color(0xFFD8E6F2),
+                                      color: tokens.textSecondary,
                                     ),
                                   ),
                                 ),
                             ],
                             const SizedBox(height: RanahSpacing.sm),
-                            const Text(
+                            Text(
                               'Status dan laporan berasal dari API RANAH. Peta dasar memerlukan internet. '
                               'Batas KRB bersumber dari layer BIG bila tersedia; data dapat lama dan bukan panduan evakuasi.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFFFFD77D),
+                                color: tokens.warningText,
                               ),
                             ),
                           ],
@@ -618,27 +650,34 @@ class _ReportSection extends StatelessWidget {
   final String body;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: RanahSpacing.sm),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: RanahSpacing.xs),
-        Text(
-          body,
-          style: const TextStyle(
-            fontSize: 12,
-            height: 1.15,
-            color: Color(0xFFF0F3F8),
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Padding(
+      padding: const EdgeInsets.only(top: RanahSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: tokens.textSecondary,
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: RanahSpacing.xs),
+          Text(
+            body,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.15,
+              color: tokens.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _MapDisclosure extends StatelessWidget {
@@ -648,24 +687,29 @@ class _MapDisclosure extends StatelessWidget {
   final bool warning;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-    decoration: BoxDecoration(
-      color: warning ? const Color(0xE9663D0B) : const Color(0xD9102B42),
-      borderRadius: BorderRadius.circular(RanahRadii.xs),
-      border: Border.all(
-        color: warning ? const Color(0xFFFFC04B) : Colors.white30,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: warning
+            ? tokens.warningBg.withValues(alpha: .94)
+            : tokens.surface.withValues(alpha: .92),
+        borderRadius: BorderRadius.circular(RanahRadii.xs),
+        border: Border.all(
+          color: warning ? tokens.warningBorder : tokens.lineStrong,
+        ),
       ),
-    ),
-    child: Text(
-      text,
-      style: TextStyle(
-        color: warning ? const Color(0xFFFFE6AC) : Colors.white,
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
+      child: Text(
+        text,
+        style: TextStyle(
+          color: warning ? tokens.warningText : tokens.textPrimary,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 int? _activityLevel(String? status) {

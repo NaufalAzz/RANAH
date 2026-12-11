@@ -1,0 +1,32 @@
+import java.lang.management.ManagementFactory
+
+gradle.rootProject { root ->
+    if (root.projectDir.name != 'android' || root.projectDir.parentFile.name != 'ranah_mobile') return
+    def flags = ManagementFactory.runtimeMXBean.inputArguments.findAll {
+        it.startsWith('-Xmx') || it.startsWith('-Xms') ||
+        it.startsWith('-XX:MaxMetaspaceSize=') ||
+        it.startsWith('-XX:ReservedCodeCacheSize=') ||
+        it.startsWith('-XX:ActiveProcessorCount=')
+    }
+    def runtime = Runtime.runtime
+    logger.lifecycle('RANAH_MEMORY runtimeFlags=' + flags.join(' '))
+    logger.lifecycle('RANAH_MEMORY maxHeapMiB=' + (runtime.maxMemory() / 1024 / 1024))
+    logger.lifecycle('RANAH_MEMORY processors=' + runtime.availableProcessors())
+    logger.lifecycle('RANAH_MEMORY workers=' + gradle.startParameter.maxWorkerCount)
+    logger.lifecycle('RANAH_MEMORY parallel=' + gradle.startParameter.parallelProjectExecutionEnabled)
+    logger.lifecycle('RANAH_MEMORY daemonProperty=' + root.findProperty('org.gradle.daemon'))
+    logger.lifecycle('RANAH_MEMORY kotlinStrategy=' + root.findProperty('kotlin.compiler.execution.strategy'))
+    logger.lifecycle('RANAH_MEMORY gradleUserHome=' + gradle.gradleUserHomeDir)
+    logger.lifecycle('RANAH_MEMORY javaVersion=' + System.getProperty('java.version'))
+    logger.lifecycle('RANAH_MEMORY javaHome=' + System.getProperty('java.home'))
+    if (runtime.maxMemory() > 1536L * 1024 * 1024 ||
+        runtime.availableProcessors() > 2 ||
+        gradle.startParameter.maxWorkerCount != 1 ||
+        gradle.startParameter.parallelProjectExecutionEnabled ||
+        root.findProperty('org.gradle.daemon') != 'false' ||
+        root.findProperty('kotlin.compiler.execution.strategy') != 'in-process' ||
+        !flags.contains('-XX:MaxMetaspaceSize=512m') ||
+        !flags.contains('-XX:ReservedCodeCacheSize=128m')) {
+        throw new GradleException('RANAH memory configuration differs from the audited limits. Check global properties and environment overrides.')
+    }
+}

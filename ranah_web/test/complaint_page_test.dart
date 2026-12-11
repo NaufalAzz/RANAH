@@ -152,7 +152,7 @@ void main() {
           .text,
       'Pelapor Uji',
     );
-    expect(find.text('KIRIM LAPORAN'), findsOneWidget);
+    expect(find.text('Kirim laporan'), findsOneWidget);
   });
 }
 

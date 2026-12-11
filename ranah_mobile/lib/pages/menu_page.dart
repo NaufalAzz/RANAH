@@ -1,20 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
+
+import '../data/sample_emergency_contacts.dart';
 
 import '../pages/contact_complaint_page.dart';
 import '../pages/mitigation_page.dart';
 import '../pages/volcanic_activity_page.dart';
 import '../services/complaint_api.dart';
 import '../services/complaint_media_picker.dart';
-import '../theme/app_theme.dart';
 import '../widgets/app_background.dart';
-import '../widgets/app_card_surface.dart';
+import '../widgets/app_page_banner.dart';
 import '../widgets/page_motion.dart';
 
 enum _MenuSection { home, mitigation, contacts, volcanicActivity }
 
 class MenuPage extends StatefulWidget {
-  const MenuPage({this.complaintApi, this.mediaPicker, super.key});
+  const MenuPage({
+    this.complaintApi,
+    this.mediaPicker,
+    this.onOpenMap,
+    super.key,
+  });
 
+  final VoidCallback? onOpenMap;
   final ComplaintApi? complaintApi;
   final ComplaintMediaPicker? mediaPicker;
 
@@ -37,12 +45,14 @@ class _MenuPageState extends State<MenuPage> {
         onBackToHome: () => _openSection(_MenuSection.home),
       ),
       _MenuSection.contacts => ContactComplaintPage(
+        onOpenPrivacy: () => _openSection(_MenuSection.home),
         onBack: () => _openSection(_MenuSection.home),
         complaintApi: widget.complaintApi,
         mediaPicker: widget.mediaPicker,
       ),
       _MenuSection.volcanicActivity => VolcanicActivityPage(
         onBack: () => _openSection(_MenuSection.home),
+        onOpenMap: widget.onOpenMap,
       ),
     };
 
@@ -60,61 +70,50 @@ class _MenuHub extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return DecoratedBox(
-      decoration: AppBackground.decoration,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
+      decoration: AppBackground.of(context),
+      child: Column(
         children: [
-          Text(
-            'Layanan RANAH',
-            style: AppTypography.pageTitle.copyWith(color: Colors.white),
+          AppPageBanner(
+            icon: Icons.grid_view_rounded,
+            eyebrow: 'Layanan RANAH',
+            title: 'Panduan dan Layanan',
+            subtitle:
+                'Pilih panduan atau layanan kebencanaan yang Anda perlukan',
+            accent: tokens.accent,
           ),
-          const SizedBox(height: 5),
-          Text(
-            'Pilih panduan atau layanan yang Anda perlukan.',
-            style: AppTypography.bodyCompact.copyWith(
-              color: AppColors.mutedOnDark,
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+              children: [
+                _ServiceBento(onOpen: onOpen),
+                const SizedBox(height: 20),
+                RanahGlassBentoCard(
+                  radius: 16,
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Pengaturan Suara dan Privasi',
+                        style: TextStyle(
+                          color: tokens.textPrimary,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -.2,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      DirectCallSettings(
+                        calls: DirectVoiceCall.instance,
+                        repository: contactRepository,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 18),
-          _MenuHubCard(
-            icon: Icons.landscape_rounded,
-            title: 'Aktivitas Gunung Api',
-            description:
-                'Lihat daftar gunung dan laporan aktivitas yang tersedia.',
-            gradient: const LinearGradient(
-              colors: [Color(0xFF366476), Color(0xFF243E5E)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            shadowColor: const Color(0x2008192C),
-            onTap: () => onOpen(_MenuSection.volcanicActivity),
-          ),
-          const SizedBox(height: 14),
-          _MenuHubCard(
-            icon: Icons.health_and_safety_rounded,
-            title: 'Panduan Mitigasi',
-            description: 'Langkah sebelum, saat, dan setelah erupsi.',
-            gradient: const LinearGradient(
-              colors: [Color(0xFF397677), Color(0xFF245568)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            shadowColor: const Color(0x2008192C),
-            onTap: () => onOpen(_MenuSection.mitigation),
-          ),
-          const SizedBox(height: 14),
-          _MenuHubCard(
-            icon: Icons.phone_in_talk_rounded,
-            title: 'Kontak Darurat & Pengaduan',
-            description: 'Daftar kontak dan formulir laporan kejadian.',
-            gradient: const LinearGradient(
-              colors: [Color(0xFF884659), Color(0xFF623748)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            shadowColor: const Color(0x2008192C),
-            onTap: () => onOpen(_MenuSection.contacts),
           ),
         ],
       ),
@@ -122,87 +121,214 @@ class _MenuHub extends StatelessWidget {
   }
 }
 
-class _MenuHubCard extends StatelessWidget {
-  const _MenuHubCard({
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.gradient,
-    required this.shadowColor,
-    required this.onTap,
-  });
+class _ServiceBento extends StatelessWidget {
+  const _ServiceBento({required this.onOpen});
 
-  final IconData icon;
-  final String title;
-  final String description;
-  final LinearGradient gradient;
-  final Color shadowColor;
-  final VoidCallback onTap;
+  final ValueChanged<_MenuSection> onOpen;
 
   @override
   Widget build(BuildContext context) {
-    return AppCardSurface(
-      variant: AppCardVariant.menu,
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              gradient: gradient,
-              borderRadius: BorderRadius.circular(15),
-              boxShadow: [
-                BoxShadow(
-                  color: shadowColor,
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+    final tokens = context.ranah;
+    final volcano = _BentoTile(
+      index: '01',
+      title: 'Aktivitas Gunung Api',
+      description: 'Daftar gunung dan laporan aktivitas yang tersedia.',
+      icon: Icons.landscape_rounded,
+      accent: tokens.accentWarm,
+      onTap: () => onOpen(_MenuSection.volcanicActivity),
+    );
+    final mitigation = _BentoTile(
+      index: '02',
+      title: 'Panduan Mitigasi',
+      description: 'Langkah sebelum, saat, dan setelah erupsi.',
+      icon: Icons.health_and_safety_rounded,
+      accent: tokens.info,
+      onTap: () => onOpen(_MenuSection.mitigation),
+    );
+    final contacts = _BentoTile(
+      index: '03',
+      title: 'Kontak Darurat & Pengaduan',
+      description: 'Daftar kontak dan formulir laporan kejadian.',
+      icon: Icons.phone_in_talk_rounded,
+      accent: tokens.accent,
+      onTap: () => onOpen(_MenuSection.contacts),
+      wide: true,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked =
+            MediaQuery.textScalerOf(context).scale(1) >= 1.2 ||
+            constraints.maxWidth < 340;
+        if (stacked) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              volcano,
+              const SizedBox(height: 12),
+              mitigation,
+              const SizedBox(height: 12),
+              contacts,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: volcano),
+                  const SizedBox(width: 12),
+                  Expanded(child: mitigation),
+                ],
+              ),
             ),
-            child: Icon(icon, color: Colors.white, size: 24),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTypography.bodyLarge.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  description,
-                  style: AppTypography.bodyCompact.copyWith(
-                    color: AppColors.muted,
-                    height: 1.35,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: 32,
-            height: 32,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF1F5F9),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.arrow_forward_rounded,
-              color: AppColors.primary,
-              size: 16,
-            ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 12),
+            contacts,
+          ],
+        );
+      },
     );
   }
+}
+
+class _BentoTile extends StatefulWidget {
+  const _BentoTile({
+    required this.index,
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.accent,
+    required this.onTap,
+    this.wide = false,
+  });
+
+  final String index;
+  final String title;
+  final String description;
+  final IconData icon;
+  final Color accent;
+  final VoidCallback onTap;
+  final bool wide;
+
+  @override
+  State<_BentoTile> createState() => _BentoTileState();
+}
+
+class _BentoTileState extends State<_BentoTile> {
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return RanahGlassBentoCard(
+      onTap: widget.onTap,
+      radius: 16,
+      padding: EdgeInsets.all(widget.wide ? 16 : 15),
+      child: widget.wide ? _wideBody(tokens) : _body(tokens),
+    );
+  }
+
+  Widget _badge() => Container(
+    width: 38,
+    height: 38,
+    decoration: BoxDecoration(
+      color: widget.accent.withValues(alpha: .14),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: widget.accent.withValues(alpha: .3)),
+    ),
+    child: Icon(widget.icon, size: 19, color: widget.accent),
+  );
+
+  Widget _index(Color tokensTextMuted) => Text(
+    widget.index,
+    style: TextStyle(
+      color: tokensTextMuted,
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      letterSpacing: .6,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    ),
+  );
+
+  Widget _body(RanahThemeTokens tokens) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(children: [_badge(), const Spacer(), _index(tokens.textMuted)]),
+      const SizedBox(height: 14),
+      Text(
+        widget.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: tokens.textPrimary,
+          fontSize: 15.5,
+          height: 1.22,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -.25,
+        ),
+      ),
+      const SizedBox(height: 5),
+      Text(
+        widget.description,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: tokens.textSecondary,
+          fontSize: 12.5,
+          height: 1.4,
+        ),
+      ),
+      const SizedBox(height: 12),
+      Icon(Icons.arrow_outward_rounded, size: 16, color: widget.accent),
+    ],
+  );
+
+  Widget _wideBody(RanahThemeTokens tokens) => Row(
+    children: [
+      _badge(),
+      const SizedBox(width: 14),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _index(tokens.textMuted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: tokens.textPrimary,
+                      fontSize: 15.5,
+                      height: 1.22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -.25,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              widget.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontSize: 12.5,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(width: 10),
+      Icon(Icons.arrow_outward_rounded, size: 17, color: widget.accent),
+    ],
+  );
 }

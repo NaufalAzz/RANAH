@@ -25,6 +25,7 @@ class SilentVoiceEngine implements VoiceEngine {
 }
 
 void main() {
+  setUp(setUpPhoneMocks);
   testWidgets(
     'home contact confirmation and spoken gunung results open mitigation',
     (tester) async {

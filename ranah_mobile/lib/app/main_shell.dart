@@ -20,6 +20,7 @@ import '../pages/menu_page.dart';
 import '../pages/news_page.dart';
 import '../pages/notifications_page.dart';
 import '../pages/volcanic_activity_page.dart';
+import '../pages/weather_detail_page.dart';
 import '../services/news_repository.dart';
 import '../services/notifications_repository.dart';
 import '../services/complaint_api.dart';
@@ -57,13 +58,14 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   DeviceLocationFix? _sharedLocation;
   Timer? _newsTimer;
   Timer? _notificationTimer;
   int _earthquakeCount = 0;
   late final NotificationsRepository _notificationsRepository;
   int _selectedIndex = 0;
+  static const int _tabCount = 4;
   bool _showingNotifications = false;
   String? _notificationNewsId;
   int _notificationSelectionRevision = 0;
@@ -74,16 +76,19 @@ class _MainShellState extends State<MainShell> {
   bool _newsFromCache = false;
   bool _newsLoading = true;
   Object? _newsError;
+  late Future<HomeForecast> _homeForecast;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _newsRepository = widget.newsRepository ?? NewsRepository();
     _notificationsRepository =
         widget.notificationsRepository ?? NotificationsRepository();
     _internetStatusMonitor =
         widget.internetStatusMonitor ?? InternetStatusMonitor();
     _internetStatusMonitor.start();
+    _homeForecast = loadHomeForecast(_notificationsRepository);
     _loadNews();
     _loadEarthquakeCount();
     _notificationTimer = Timer.periodic(
@@ -131,12 +136,42 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  Future<HomeForecast> _reloadHomeForecast() {
+    setState(() {
+      _homeForecast = loadHomeForecast(_notificationsRepository);
+    });
+    return _homeForecast;
+  }
+
+  void _openWeather() {
+    Navigator.of(context).push(
+      RanahPageRoute<void>(
+        context: context,
+        builder: (_) => WeatherDetailPage(
+          forecast: _homeForecast,
+          onRetry: _reloadHomeForecast,
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    contactRepository.lock();
     _newsTimer?.cancel();
     _notificationTimer?.cancel();
     _internetStatusMonitor.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      contactRepository.lock();
+    }
   }
 
   final List<int> _voiceTabHistory = [];
@@ -162,11 +197,25 @@ class _MainShellState extends State<MainShell> {
     });
   }
 
+  /// Horizontal swipe over empty space moves to the neighbouring tab.
+  void _swipeToPage(DragEndDetails details) {
+    if (_showingNotifications) return;
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 220) return;
+    final next = velocity < 0 ? _selectedIndex + 1 : _selectedIndex - 1;
+    if (next < 0 || next >= _tabCount) return;
+    _openTab(next);
+  }
+
   void _openContacts() {
     Navigator.of(context).push(
       RanahPageRoute<void>(
         context: context,
         builder: (_) => ContactComplaintPage(
+          onOpenPrivacy: () {
+            Navigator.of(context).pop();
+            _openTab(3);
+          },
           onBack: () => Navigator.of(context).pop(),
           complaintApi: widget.complaintApi,
           mediaPicker: widget.mediaPicker,
@@ -181,9 +230,14 @@ class _MainShellState extends State<MainShell> {
       engine: widget.voiceEngine,
       contacts: contactRepository,
       dialer: PhoneDialer().openDialer,
+      directCalls: DirectVoiceCall.instance,
       onGoBack: _voiceGoBack,
     );
     if (!mounted || destination == null) return;
+    _goToDestination(destination);
+  }
+
+  void _goToDestination(VoiceDestination destination) {
     switch (destination) {
       case VoiceDestination.home:
         _openTab(0);
@@ -206,19 +260,34 @@ class _MainShellState extends State<MainShell> {
           ),
         );
       case VoiceDestination.activity:
-        Navigator.of(context).push(
-          RanahPageRoute<void>(
-            context: context,
-            builder: (_) =>
-                VolcanicActivityPage(onBack: () => Navigator.of(context).pop()),
-          ),
-        );
+        _openActivity();
     }
   }
 
-  void _toggleNotifications() {
+  void _openActivity() {
+    final navigator = Navigator.of(context);
+    navigator.push(
+      RanahPageRoute<void>(
+        context: context,
+        builder: (_) => VolcanicActivityPage(
+          onBack: () => navigator.pop(),
+          onOpenMap: () {
+            navigator.pop();
+            _openTab(1);
+          },
+        ),
+      ),
+    );
+  }
+
+  bool _openWeatherTab = false;
+
+  void _toggleNotifications({bool weather = false}) {
     if (!_showingNotifications) _loadEarthquakeCount();
-    setState(() => _showingNotifications = !_showingNotifications);
+    setState(() {
+      _openWeatherTab = weather;
+      _showingNotifications = !_showingNotifications;
+    });
   }
 
   void _openNews(NewsItem item) {
@@ -242,8 +311,14 @@ class _MainShellState extends State<MainShell> {
 
     final pages = <Widget>[
       HomePage(
+        onMap: () => _openTab(1),
+        onActivity: () => _goToDestination(VoiceDestination.activity),
+        onAllNews: () => _openTab(2),
         onOpenContacts: _openContacts,
         onOpenNews: _openNews,
+        onWeather: _openWeather,
+        forecast: _homeForecast,
+        onReloadForecast: _reloadHomeForecast,
         items: _newsItems,
         isUsingFallback: _newsUsingFallback,
         isFromCache: _newsFromCache,
@@ -267,13 +342,7 @@ class _MainShellState extends State<MainShell> {
             ),
           );
         },
-        onOpenActivity: () => Navigator.of(context).push(
-          RanahPageRoute<void>(
-            context: context,
-            builder: (_) =>
-                VolcanicActivityPage(onBack: () => Navigator.of(context).pop()),
-          ),
-        ),
+        onOpenActivity: _openActivity,
       ),
       NewsPage(
         initialNewsId: _notificationNewsId,
@@ -284,6 +353,7 @@ class _MainShellState extends State<MainShell> {
         onRetry: _loadNews,
       ),
       MenuPage(
+        onOpenMap: () => _openTab(1),
         complaintApi: widget.complaintApi,
         mediaPicker: widget.mediaPicker,
       ),
@@ -313,23 +383,39 @@ class _MainShellState extends State<MainShell> {
                     children: [
                       ValueListenableBuilder<bool>(
                         valueListenable: _internetStatusMonitor.isOnline,
-                        builder: (context, isOnline, child) => BrandHeader(
-                          isOnline: isOnline,
-                          onOpenNotifications: _toggleNotifications,
-                          notificationCount: _earthquakeCount,
-                        ),
+                        builder: (context, isOnline, child) =>
+                            FutureBuilder<HomeForecast>(
+                              future: _homeForecast,
+                              builder: (context, snapshot) => BrandHeader(
+                                isOnline: isOnline,
+                                onOpenNotifications: _toggleNotifications,
+                                notificationCount: _earthquakeCount,
+                                locationLabel: snapshot.data?.areaLabel,
+                                locationPending:
+                                    snapshot.connectionState ==
+                                    ConnectionState.waiting,
+                                onSelectLocation: () =>
+                                    _toggleNotifications(weather: true),
+                              ),
+                            ),
                       ),
                       Expanded(
-                        child: RanahTabStack(
-                          index: _showingNotifications
-                              ? pages.length
-                              : _selectedIndex,
-                          children: [
-                            ...pages,
-                            NotificationsPage(
-                              repository: _notificationsRepository,
-                            ),
-                          ],
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onHorizontalDragEnd: _swipeToPage,
+                          child: RanahTabStack(
+                            index: _showingNotifications
+                                ? pages.length
+                                : _selectedIndex,
+                            children: [
+                              ...pages,
+                              NotificationsPage(
+                                key: ValueKey(_openWeatherTab),
+                                initialWeather: _openWeatherTab,
+                                repository: _notificationsRepository,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -340,7 +426,8 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         bottomNavigationBar: SizedBox(
-          height: responsiveNavigationHeight,
+          height:
+              responsiveNavigationHeight + MediaQuery.paddingOf(context).bottom,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final contentWidth =
@@ -351,60 +438,87 @@ class _MainShellState extends State<MainShell> {
               return Center(
                 child: Container(
                   width: contentWidth,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primaryDark,
+                  decoration: BoxDecoration(
+                    color: context.ranah.headerBg,
                     border: Border(
-                      top: BorderSide(color: Color(0x22FFFFFF), width: 1.0),
+                      top: BorderSide(color: context.ranah.line, width: 1.0),
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Color(0x33000511),
-                        blurRadius: 16,
-                        offset: Offset(0, -4),
-                      ),
-                    ],
+                    boxShadow: context.ranah.elevation,
                   ),
-                  child: NavigationBar(
-                    height: responsiveNavigationHeight,
-                    selectedIndex: _selectedIndex < 2
-                        ? _selectedIndex
-                        : _selectedIndex + 1,
-                    onDestinationSelected: (index) {
-                      if (index == 2) {
-                        _openVoice();
-                      } else {
-                        _openTab(index < 2 ? index : index - 1);
-                      }
-                    },
-                    labelBehavior:
-                        NavigationDestinationLabelBehavior.alwaysShow,
-                    destinations: const [
-                      NavigationDestination(
-                        icon: Icon(Icons.home_outlined),
-                        selectedIcon: Icon(Icons.home_rounded),
-                        label: 'Beranda',
+                  child: NavigationBarTheme(
+                    data: NavigationBarThemeData(
+                      backgroundColor: Colors.transparent,
+                      surfaceTintColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      indicatorColor: Colors.transparent,
+                      elevation: 0,
+                      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                        final selected = states.contains(WidgetState.selected);
+                        return TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: selected
+                              ? context.ranah.accent
+                              : context.ranah.textMuted,
+                        );
+                      }),
+                      iconTheme: WidgetStateProperty.resolveWith(
+                        (states) => IconThemeData(
+                          size: 22,
+                          color: states.contains(WidgetState.selected)
+                              ? context.ranah.accent
+                              : context.ranah.textMuted,
+                        ),
                       ),
-                      NavigationDestination(
-                        icon: Icon(Icons.map_outlined),
-                        selectedIcon: Icon(Icons.map_rounded),
-                        label: 'Peta',
-                      ),
-                      NavigationDestination(
-                        icon: _VoiceNavigationIcon(),
-                        selectedIcon: _VoiceNavigationIcon(),
-                        label: 'Suara',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.newspaper_outlined),
-                        selectedIcon: Icon(Icons.newspaper_rounded),
-                        label: 'Berita',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.menu_rounded),
-                        selectedIcon: Icon(Icons.grid_view_rounded),
-                        label: 'Menu',
-                      ),
-                    ],
+                    ),
+                    child: NavigationBar(
+                      height: responsiveNavigationHeight,
+                      animationDuration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      selectedIndex: _selectedIndex < 2
+                          ? _selectedIndex
+                          : _selectedIndex + 1,
+                      onDestinationSelected: (index) {
+                        if (index == 2) {
+                          _openVoice();
+                        } else {
+                          _openTab(index < 2 ? index : index - 1);
+                        }
+                      },
+                      labelBehavior:
+                          NavigationDestinationLabelBehavior.alwaysShow,
+                      destinations: const [
+                        NavigationDestination(
+                          icon: Icon(Icons.home_outlined),
+                          selectedIcon: Icon(Icons.home_rounded),
+                          label: 'Beranda',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.map_outlined),
+                          selectedIcon: Icon(Icons.map_rounded),
+                          label: 'Peta',
+                        ),
+                        NavigationDestination(
+                          icon: RanahVoiceNavIcon(
+                            key: ValueKey('voice-navigation-circle'),
+                          ),
+                          label: 'Suara',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.newspaper_outlined),
+                          selectedIcon: Icon(Icons.newspaper_rounded),
+                          label: 'Berita',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.menu_rounded),
+                          selectedIcon: Icon(Icons.grid_view_rounded),
+                          label: 'Menu',
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -414,28 +528,4 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
-}
-
-class _VoiceNavigationIcon extends StatelessWidget {
-  const _VoiceNavigationIcon();
-
-  @override
-  Widget build(BuildContext context) => Transform.translate(
-    offset: const Offset(0, -5),
-    child: Container(
-      key: const ValueKey('voice-navigation-circle'),
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF385D7B), Color(0xFF343461)],
-        ),
-        border: Border.all(color: const Color(0xFF92BFCB), width: 1.5),
-      ),
-      child: const Icon(Icons.mic_rounded, color: Colors.white, size: 26),
-    ),
-  );
 }

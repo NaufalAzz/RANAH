@@ -333,11 +333,18 @@ class VolcanoInteractiveMap extends StatefulWidget {
 
 class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
   late Future<_KrbOverlayData> _overlayData;
+  final ValueNotifier<double?> _mapZoom = ValueNotifier<double?>(null);
 
   @override
   void initState() {
     super.initState();
     _setOverlayDataFuture();
+  }
+
+  @override
+  void dispose() {
+    _mapZoom.dispose();
+    super.dispose();
   }
 
   @override
@@ -412,12 +419,14 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
         ? selected.first.position
         : const LatLng(-2.5, 118);
     final selectedVolcano = selected.isNotEmpty ? selected.first.name : null;
+    final tokens = context.ranah;
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF102B43),
+        color: tokens.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF45627B)),
+        border: Border.all(color: tokens.line),
+        boxShadow: tokens.elevation,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -433,6 +442,8 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                     initialZoom: selected.isNotEmpty ? 11 : 4,
                     minZoom: 3,
                     maxZoom: 18,
+                    onPositionChanged: (camera, _) =>
+                        _mapZoom.value = camera.zoom,
                   ),
                   children: [
                     if (widget.tilesEnabled)
@@ -470,36 +481,53 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                         );
                       },
                     ),
-                    MarkerLayer(
-                      markers: [
-                        for (final marker in markers)
-                          Marker(
-                            point: marker.position,
-                            width: 46,
-                            height: 54,
-                            child: Semantics(
-                              button: true,
-                              label:
-                                  '${marker.name}, ${marker.status}, ${marker.region}',
-                              child: GestureDetector(
-                                key: ValueKey('volcano-marker-${marker.id}'),
-                                onTap: () => _showMarker(context, marker),
-                                child: Icon(
-                                  Icons.terrain,
-                                  color: marker.color,
-                                  size: 42,
-                                  shadows: const [
-                                    Shadow(
-                                      color: Colors.black54,
-                                      blurRadius: 4,
-                                      offset: Offset(0, 2),
+                    ValueListenableBuilder<double?>(
+                      valueListenable: _mapZoom,
+                      builder: (context, zoom, _) {
+                        final size =
+                            (46 *
+                                    (1 +
+                                        ((zoom ??
+                                                    (selected.isNotEmpty
+                                                        ? 11
+                                                        : 4)) -
+                                                4) *
+                                            .1))
+                                .clamp(46.0, 96.0);
+                        return MarkerLayer(
+                          markers: [
+                            for (final marker in markers)
+                              Marker(
+                                point: marker.position,
+                                width: size + 6,
+                                height: size + 10,
+                                child: Semantics(
+                                  button: true,
+                                  label:
+                                      '${marker.name}, ${marker.status}, ${marker.region}',
+                                  child: GestureDetector(
+                                    key: ValueKey(
+                                      'volcano-marker-${marker.id}',
                                     ),
-                                  ],
+                                    onTap: () => _showMarker(context, marker),
+                                    child: Icon(
+                                      Icons.terrain,
+                                      color: marker.color,
+                                      size: size,
+                                      shadows: const [
+                                        Shadow(
+                                          color: Colors.black54,
+                                          blurRadius: 4,
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                      ],
+                          ],
+                        );
+                      },
                     ),
                     if (widget.tilesEnabled)
                       RichAttributionWidget(
@@ -518,24 +546,35 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                   ],
                 ),
                 if (!widget.tilesEnabled)
-                  const IgnorePointer(
+                  IgnorePointer(
                     child: Center(
-                      child: Text(
-                        'Latar peta membutuhkan koneksi internet',
-                        style: TextStyle(color: Colors.white),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.surface.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: tokens.line),
+                        ),
+                        child: Text(
+                          'Latar peta membutuhkan koneksi internet',
+                          style: TextStyle(color: tokens.textPrimary),
+                        ),
                       ),
                     ),
                   ),
                 if (markers.isEmpty)
-                  const Center(
+                  Center(
                     child: Card(
-                      color: Color(0xE6102639),
+                      color: tokens.surface.withValues(alpha: 0.94),
                       child: Padding(
-                        padding: EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(12),
                         child: Text(
                           'Belum ada koordinat terverifikasi untuk ditandai.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white),
+                          style: TextStyle(color: tokens.textPrimary),
                         ),
                       ),
                     ),
@@ -587,7 +626,7 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
                             data.officialError ?? data.simulatedError!,
-                            style: const TextStyle(color: Color(0xFFFFB4AB)),
+                            style: TextStyle(color: tokens.eruptionText),
                           ),
                         );
                       }
@@ -599,8 +638,8 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                         child: Text(
                           'Data zona BIG belum tersedia untuk $selectedVolcano. '
                           'Buka katalog KRB resmi dari detail gunung.',
-                          style: const TextStyle(
-                            color: Color(0xFFD5E2ED),
+                          style: TextStyle(
+                            color: tokens.textSecondary,
                             fontSize: 11,
                           ),
                         ),
@@ -639,22 +678,24 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
                               child: Text(
-                                official.every((entry) => entry.locationVerified)
+                                official.every(
+                                      (entry) => entry.locationVerified,
+                                    )
                                     ? 'Sumber BIG MapServer 11 · tahun data: ${_sourceYears(official)}. Generalisasi untuk tampilan peta.'
                                     : 'Sumber resmi BIG, nama gunung cocok. Titik gunung pada data aplikasi belum seluruhnya terverifikasi. Tahun data: ${_sourceYears(official)}. Referensi tampilan saja, bukan untuk keputusan evakuasi.',
-                                style: const TextStyle(
-                                  color: Color(0xFFB8C7D4),
+                                style: TextStyle(
+                                  color: tokens.textMuted,
                                   fontSize: 10,
                                 ),
                               ),
                             )
                           else
-                            const Padding(
-                              padding: EdgeInsets.only(top: 6),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
                               child: Text(
                                 simulatedKrbWarning,
                                 style: TextStyle(
-                                  color: Color(0xFFFFD166),
+                                  color: tokens.warningText,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -670,20 +711,19 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                   '${markers.length} dari ${widget.items.length} gunung memiliki '
                   'koordinat terverifikasi. Gunung lain tidak '
                   'dipetakan sampai kecocokannya terkonfirmasi.',
-                  style: const TextStyle(
-                    color: Color(0xFFD5E2ED),
+                  style: TextStyle(
+                    color: tokens.textSecondary,
                     fontSize: 12,
                     height: 1.35,
                   ),
                 ),
-                const SizedBox(height: 4),
-                const SizedBox(height: 4),
-                const Text(
+                const SizedBox(height: 8),
+                Text(
                   'Status aktivitas berasal dari MAGMA. Data gunung tersimpan '
                   'dapat dibuka offline; tile latar peta memerlukan internet. '
                   'Poligon resmi ditampilkan hanya jika identitas dan lokasinya terverifikasi; selain itu peta dapat memakai ilustrasi simulasi berlabel.',
                   style: TextStyle(
-                    color: Color(0xFFB8C7D4),
+                    color: tokens.textMuted,
                     fontSize: 11,
                     height: 1.35,
                   ),
@@ -697,20 +737,22 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
   }
 
   void _showMarker(BuildContext context, VolcanoMapMarker marker) {
+    final tokens = context.ranah;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF142B40),
+      backgroundColor: tokens.surface,
+      showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 marker.name,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: tokens.textPrimary,
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                 ),
@@ -718,17 +760,24 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
               const SizedBox(height: 7),
               Text(
                 marker.region,
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(color: tokens.textSecondary),
               ),
-              Text(marker.status, style: TextStyle(color: marker.color)),
+              const SizedBox(height: 4),
+              Text(
+                marker.status,
+                style: TextStyle(
+                  color: marker.color,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               if (volcanoReference(marker.name) != null)
-                const Text(
+                Text(
                   'Koordinat referensi: MAGMA Indonesia / PVMBG',
-                  style: TextStyle(color: Colors.white70),
+                  style: TextStyle(color: tokens.textSecondary),
                 ),
               Text(
                 'Diperbarui: ${_formatTime(marker.updatedAt)}',
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(color: tokens.textSecondary),
               ),
               const SizedBox(height: 12),
               if (marker.id != widget.selectedId)
@@ -741,9 +790,9 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                   label: const Text('Buka laporan gunung'),
                 )
               else
-                const Text(
+                Text(
                   'Laporan gunung ini sedang dibuka.',
-                  style: TextStyle(color: Colors.white70),
+                  style: TextStyle(color: tokens.textSecondary),
                 ),
             ],
           ),
@@ -785,7 +834,10 @@ class _LegendItem extends StatelessWidget {
     children: [
       Icon(Icons.circle, color: _levelColors[level], size: 10),
       const SizedBox(width: 5),
-      Text(label, style: const TextStyle(color: Colors.white, fontSize: 11)),
+      Text(
+        label,
+        style: TextStyle(color: context.ranah.textPrimary, fontSize: 11),
+      ),
     ],
   );
 }
@@ -801,7 +853,10 @@ class _SimulationLegendItem extends StatelessWidget {
     children: [
       Icon(Icons.crop_square, color: _simulationZoneColors[zone], size: 14),
       const SizedBox(width: 5),
-      Text(label, style: const TextStyle(color: Colors.white, fontSize: 11)),
+      Text(
+        label,
+        style: TextStyle(color: context.ranah.textPrimary, fontSize: 11),
+      ),
     ],
   );
 }

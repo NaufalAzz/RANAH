@@ -81,6 +81,93 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('number actions wrap at large text and report actual outcomes', (
+    tester,
+  ) async {
+    final storage = MemoryContactStorage();
+    final repo = ContactRepository(
+      storage: storage,
+      builtIns: () => [
+        RanahContact(
+          id: 'official',
+          name: 'Bantuan Resmi',
+          numbers: ['0751778775', '119'],
+          category: ContactCategory.national,
+          builtIn: true,
+          verified: true,
+        ),
+      ],
+    );
+    addTearDown(repo.dispose);
+    await repo.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(visualDensity: VisualDensity.compact),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 250,
+              child: MediaQuery(
+                data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+                child: SingleChildScrollView(
+                  child: ContactManagement(repository: repo),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final favorite = find.byTooltip('Favoritkan Bantuan Resmi');
+    final copy = find.byTooltip('Salin nomor Bantuan Resmi');
+    for (final action in [favorite, copy]) {
+      expect(tester.getSize(action).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
+    }
+    final number = find.text('0751778775 / 119');
+    expect(tester.getCenter(copy).dy, greaterThan(tester.getCenter(number).dy));
+    expect(tester.takeException(), isNull);
+
+    storage.failWrite = true;
+    await tapVisible(tester, favorite);
+    expect(repo.contacts.single.favorite, isFalse);
+    expect(
+      find.textContaining('Perubahan kontak tidak dapat disimpan'),
+      findsOneWidget,
+    );
+    expect(find.text('Ditambahkan ke favorit.'), findsNothing);
+    storage.failWrite = false;
+    await tapVisible(tester, favorite);
+    expect(repo.contacts.single.favorite, isTrue);
+    expect(find.text('Ditambahkan ke favorit.'), findsOneWidget);
+    await tapVisible(tester, find.byTooltip('Hapus favorit Bantuan Resmi'));
+    expect(repo.contacts.single.favorite, isFalse);
+    expect(find.text('Dihapus dari favorit.'), findsOneWidget);
+
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var failCopy = true;
+    String? copied;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        if (failCopy) throw PlatformException(code: 'clipboard-unavailable');
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tapVisible(tester, copy);
+    expect(copied, isNull);
+    expect(find.textContaining('Nomor tidak dapat disalin'), findsOneWidget);
+    expect(find.text('Nomor disalin.'), findsNothing);
+    failCopy = false;
+    await tapVisible(tester, copy);
+    expect(copied, '0751778775\n119');
+    expect(find.text('Nomor disalin.'), findsOneWidget);
+  });
+
   testWidgets(
     'contact form validates, saves aliases, searches, favorites, edits and deletes',
     (tester) async {
@@ -189,7 +276,30 @@ void main() {
       await tester.tap(find.text('Buka Telepon 0751778775'));
       await tester.pumpAndSettle();
       expect(find.text('Telepon belum dapat dibuka'), findsOneWidget);
-      expect(find.text('Salin nomor'), findsOneWidget);
+      final copy = find.text('Salin nomor');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var failed = true;
+      String? number;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          if (failed) throw PlatformException(code: 'clipboard-unavailable');
+          number = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.tap(copy);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nomor tidak dapat disalin'), findsOneWidget);
+      failed = false;
+      await tester.tap(copy);
+      await tester.pumpAndSettle();
+      expect(number, '0751778775');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Nomor disalin.'), findsOneWidget);
     },
   );
 }

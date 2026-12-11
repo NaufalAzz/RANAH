@@ -80,16 +80,17 @@ if (existsSync('qa-results/workflow-lint.txt')) output += `\nValidasi statis wor
 for (const path of ['qa-results/ui-smoke.txt', 'qa-results/html-smoke.txt', 'qa-results/headed-smoke.txt']) {
   if (existsSync(path)) output += `\nDemonstrasi: ${escape(readText(path).trim())}. Bukti: \`${path}\`.\n`;
 }
-output += '\nAudit 25 SKIP awal: 15 kasus diaktifkan kembali; 10 kasus legacy tetap SKIP, tidak dihapus atau dihitung PASS. Alasan per kasus dan penyesuaian assertion terhadap UI aktual dijelaskan di [MAP_SKIP_AUDIT.md](MAP_SKIP_AUDIT.md). Panduan eksekusi/demonstrasi: [RUNNING_TESTS.md](RUNNING_TESTS.md). Checklist HP fisik: [ANDROID_MANUAL_CHECKLIST.md](ANDROID_MANUAL_CHECKLIST.md), seluruhnya belum diuji.\n';
+output += '\nAudit 25 SKIP awal: 15 kasus diaktifkan kembali; 10 kasus legacy tetap SKIP, tidak dihapus atau dihitung PASS. Alasan per kasus dan penyesuaian assertion terhadap UI aktual dijelaskan di [MAP_SKIP_AUDIT.md](MAP_SKIP_AUDIT.md). Panduan eksekusi/demonstrasi: [RUNNING_TESTS.md](RUNNING_TESTS.md). Status per skenario HP fisik: [ANDROID_MANUAL_CHECKLIST.md](ANDROID_MANUAL_CHECKLIST.md). Pemeriksaan ADB, build/install dan hasil ucapan STT dicatat terpisah pada [ANDROID_STT_FIX](../voice/ANDROID_STT_FIX.md); pemeriksaan setup tidak membuktikan seluruh checklist berhasil.\n';
 for (const [feature, path] of [['Formulir web', 'qa-results/affected-web.txt'], ['Formulir mobile', 'qa-results/affected-mobile.txt']]) {
   if (existsSync(path)) output += `\n- Pengujian ulang ${feature}: ${readText(path).includes('All tests passed!') ? 'PASS' : 'Belum lulus'}. Bukti: \`${path}\`. Skenario yang sama tidak dihitung dua kali pada total di atas.\n`;
 }
 output += '\n## Batas verifikasi\n\n- E2E menggunakan build ranah_web pada Chromium desktop dan emulasi Pixel 7. Ini bukan pengujian APK/iOS pada HP fisik.\n- Respons eksternal BMKG, MAGMA, BIG, InaRISK, OSM dan routing diuji dengan fixture/fake pada tes integrasi; ketersediaan layanan langsung tidak disimpulkan dari PASS.\n- Login/logout admin, pengelolaan status pengaduan, dan CRUD admin belum tersedia pada backend. Batas akses yang tersedia diuji; fitur baru tidak dibuat.\n- Database PHPUnit adalah SQLite :memory:. Database dan storage E2E berada di qa-results/api-* dan tidak memakai database aplikasi.\n- Workflow GitHub Actions baru disiapkan; eksekusi di GitHub belum dilakukan dalam sesi lokal ini.\n- Pemeriksaan visual dan aksesibilitas berlaku pada skenario dan ukuran layar yang diuji; belum merupakan audit WCAG seluruh aplikasi.\n';
 let changed = [];
 try {
-  changed = [...execFileSync('git', ['diff', '--name-only'], { encoding: 'utf8' }).split(/\r?\n/), ...execFileSync('git', ['ls-files', '--others', '--exclude-standard'], { encoding: 'utf8' }).split(/\r?\n/)].filter(Boolean);
+  const gitOptions = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
+  changed = [...execFileSync('git', ['diff', '--name-only'], gitOptions).split(/\r?\n/), ...execFileSync('git', ['ls-files', '--others', '--exclude-standard'], gitOptions).split(/\r?\n/)].filter(Boolean);
 } catch { /* Reporting can also run from a downloaded source archive. */ }
-output += '\n## File dalam working tree\n\nTiga file registrasi plugin mobile sudah berubah sebelum pekerjaan QA dan dipertahankan.\n\n' + changed.map(file => `- \`${file}\``).join('\n') + '\n';
+output += '\n## File dalam working tree\n\nDaftar berikut diambil dari git diff dan file belum terlacak saat laporan dibuat.\n\n' + changed.map(file => `- \`${file}\``).join('\n') + '\n';
 mkdirSync('docs/qa', { recursive: true });
 writeFileSync('docs/qa/TEST_RESULTS.md', output);
 console.log(JSON.stringify({ total: cases.length, passed: cases.filter(row => row.status === 'PASS').length, failed: cases.filter(row => row.status === 'FAIL').length }));

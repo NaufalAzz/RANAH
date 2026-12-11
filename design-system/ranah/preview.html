@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RANAH Design System Preview — Dark & Light</title>
+  <style>
+    :root {
+      --font: 'Roboto', system-ui, -apple-system, sans-serif;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --transition: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="dark"] {
+      --header: #091522;
+      --bg: #0C1B2A;
+      --bg-end: #102A3F;
+      --surface: #13263B;
+      --surface-raised: #1A334D;
+      --line: rgba(255,255,255,0.14);
+      --text: #F0F6FA;
+      --text-2: #B8CAD9;
+      --text-muted: #8CA3B8;
+      --accent: #5CE1E6;
+      --on-accent: #081420;
+      --accent-soft: rgba(92,225,230,0.14);
+      --l4-bg: #3B151D; --l4-fg: #FFD5D7; --l4-bd: #D51E25;
+      --l3-bg: #3A2013; --l3-fg: #FFD8BF; --l3-bd: #EA580C;
+      --l2-bg: #362812; --l2-fg: #FFE7B3; --l2-bd: #D97706;
+      --l1-bg: #112F22; --l1-fg: #B8F2CE; --l1-bd: #16A34A;
+      --shadow: none;
+    }
+    [data-theme="light"] {
+      --header: #FFFFFF;
+      --bg: #F1F5F9;
+      --bg-end: #E6EEF5;
+      --surface: #FFFFFF;
+      --surface-raised: #E8F0F7;
+      --line: #D1DEE9;
+      --text: #0F1E2E;
+      --text-2: #33485C;
+      --text-muted: #52687D;
+      --accent: #0E3B52;
+      --on-accent: #FFFFFF;
+      --accent-soft: #E0EDF5;
+      --l4-bg: #FEECEE; --l4-fg: #9E1117; --l4-bd: #D51E25;
+      --l3-bg: #FFF1E6; --l3-fg: #9A3412; --l3-bd: #EA580C;
+      --l2-bg: #FEF6E2; --l2-fg: #92400E; --l2-bd: #D97706;
+      --l1-bg: #E9F9EF; --l1-fg: #14532D; --l1-bd: #16A34A;
+      --shadow: 0 2px 10px rgba(15,30,46,0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      color: var(--text);
+      background: linear-gradient(155deg, var(--bg), var(--bg-end));
+      min-height: 100vh;
+      transition: background var(--transition), color var(--transition);
+    }
+    header {
+      background: var(--header);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand { font-weight: 600; font-size: 18px; letter-spacing: .02em; }
+    .sub { color: var(--text-muted); font-size: 13px; }
+    button {
+      background: var(--surface-raised);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 10px 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: transparent;
+    }
+    main { max-width: 1120px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .pill {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .l4 { background: var(--l4-bg); color: var(--l4-fg); border-color: var(--l4-bd); }
+    .l3 { background: var(--l3-bg); color: var(--l3-fg); border-color: var(--l3-bd); }
+    .l2 { background: var(--l2-bg); color: var(--l2-fg); border-color: var(--l2-bd); }
+    .l1 { background: var(--l1-bg); color: var(--l1-fg); border-color: var(--l1-bd); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">RANAH — Sistem Desain Terpadu</div>
+      <div class="sub">Modern Civic Tech × Geospatial Intelligence</div>
+    </div>
+    <button class="primary" onclick="const r=document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark';">
+      Ganti Tema (Gelap / Terang)
+    </button>
+  </header>
+  <main>
+    <div class="card">
+      <h2 style="margin:0 0 8px">Status Zona &amp; Tingkat Aktivitas</h2>
+      <p style="margin:0 0 14px; color:var(--text-2)">Warna semantik bencana tetap terbaca jelas pada mode gelap maupun mode terang.</p>
+      <div style="display:flex; flex-wrap:wrap; gap:8px">
+        <span class="pill l4">Level IV · Awas</span>
+        <span class="pill l3">Level III · Siaga</span>
+        <span class="pill l2">Level II · Waspada</span>
+        <span class="pill l1">Level I · Normal</span>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div style="color:var(--accent); font-size:12px; font-weight:600">PETA GEOSPASIAL</div>
+        <h3 style="margin:6px 0 8px">Peta dan Siaga Erupsi</h3>
+        <p style="margin:0; color:var(--text-2); font-size:14px">Kontur topografi halus menjadi ciri visual utama tanpa mengganggu keterbacaan peta.</p>
+      </div>
+      <div class="card">
+        <div style="color:var(--accent); font-size:12px; font-weight:600">AKSES CEPAT</div>
+        <h3 style="margin:6px 0 8px">Kontak Darurat &amp; Suara</h3>
+        <p style="margin:0; color:var(--text-2); font-size:14px">Target sentuh minimal 48px, kontras ≥ 4.5:1, dan navigasi suara satu sentuhan.</p>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

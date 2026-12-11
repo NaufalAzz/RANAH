@@ -1,5 +1,7 @@
 # Tooltip RANAH
 
+Pengaturan privasi memakai tooltip pada toggle perlindungan (kredensial perangkat, tanpa PIN RANAH), penghapusan lokal (hanya kontak tambahan setelah konfirmasi), dan pintasan kontak menuju Menu. Status proses/error memakai live region dan label tombol eksplisit. Web menampilkan batas localStorage/DevTools secara langsung; tooltip bukan satu-satunya tempat penjelasan risiko. Keyboard/teks besar/reduced motion diuji melalui widget; TalkBack/VoiceOver fisik belum diverifikasi. Lihat [CONTACT_PRIVACY](../voice/CONTACT_PRIVACY.md).
+
 ## Komponen bersama
 
 `RanahTooltip` dan `RanahTooltipFocus` berada di `packages/ranah_accessibility/lib/src/ranah_tooltip.dart`. Keduanya dipakai oleh web dan mobile tanpa dependency UI baru.

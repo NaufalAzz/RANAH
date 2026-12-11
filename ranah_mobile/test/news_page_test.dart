@@ -20,7 +20,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Berita dan Event'), findsOneWidget);
+    expect(find.text('Berita Kebencanaan'), findsOneWidget);
     expect(
       find.text('Contoh: Kenali informasi resmi aktivitas gunung api'),
       findsOneWidget,
@@ -37,10 +37,7 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(find.byKey(const ValueKey('news-category-filter')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Erupsi').last);
-    await tester.pumpAndSettle();
+    await _tapCategory(tester, 'Erupsi');
     expect(
       find.text('Berita tidak ditemukan. Coba kata kunci atau kategori lain.'),
       findsOneWidget,
@@ -79,7 +76,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView).first, const Offset(0, 600));
     await tester.pumpAndSettle();
-    expect(find.text('Berita dan Event'), findsOneWidget);
+    expect(find.text('Berita Kebencanaan'), findsOneWidget);
     expect(
       find.text('Contoh: Kenali informasi resmi aktivitas gunung api'),
       findsOneWidget,
@@ -95,10 +92,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('news-category-filter')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pengungsian').last);
-    await tester.pumpAndSettle();
+    await _tapCategory(tester, 'Pengungsian');
     expect(
       find.text('Contoh: Siapkan kebutuhan untuk keadaan darurat'),
       findsOneWidget,
@@ -108,10 +102,7 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(find.byKey(const ValueKey('news-category-filter')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Bantuan').last);
-    await tester.pumpAndSettle();
+    await _tapCategory(tester, 'Bantuan');
     expect(
       find.text('Contoh: Cari tahu jalur evakuasi di sekitar Anda'),
       findsOneWidget,
@@ -142,10 +133,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('news-category-filter')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Banjir').last);
-    await tester.pumpAndSettle();
+    await _tapCategory(tester, 'Banjir');
     await tester.tap(find.byKey(const ValueKey('news-region-filter')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -212,3 +200,18 @@ Finder _newsScrollable() => find.descendant(
   of: find.byKey(const PageStorageKey('news-list-scroll')),
   matching: find.byType(Scrollable),
 );
+
+/// Taps a category chip, scrolling the horizontal chip row until the chip is
+/// built and visible (the row is lazy, so far chips do not exist yet).
+Future<void> _tapCategory(WidgetTester tester, String label) async {
+  final row = find.byKey(const ValueKey('news-category-filter'));
+  final chip = find.descendant(of: row, matching: find.text(label));
+  await tester.scrollUntilVisible(
+    chip,
+    120,
+    scrollable: find.descendant(of: row, matching: find.byType(Scrollable)),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(chip);
+  await tester.pumpAndSettle();
+}

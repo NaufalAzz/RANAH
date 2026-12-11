@@ -4,7 +4,6 @@ import 'package:ranah_accessibility/ranah_accessibility.dart';
 import '../models/news_item.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_background.dart';
-import '../widgets/app_card_surface.dart';
 import '../widgets/app_page_banner.dart';
 import '../widgets/news_artwork.dart';
 import '../widgets/page_motion.dart';
@@ -119,88 +118,37 @@ class _NewsPageState extends State<NewsPage> {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: AppBackground.decoration,
-      child: Stack(
-        children: [
-          const Positioned(
-            right: -150,
-            top: 130,
-            child: _NewsBackgroundRing(size: 330),
-          ),
-          Positioned.fill(
-            child: RanahPageSwitcher(
-              rootPageKey: const ValueKey('news-list'),
-              child: _selectedItem == null
-                  ? _NewsListContent(
-                      key: const ValueKey('news-list'),
-                      volcanoFilter: widget.volcanoFilter,
-                      categories: _categories,
-                      regions: widget.items.map((item) => item.region),
-                      selectedCategory: _category,
-                      selectedRegion: _region,
-                      range: _range,
-                      searchController: _searchController,
-                      items: _filteredNews,
-                      hasPublishedNews: widget.items.isNotEmpty,
-                      loadError: widget.loadError,
-                      isLoading: widget.isLoading,
-                      onRetry: widget.onRetry,
-                      onQueryChanged: (value) => setState(() => _query = value),
-                      onCategorySelected: (value) =>
-                          setState(() => _category = value),
-                      onRegionSelected: (value) =>
-                          setState(() => _region = value),
-                      onRangeSelected: (value) =>
-                          setState(() => _range = value),
-                      onClearFilters: _clearFilters,
-                      onItemSelected: (item) =>
-                          setState(() => _selectedItem = item),
-                    )
-                  : _NewsDetailContent(
-                      key: ValueKey('news-detail-${_selectedItem!.title}'),
-                      item: _selectedItem!,
-                      onBack: () => setState(() => _selectedItem = null),
-                    ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-InputDecoration _filterDecoration(String label) => InputDecoration(
-  labelText: label,
-  labelStyle: const TextStyle(color: AppColors.mutedOnDark),
-  filled: true,
-  fillColor: const Color(0x8C123D5B),
-  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-  enabledBorder: const OutlineInputBorder(
-    borderSide: BorderSide(color: Color(0x6689A4BA)),
-  ),
-  focusedBorder: const OutlineInputBorder(
-    borderSide: BorderSide(color: AppColors.bannerEyebrow, width: 1.5),
-  ),
-);
-
-class _NewsBackgroundRing extends StatelessWidget {
-  const _NewsBackgroundRing({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.035),
-            width: 28,
-          ),
-        ),
+      decoration: AppBackground.of(context),
+      child: RanahPageSwitcher(
+        rootPageKey: const ValueKey('news-list'),
+        child: _selectedItem == null
+            ? _NewsListContent(
+                key: const ValueKey('news-list'),
+                volcanoFilter: widget.volcanoFilter,
+                categories: _categories,
+                regions: widget.items.map((item) => item.region),
+                selectedCategory: _category,
+                selectedRegion: _region,
+                range: _range,
+                searchController: _searchController,
+                items: _filteredNews,
+                hasPublishedNews: widget.items.isNotEmpty,
+                loadError: widget.loadError,
+                isLoading: widget.isLoading,
+                onRetry: widget.onRetry,
+                onQueryChanged: (value) => setState(() => _query = value),
+                onCategorySelected: (value) =>
+                    setState(() => _category = value),
+                onRegionSelected: (value) => setState(() => _region = value),
+                onRangeSelected: (value) => setState(() => _range = value),
+                onClearFilters: _clearFilters,
+                onItemSelected: (item) => setState(() => _selectedItem = item),
+              )
+            : _NewsDetailContent(
+                key: ValueKey('news-detail-${_selectedItem!.title}'),
+                item: _selectedItem!,
+                onBack: () => setState(() => _selectedItem = null),
+              ),
       ),
     );
   }
@@ -250,6 +198,7 @@ class _NewsListContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return ListView(
       key: const PageStorageKey('news-list-scroll'),
       padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
@@ -268,32 +217,61 @@ class _NewsListContent extends StatelessWidget {
             child: volcanoFilter,
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+          padding: const EdgeInsets.only(top: 12),
+          child: SizedBox(
+            height: AppSizes.minimumTapTarget,
+            child: ListView.separated(
+              key: const ValueKey('news-category-filter'),
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              itemCount: categories.length + 1,
+              separatorBuilder: (_, index) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final category = index == 0
+                    ? _NewsPageState._allCategories
+                    : categories[index - 1];
+                final selected = category == selectedCategory;
+                return Material(
+                  color: selected ? tokens.accent : tokens.surface,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => onCategorySelected(category),
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minHeight: AppSizes.minimumTapTarget,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                        border: Border.all(
+                          color: selected ? tokens.accent : tokens.line,
+                        ),
+                      ),
+                      child: Text(
+                        category == _NewsPageState._allCategories
+                            ? 'Semua'
+                            : category,
+                        style: TextStyle(
+                          color: selected
+                              ? tokens.onAccent
+                              : tokens.textSecondary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
           child: Row(
             children: [
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  key: const ValueKey('news-category-filter'),
-                  initialValue: selectedCategory,
-                  isExpanded: true,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
-                  dropdownColor: AppColors.darkPanel,
-                  iconEnabledColor: Colors.white70,
-                  decoration: _filterDecoration('Kategori'),
-                  items: [
-                    const DropdownMenuItem(
-                      value: _NewsPageState._allCategories,
-                      child: Text('Semua kategori'),
-                    ),
-                    for (final category in categories)
-                      DropdownMenuItem(value: category, child: Text(category)),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) onCategorySelected(value);
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
               Expanded(
                 child: NewsRegionField(
                   key: const ValueKey('news-region-filter'),
@@ -302,29 +280,34 @@ class _NewsListContent extends StatelessWidget {
                   onChanged: onRegionSelected,
                 ),
               ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: NewsDateRangeField(
+                  key: const ValueKey('news-date-range'),
+                  value: range,
+                  onChanged: onRangeSelected,
+                ),
+              ),
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
-          child: NewsDateRangeField(
-            key: const ValueKey('news-date-range'),
-            value: range,
-            onChanged: onRangeSelected,
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            key: const ValueKey('news-clear-filters'),
-            onPressed: onClearFilters,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.bannerEyebrow,
+        if (selectedCategory != _NewsPageState._allCategories ||
+            selectedRegion.isNotEmpty ||
+            range != null ||
+            searchController.text.isNotEmpty)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              key: const ValueKey('news-clear-filters'),
+              onPressed: onClearFilters,
+              style: TextButton.styleFrom(
+                foregroundColor: tokens.accent,
+                minimumSize: const Size(48, 44),
+              ),
+              icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
+              label: const Text('Hapus semua filter'),
             ),
-            icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
-            label: const Text('Hapus semua filter'),
           ),
-        ),
         const SizedBox(height: 30),
         if (items.isEmpty)
           _EmptyNewsResults(
@@ -333,48 +316,257 @@ class _NewsListContent extends StatelessWidget {
             isLoading: isLoading,
             onRetry: onRetry,
           )
-        else
-          for (final item in items) ...[
-            _NewsArticleCard(item: item, onTap: () => onItemSelected(item)),
-            const SizedBox(height: 36),
+        else ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: _NewsLeadCard(
+              item: items.first,
+              onTap: () => onItemSelected(items.first),
+            ),
+          ),
+          for (final item in items.skip(1)) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: _NewsStreamCard(
+                item: item,
+                onTap: () => onItemSelected(item),
+              ),
+            ),
           ],
+        ],
       ],
     );
   }
 }
 
 class _NewsSectionBanner extends StatelessWidget {
-  const _NewsSectionBanner();
+  const _NewsSectionBanner({this.onBack});
+
+  final VoidCallback? onBack;
 
   @override
-  Widget build(BuildContext context) => AppPageBanner(
-    icon: Icons.newspaper_rounded,
-    eyebrow: 'INFORMASI RANAH',
-    title: 'Berita dan Event',
-    subtitle: 'Informasi terkini seputar bencana',
-    minHeight: AppSizes.pageBannerMinHeight,
-    padding: EdgeInsets.fromLTRB(
-      AppSpacing.xl,
-      AppSpacing.md,
-      AppSpacing.md,
-      AppSpacing.md,
-    ),
-    iconSize: 38,
-    iconGap: AppSpacing.lg,
-    gradient: AppGradients.sectionBanner,
-    eyebrowStyle: TextStyle(
-      color: AppColors.bannerEyebrow,
-      fontSize: 13,
-      fontWeight: FontWeight.w800,
-      letterSpacing: 1.1,
-    ),
-    titleStyle: AppTypography.pageTitle.copyWith(
-      color: AppColors.onDark,
-      fontSize: 20,
-      height: 1.1,
-      fontWeight: FontWeight.w800,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return AppPageBanner(
+      icon: Icons.newspaper_rounded,
+      eyebrow: 'Berita & buletin',
+      title: 'Berita Kebencanaan',
+      subtitle: 'Informasi kejadian dan pembaruan resmi kebencanaan',
+      accent: tokens.accent,
+      actions: [
+        if (onBack != null)
+          RanahHeaderAction(
+            icon: Icons.arrow_back_rounded,
+            label: 'Kembali',
+            onPressed: onBack,
+          ),
+      ],
+      minHeight: AppSizes.pageBannerMinHeight,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      iconSize: 38,
+      iconGap: AppSpacing.lg,
+      titleStyle: AppTypography.pageTitle.copyWith(
+        color: tokens.textPrimary,
+        fontSize: 20,
+        height: 1.1,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+  }
+}
+
+/// Full-width lead story: photo header, tonal body, no divider lines.
+class _NewsLeadCard extends StatelessWidget {
+  const _NewsLeadCard({required this.item, required this.onTap});
+
+  final NewsItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return RanahGlassBentoCard(
+      onTap: onTap,
+      radius: AppRadii.card,
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 16 / 10,
+            child: NewsArtwork(
+              item: item,
+              featured: true,
+              borderRadius: BorderRadius.zero,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _NewsMeta(item: item),
+                const SizedBox(height: 7),
+                Text(
+                  item.title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Newsreader',
+                    package: 'ranah_accessibility',
+                    color: tokens.textPrimary,
+                    fontSize: 23,
+                    height: 1.16,
+                    letterSpacing: -.4,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (item.summary.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    item.summary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: tokens.textSecondary,
+                      fontSize: 13,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Framed tonal card in the mobile stream; the thumbnail collapses cleanly
+/// when an article has no photo so the text takes the full width.
+class _NewsStreamCard extends StatelessWidget {
+  const _NewsStreamCard({required this.item, required this.onTap});
+
+  final NewsItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    final hasPhoto = item.imageUrl != null;
+    return RanahGlassBentoCard(
+      onTap: onTap,
+      radius: AppRadii.card,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _NewsMeta(item: item),
+                const SizedBox(height: 6),
+                Text(
+                  item.title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 16,
+                    height: 1.25,
+                    letterSpacing: -.2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (item.summary.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    item.summary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: tokens.textSecondary,
+                      fontSize: 12.5,
+                      height: 1.42,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (hasPhoto) ...[
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 88,
+              height: 88,
+              child: NewsArtwork(
+                item: item,
+                featured: false,
+                height: 88,
+                borderRadius: BorderRadius.circular(AppRadii.image),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Category eyebrow plus date metadata, shared by both card types.
+class _NewsMeta extends StatelessWidget {
+  const _NewsMeta({required this.item});
+
+  final NewsItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    final label = item.timeLabel;
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
+            item.category.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: item.accent,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: .7,
+            ),
+          ),
+        ),
+        if (label != null) ...[
+          Text(
+            ' · ',
+            style: TextStyle(color: tokens.textMuted, fontSize: 10.5),
+          ),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: tokens.textMuted,
+                fontSize: 10.5,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 class _NewsSearchField extends StatelessWidget {
@@ -385,102 +577,33 @@ class _NewsSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return SizedBox(
       height: AppSizes.minimumTapTarget,
       child: TextField(
         controller: controller,
         onChanged: onChanged,
         textInputAction: TextInputAction.search,
+        style: TextStyle(color: tokens.textPrimary, fontSize: 14),
         decoration: InputDecoration(
           hintText: 'Cari berita...',
-          hintStyle: const TextStyle(color: Color(0xFF8A8A8A), fontSize: 14),
-          prefixIcon: const Icon(
-            Icons.search_rounded,
-            color: Color(0xFF888888),
-          ),
+          hintStyle: TextStyle(color: tokens.textMuted, fontSize: 14),
+          prefixIcon: Icon(Icons.search_rounded, color: tokens.textMuted),
           filled: true,
-          fillColor: Colors.white,
+          fillColor: tokens.surface,
           contentPadding: EdgeInsets.zero,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.pill),
-            borderSide: BorderSide.none,
+            borderSide: BorderSide(color: tokens.line),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.pill),
-            borderSide: BorderSide.none,
+            borderSide: BorderSide(color: tokens.line),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.pill),
-            borderSide: const BorderSide(color: Color(0xFF8BC8FF), width: 2),
+            borderSide: BorderSide(color: tokens.accent, width: 2),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NewsArticleCard extends StatelessWidget {
-  const _NewsArticleCard({required this.item, required this.onTap});
-
-  final NewsItem item;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-      child: AppCardSurface(
-        variant: AppCardVariant.news,
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: item.imageUrl == null ? 5.6 : 2.3,
-              child: NewsArtwork(item: item, featured: true),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.category.toUpperCase(),
-                    style: TextStyle(
-                      color: item.accent,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    item.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 18, height: 1.25),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    item.summary,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.ink,
-                      fontSize: 13,
-                      height: 1.25,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  if (item.timeLabel != null)
-                    Text(
-                      item.timeLabel!,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -502,13 +625,16 @@ class _EmptyNewsResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18),
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: tokens.surface,
           borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: tokens.line),
+          boxShadow: tokens.elevation,
         ),
         child: Column(
           children: [
@@ -521,12 +647,12 @@ class _EmptyNewsResults extends StatelessWidget {
                   ? 'Berita tidak ditemukan. Coba kata kunci atau kategori lain.'
                   : 'Belum ada berita yang dipublikasikan.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.muted, fontSize: 14),
+              style: TextStyle(color: tokens.textSecondary, fontSize: 14),
             ),
             if (isLoading)
               const Padding(
                 padding: EdgeInsets.only(top: 12),
-                child: LinearProgressIndicator(),
+                child: LoadingSkeleton(),
               )
             else if (loadError != null && onRetry != null)
               TextButton.icon(
@@ -553,35 +679,13 @@ class _NewsDetailContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return Column(
       children: [
-        const _NewsSectionBanner(),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-          color: AppColors.darkPanel,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: onBack,
-              icon: const Icon(Icons.arrow_back_rounded, size: 18),
-              label: const Text('Kembali'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                backgroundColor: AppColors.darkPanel,
-                minimumSize: const Size(48, AppSizes.minimumTapTarget),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                side: const BorderSide(color: AppColors.darkPanelBorder),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.control),
-                ),
-              ),
-            ),
-          ),
-        ),
+        _NewsSectionBanner(onBack: onBack),
         Expanded(
           child: Container(
-            color: const Color(0xFF132F45),
+            decoration: AppBackground.of(context),
             child: ListView(
               key: const PageStorageKey('news-detail-scroll'),
               padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
@@ -595,8 +699,10 @@ class _NewsDetailContent extends StatelessWidget {
                   width: double.infinity,
                   margin: const EdgeInsets.fromLTRB(10, 12, 10, 0),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF3F6F8),
+                    color: tokens.surface,
                     borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: tokens.line),
+                    boxShadow: tokens.elevation,
                   ),
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
                   child: Column(
@@ -613,8 +719,11 @@ class _NewsDetailContent extends StatelessWidget {
                       const SizedBox(height: 5),
                       Text(
                         item.title,
-                        style: Theme.of(context).textTheme.titleLarge
-                            ?.copyWith(fontSize: 22, height: 1.24),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontSize: 22,
+                          height: 1.24,
+                          color: tokens.textPrimary,
+                        ),
                       ),
                       const SizedBox(height: 5),
                       if (!(item.source?.toUpperCase().contains('BNPB') ??
@@ -622,10 +731,10 @@ class _NewsDetailContent extends StatelessWidget {
                           item.publishedAt.isNotEmpty)
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.calendar_today_outlined,
                               size: 14,
-                              color: AppColors.muted,
+                              color: tokens.textMuted,
                             ),
                             const SizedBox(width: 6),
                             Flexible(

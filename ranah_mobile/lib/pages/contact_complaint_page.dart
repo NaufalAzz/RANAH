@@ -20,10 +20,12 @@ class ContactComplaintPage extends StatefulWidget {
     required this.onBack,
     this.complaintApi,
     this.mediaPicker,
+    this.onOpenPrivacy,
     super.key,
   });
 
   final VoidCallback onBack;
+  final VoidCallback? onOpenPrivacy;
   final ComplaintApi? complaintApi;
   final ComplaintMediaPicker? mediaPicker;
 
@@ -161,36 +163,42 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
 
       await showDialog<void>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          backgroundColor: AppColors.darkPanel,
-          icon: const Icon(
-            Icons.cloud_done_outlined,
-            size: 36,
-            color: Color(0xFF91D4C8),
-          ),
-          title: const Text(
-            'Pengaduan Berhasil Dikirim',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
-          ),
-          content: Text(
-            'Server menerima pengaduan. Nomor referensi: '
-            '#${receipt.id}. Waktu diterima: ${_formatReceivedAt(receipt.receivedAt)}.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.mutedOnDark, height: 1.45),
-          ),
-          actionsAlignment: MainAxisAlignment.center,
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('OK'),
+        builder: (dialogContext) {
+          final tokens = dialogContext.ranah;
+          return AlertDialog(
+            backgroundColor: tokens.surface,
+            icon: Icon(
+              Icons.cloud_done_outlined,
+              size: 36,
+              color: tokens.safeText,
             ),
-          ],
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            side: const BorderSide(color: AppColors.darkPanelBorder),
-          ),
-        ),
+            title: Text(
+              'Pengaduan Berhasil Dikirim',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            content: Text(
+              'Server menerima pengaduan. Nomor referensi: '
+              '#${receipt.id}. Waktu diterima: ${_formatReceivedAt(receipt.receivedAt)}.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: tokens.textSecondary, height: 1.45),
+            ),
+            actionsAlignment: MainAxisAlignment.center,
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('OK'),
+              ),
+            ],
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadii.card),
+              side: BorderSide(color: tokens.line),
+            ),
+          );
+        },
       );
     } catch (error) {
       if (!mounted) return;
@@ -266,8 +274,9 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return DecoratedBox(
-      decoration: AppBackground.decoration,
+      decoration: AppBackground.of(context),
       child: Stack(
         children: [
           const Positioned(
@@ -279,7 +288,7 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
             children: [
               const _ContactBanner(),
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
@@ -287,7 +296,7 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
                     icon: const Icon(Icons.arrow_back_rounded, size: 17),
                     label: const Text('Kembali ke Menu'),
                     style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
+                      foregroundColor: tokens.textPrimary,
                       minimumSize: const Size(0, AppSizes.minimumTapTarget),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
@@ -303,7 +312,10 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
                 child: RanahTabStack(
                   index: _selectedTab,
                   children: [
-                    _EmergencyContactList(onContactTap: _handleContactTap),
+                    _EmergencyContactList(
+                      onContactTap: _handleContactTap,
+                      onOpenPrivacy: widget.onOpenPrivacy,
+                    ),
                     _ComplaintForm(
                       formKey: _formKey,
                       nameController: _nameController,
@@ -343,17 +355,21 @@ class _ContactBanner extends StatelessWidget {
   const _ContactBanner();
 
   @override
-  Widget build(BuildContext context) => const AppPageBanner(
+  Widget build(BuildContext context) => AppPageBanner(
+    showContours: false,
     icon: Icons.phone_in_talk_rounded,
     eyebrow: 'LAYANAN RANAH',
     title: 'Kontak & Pengaduan',
     subtitle: 'Hubungi kami atau kirim laporan',
     minHeight: 76,
-    padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 10),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: 10,
+    ),
     iconSize: 37,
     iconGap: AppSpacing.md,
     eyebrowStyle: TextStyle(
-      color: AppColors.bannerEyebrow,
+      color: context.ranah.accent,
       fontSize: 13,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.7,
@@ -407,9 +423,13 @@ class _ContactTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return Material(
-      color: selected ? AppColors.primary : const Color(0xFF405A73),
-      borderRadius: BorderRadius.circular(10),
+      color: selected ? tokens.accent : tokens.surfaceRaised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: selected ? tokens.accent : tokens.line),
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
@@ -419,7 +439,7 @@ class _ContactTabButton extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                color: selected ? Colors.white : const Color(0xFFD1D9E2),
+                color: selected ? tokens.onAccent : tokens.textPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
               ),
@@ -432,9 +452,10 @@ class _ContactTabButton extends StatelessWidget {
 }
 
 class _EmergencyContactList extends StatelessWidget {
-  const _EmergencyContactList({required this.onContactTap});
+  const _EmergencyContactList({required this.onContactTap, this.onOpenPrivacy});
 
   final ValueChanged<EmergencyContact> onContactTap;
+  final VoidCallback? onOpenPrivacy;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
@@ -443,71 +464,37 @@ class _EmergencyContactList extends StatelessWidget {
   );
 
   Widget _contactContent(BuildContext context) {
+    final tokens = context.ranah;
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
       children: [
         Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: const Color(0xFF922F41).withValues(alpha: 0.82),
+            color: tokens.eruptionBg,
             borderRadius: BorderRadius.circular(8),
           ),
-          child: const Text.rich(
-            TextSpan(
-              style: TextStyle(color: Colors.white, fontSize: 13, height: 1.3),
-              children: [
-                TextSpan(
-                  text: 'Catatan: ',
-                  style: TextStyle(
-                    color: Color(0xFFFF6E72),
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                TextSpan(
-                  text: 'Untuk kondisi yang mengancam keselamatan jiwa dan membutuhkan pertolongan segera, gunakan Kontak Darurat. Jangan menunggu laporan melalui formulir diproses.',
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: const Color(0xFF922F41).withValues(alpha: 0.72),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: const Text(
-            'Ketuk nomor untuk melihat sumber dan konfirmasi panggilan. '
-            'Layanan daerah dapat berbeda ketersediaannya.',
+          child: Text(
+            'Nyawa terancam? Telepon sekarang, jangan tunggu pengaduan.',
             style: TextStyle(
-              color: Colors.white,
+              color: tokens.textPrimary,
               fontSize: 13,
-              fontWeight: FontWeight.w600,
               height: 1.3,
             ),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 13, 4, 8),
-          child: Text(
-            'Kontak Darurat',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
+        const SizedBox(height: 8),
         ContactManagement(
+          onOpenPrivacy: onOpenPrivacy,
           repository: contactRepository,
           dialer: PhoneDialer().openDialer,
-          builtInBuilder: (context, contact) {
+          builtInBuilder: (context, contact, numberGroup) {
             final original = allEmergencyContacts.firstWhere(
               (c) => c.id == contact.id,
             );
             return _EmergencyContactCard(
               contact: original,
+              numberGroup: numberGroup,
               onTap: () => onContactTap(original),
             );
           },
@@ -518,67 +505,77 @@ class _EmergencyContactList extends StatelessWidget {
 }
 
 class _EmergencyContactCard extends StatelessWidget {
-  const _EmergencyContactCard({required this.contact, required this.onTap});
+  const _EmergencyContactCard({
+    required this.contact,
+    required this.numberGroup,
+    required this.onTap,
+  });
 
   final EmergencyContact contact;
+  final Widget Function(Widget) numberGroup;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return AppCardSurface(
       variant: AppCardVariant.contact,
-      onTap: onTap,
       minimumHeight: 52,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xs,
         vertical: AppSpacing.xs,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: const BoxDecoration(
-              color: Color(0xFFD9363D),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(contact.icon, color: Colors.white, size: 18),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  contact.name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    height: 1.2,
-                    fontWeight: FontWeight.w700,
-                  ),
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: tokens.eruption,
+                  shape: BoxShape.circle,
                 ),
-                Text(
-                  contact.note ?? contact.sourceAttribution,
-                  style: const TextStyle(
-                    color: Color(0xFFB7C8D7),
-                    fontSize: 13,
-                  ),
+                child: Icon(contact.icon, color: Colors.white, size: 18),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      contact.name,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 13,
+                        height: 1.2,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            contact.displayNumber,
-            style: TextStyle(
-              color: contact.numberVerified
-                  ? const Color(0xFFFF494F)
-                  : const Color(0xFFFFB45C),
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
+          numberGroup(
+            TextButton(
+              key: ValueKey('call-${contact.id}'),
+              onPressed: onTap,
+              style: TextButton.styleFrom(
+                foregroundColor: contact.numberVerified
+                    ? tokens.eruptionText
+                    : tokens.warningText,
+                minimumSize: const Size(48, 48),
+                visualDensity: VisualDensity.standard,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              child: Text(contact.displayNumber),
             ),
           ),
         ],
@@ -630,6 +627,7 @@ class _ComplaintForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return Form(
       key: formKey,
       child: SingleChildScrollView(
@@ -637,12 +635,12 @@ class _ComplaintForm extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Form Pengaduan',
               style: TextStyle(
-                color: Colors.white,
+                color: tokens.textPrimary,
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 13),
@@ -675,12 +673,15 @@ class _ComplaintForm extends StatelessWidget {
                 child: DropdownButtonFormField<String>(
                   initialValue: selectedCategory,
                   isExpanded: true,
+                  dropdownColor: tokens.surface,
                   style: AppTypography.bodyLarge.copyWith(
-                    color: AppColors.ink,
+                    color: tokens.textPrimary,
                     fontWeight: FontWeight.w600,
                   ),
-                  decoration: _inputDecoration('Pilih kategori...')
-                      .copyWith(errorText: fieldErrors['kategori']),
+                  decoration: _inputDecoration(
+                    context,
+                    'Pilih kategori...',
+                  ).copyWith(errorText: fieldErrors['kategori']),
                   items: [
                     for (final category in complaintCategories)
                       DropdownMenuItem(
@@ -688,6 +689,7 @@ class _ComplaintForm extends StatelessWidget {
                         child: Text(
                           category,
                           style: AppTypography.bodyLarge.copyWith(
+                            color: tokens.textPrimary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -721,19 +723,21 @@ class _ComplaintForm extends StatelessWidget {
               ),
               style: OutlinedButton.styleFrom(
                 alignment: Alignment.centerLeft,
-                backgroundColor: Colors.white,
-                disabledForegroundColor: AppColors.muted,
+                foregroundColor: tokens.textPrimary,
+                backgroundColor: tokens.surface,
+                disabledForegroundColor: tokens.textMuted,
+                side: BorderSide(color: tokens.lineStrong),
                 minimumSize: const Size(0, AppSizes.minimumTapTarget),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
               child: Text(
                 'Pilih hingga 3 foto JPG, PNG, atau WebP (maksimal 5 MB per foto).',
-                style: TextStyle(color: Color(0xFFD0D9E1), fontSize: 13),
+                style: TextStyle(color: tokens.textSecondary, fontSize: 13),
               ),
             ),
             if (attachments.isNotEmpty) ...[
@@ -742,12 +746,12 @@ class _ComplaintForm extends StatelessWidget {
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.image, color: Colors.white70),
+                  leading: Icon(Icons.image, color: tokens.textSecondary),
                   title: Text(
                     file.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: tokens.textPrimary),
                   ),
                   trailing: RanahTooltip(
                     message: isSubmitting
@@ -757,13 +761,13 @@ class _ComplaintForm extends StatelessWidget {
                       onPressed: isSubmitting
                           ? null
                           : () => onRemoveAttachment(file),
-                      icon: const Icon(Icons.close, color: Colors.white70),
+                      icon: Icon(Icons.close, color: tokens.textSecondary),
                     ),
                   ),
                 ),
             ],
             const SizedBox(height: 12),
-            _FormLabel(label: 'Deskripsi Kejadian'),
+            const _FormLabel(label: 'Deskripsi Kejadian'),
             _TextInput(
               controller: descriptionController,
               enabled: !isSubmitting,
@@ -776,10 +780,7 @@ class _ComplaintForm extends StatelessWidget {
             for (final entry in fieldErrors.entries.where(
               (entry) => entry.key.startsWith('media'),
             ))
-              Text(
-                entry.value,
-                style: const TextStyle(color: Color(0xFFFFB7B7)),
-              ),
+              Text(entry.value, style: TextStyle(color: tokens.eruptionText)),
             const SizedBox(height: 8),
             CheckboxListTile(
               value: consented,
@@ -789,12 +790,13 @@ class _ComplaintForm extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               dense: true,
-              activeColor: AppColors.primary,
-              title: const Text(
+              activeColor: tokens.accent,
+              checkColor: tokens.onAccent,
+              title: Text(
                 'Saya setuju data pengaduan dan foto terpilih dikirim ke server '
                 'RANAH untuk pencatatan laporan.',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: tokens.textPrimary,
                   fontSize: 13,
                   height: 1.3,
                 ),
@@ -804,13 +806,14 @@ class _ComplaintForm extends StatelessWidget {
               Text(
                 fieldErrors['persetujuan'] ??
                     'Persetujuan diperlukan sebelum mengirim.',
-                style: const TextStyle(color: Color(0xFFFFB7B7)),
+                style: TextStyle(color: tokens.eruptionText),
               ),
             const SizedBox(height: 8),
             FilledButton(
               onPressed: isSubmitting || isPickingMedia ? null : onSubmit,
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: tokens.accent,
+                foregroundColor: tokens.onAccent,
                 minimumSize: const Size(0, AppSizes.minimumTapTarget),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
@@ -824,7 +827,7 @@ class _ComplaintForm extends StatelessWidget {
                   ? 'Belum ada pengaduan yang terkirim dari sesi ini.'
                   : 'Berhasil dikirim dari sesi ini: $submissionCount',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFFD0D9E1), fontSize: 13),
+              style: TextStyle(color: tokens.textSecondary, fontSize: 13),
             ),
           ],
         ),
@@ -840,12 +843,13 @@ class _FormLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Text(
         label,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: tokens.textPrimary,
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
@@ -877,14 +881,15 @@ class _TextInput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return TextFormField(
       controller: controller,
       enabled: enabled,
       keyboardType: keyboardType,
       maxLines: maxLines,
       validator: validator,
-      style: const TextStyle(color: AppColors.ink, fontSize: 13),
-      decoration: _inputDecoration(hint).copyWith(
+      style: TextStyle(color: tokens.textPrimary, fontSize: 13),
+      decoration: _inputDecoration(context, hint).copyWith(
         labelText: label,
         errorText: errorText,
         errorMaxLines: 3,
@@ -902,18 +907,28 @@ class _TextInput extends StatelessWidget {
   }
 }
 
-InputDecoration _inputDecoration(String hint) {
+InputDecoration _inputDecoration(BuildContext context, String hint) {
+  final tokens = context.ranah;
   return InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(color: Color(0xFF8995A4), fontSize: 13),
+    hintStyle: TextStyle(color: tokens.textMuted, fontSize: 13),
+    labelStyle: TextStyle(color: tokens.textSecondary, fontSize: 13),
     filled: true,
-    fillColor: Colors.white,
+    fillColor: tokens.surface,
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide.none,
+      borderSide: BorderSide(color: tokens.lineStrong),
     ),
-    errorStyle: const TextStyle(color: Color(0xFFFFB7B7), fontSize: 13),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: tokens.lineStrong),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: tokens.accent, width: 1.5),
+    ),
+    errorStyle: TextStyle(color: tokens.eruptionText, fontSize: 13),
   );
 }
 
@@ -928,10 +943,7 @@ class _ContactBackgroundRing extends StatelessWidget {
         height: 280,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.035),
-            width: 25,
-          ),
+          border: Border.all(color: context.ranah.contourColor, width: 25),
         ),
       ),
     );

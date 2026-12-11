@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../theme/ranah_theme.dart';
 import '../widgets/ranah_background.dart';
@@ -105,15 +106,15 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                                       .textTheme
                                       .headlineSmall
                                       ?.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
+                                        color: context.ranah.textPrimary,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                 ),
                                 const SizedBox(height: RanahSpacing.sm),
                                 Text(
                                   'Acuan kebutuhan ${section.requirement}',
-                                  style: const TextStyle(
-                                    color: RanahColors.headerMuted,
+                                  style: TextStyle(
+                                    color: context.ranah.textSecondary,
                                   ),
                                 ),
                                 const SizedBox(height: RanahSpacing.xl),
@@ -121,28 +122,28 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                                   width: double.infinity,
                                   padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFFF5DC),
+                                    color: context.ranah.warningBg,
                                     borderRadius: BorderRadius.circular(
                                       RanahRadii.md,
                                     ),
                                     border: Border.all(
-                                      color: const Color(0xFFE6BB53),
+                                      color: context.ranah.warningBorder,
                                     ),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
                                       Icon(
                                         Icons.info_outline,
-                                        color: Color(0xFF795B13),
+                                        color: context.ranah.warning,
                                       ),
-                                      SizedBox(width: RanahSpacing.sm),
+                                      const SizedBox(width: RanahSpacing.sm),
                                       Expanded(
                                         child: Text(
-                                          'MODE PRATINJAU — belum terhubung ke server. Tidak ada data yang dapat diubah atau disimpan.',
+                                          'Mode pratinjau — belum terhubung ke server. Tidak ada data yang dapat diubah atau disimpan.',
                                           style: TextStyle(
-                                            color: Color(0xFF5F4A15),
+                                            color: context.ranah.warningText,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
@@ -152,11 +153,14 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                                 ),
                                 const SizedBox(height: RanahSpacing.xl),
                                 Card(
-                                  elevation: 1,
-                                  color: Colors.white,
+                                  elevation: 0,
+                                  color: context.ranah.surface,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(
                                       RanahRadii.md,
+                                    ),
+                                    side: BorderSide(
+                                      color: context.ranah.line,
                                     ),
                                   ),
                                   child: Padding(
@@ -173,8 +177,9 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                                               .textTheme
                                               .titleLarge
                                               ?.copyWith(
-                                                color: RanahColors.ink,
-                                                fontWeight: FontWeight.w700,
+                                                color:
+                                                    context.ranah.textPrimary,
+                                                fontWeight: FontWeight.w600,
                                               ),
                                         ),
                                         const SizedBox(height: RanahSpacing.lg),
@@ -187,10 +192,10 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               children: [
-                                                const Icon(
+                                                Icon(
                                                   Icons.circle,
                                                   size: 8,
-                                                  color: RanahColors.primary,
+                                                  color: context.ranah.accent,
                                                 ),
                                                 const SizedBox(
                                                   width: RanahSpacing.md,
@@ -198,8 +203,10 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                                                 Expanded(
                                                   child: Text(
                                                     detail,
-                                                    style: const TextStyle(
-                                                      color: RanahColors.ink,
+                                                    style: TextStyle(
+                                                      color: context
+                                                          .ranah
+                                                          .textPrimary,
                                                     ),
                                                   ),
                                                 ),
@@ -207,10 +214,10 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                                             ),
                                           ),
                                         const Divider(height: 24),
-                                        const Text(
+                                        Text(
                                           'Aksi pengelolaan akan tersedia setelah autentikasi dan penyimpanan server diimplementasikan.',
                                           style: TextStyle(
-                                            color: RanahColors.muted,
+                                            color: context.ranah.textMuted,
                                           ),
                                         ),
                                       ],
@@ -236,13 +243,13 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
   Widget _topBar(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final compact = constraints.maxWidth < 520;
+      final tokens = context.ranah;
       return Container(
         height: 66,
         padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 20),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [RanahColors.headerStart, RanahColors.headerEnd],
-          ),
+        decoration: BoxDecoration(
+          color: tokens.headerBg,
+          border: Border(bottom: BorderSide(color: tokens.line)),
         ),
         child: Row(
           children: [
@@ -254,25 +261,27 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
+                  color: tokens.textPrimary,
+                  fontWeight: FontWeight.w600,
                   fontSize: compact ? 16 : 17,
                 ),
               ),
             ),
+            const RanahThemeToggle(compact: true),
+            const SizedBox(width: 6),
             if (compact)
               IconButton(
                 tooltip: 'Keluar pratinjau',
                 onPressed: widget.onExit,
-                icon: const Icon(Icons.logout, color: Colors.white),
+                icon: Icon(Icons.logout, color: tokens.textPrimary),
               )
             else
               TextButton.icon(
                 onPressed: widget.onExit,
-                icon: const Icon(Icons.logout, color: Colors.white),
-                label: const Text(
+                icon: Icon(Icons.logout, color: tokens.textPrimary),
+                label: Text(
                   'Keluar pratinjau',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: tokens.textPrimary),
                 ),
               ),
           ],
@@ -281,95 +290,106 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
     },
   );
 
-  Widget _sidebar() => Container(
-    width: 270,
-    color: Colors.white,
-    padding: const EdgeInsets.symmetric(vertical: 18),
-    child: ListView(
-      children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 4, 20, 18),
-          child: Row(
-            children: [
-              RanahBrandMark(size: 42),
-              SizedBox(width: RanahSpacing.md),
-              Expanded(
-                child: Text(
-                  'RANAH',
-                  style: TextStyle(
-                    color: RanahColors.ink,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .5,
+  Widget _sidebar() {
+    final tokens = context.ranah;
+    return Container(
+      width: 270,
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        border: Border(right: BorderSide(color: tokens.line)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 18),
+      child: ListView(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
+            child: Row(
+              children: [
+                const RanahBrandMark(size: 42),
+                const SizedBox(width: RanahSpacing.md),
+                Expanded(
+                  child: Text(
+                    'RANAH',
+                    style: TextStyle(
+                      color: tokens.textPrimary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
-          child: Text(
-            'MENU PENGELOLAAN',
-            style: TextStyle(
-              color: RanahColors.muted,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: .8,
+              ],
             ),
           ),
-        ),
-        for (var i = 0; i < _sections.length; i++) _navItem(i),
-      ],
-    ),
-  );
-
-  Widget _mobileSectionPicker() => DropdownButtonFormField<int>(
-    key: const ValueKey('admin-section-picker'),
-    initialValue: _selected,
-    isExpanded: true,
-    style: const TextStyle(color: RanahColors.ink),
-    iconEnabledColor: RanahColors.ink,
-    iconDisabledColor: RanahColors.muted,
-    decoration: const InputDecoration(
-      labelText: 'Menu pengelolaan',
-      border: OutlineInputBorder(),
-      filled: true,
-      fillColor: Colors.white,
-    ),
-    items: [
-      for (var i = 0; i < _sections.length; i++)
-        DropdownMenuItem(
-          value: i,
-          child: Text(
-            _sections[i].title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: Text(
+              'Menu pengelolaan',
+              style: TextStyle(
+                color: tokens.textMuted,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0,
+              ),
+            ),
           ),
-        ),
-    ],
-    onChanged: (value) {
-      if (value != null) setState(() => _selected = value);
-    },
-  );
+          for (var i = 0; i < _sections.length; i++) _navItem(i),
+        ],
+      ),
+    );
+  }
+
+  Widget _mobileSectionPicker() {
+    final tokens = context.ranah;
+    return DropdownButtonFormField<int>(
+      key: const ValueKey('admin-section-picker'),
+      initialValue: _selected,
+      isExpanded: true,
+      style: TextStyle(color: tokens.textPrimary),
+      dropdownColor: tokens.surface,
+      iconEnabledColor: tokens.textPrimary,
+      iconDisabledColor: tokens.textMuted,
+      decoration: InputDecoration(
+        labelText: 'Menu pengelolaan',
+        border: const OutlineInputBorder(),
+        filled: true,
+        fillColor: tokens.surfaceRaised,
+      ),
+      items: [
+        for (var i = 0; i < _sections.length; i++)
+          DropdownMenuItem(
+            value: i,
+            child: Text(
+              _sections[i].title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: (value) {
+        if (value != null) setState(() => _selected = value);
+      },
+    );
+  }
 
   Widget _navItem(int index) {
     final section = _sections[index];
     final selected = index == _selected;
+    final tokens = context.ranah;
     return Material(
       color: Colors.transparent,
       child: ListTile(
         selected: selected,
-        selectedTileColor: const Color(0xFFF0EBFA),
+        selectedTileColor: tokens.surfaceRaised,
         leading: Icon(
           section.icon,
-          color: selected ? RanahColors.primary : RanahColors.muted,
+          color: selected ? tokens.accent : tokens.textMuted,
         ),
         title: Text(
           section.title,
           style: TextStyle(
-            color: selected ? RanahColors.primary : RanahColors.ink,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? tokens.accent : tokens.textPrimary,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
           ),
         ),
         onTap: () => setState(() => _selected = index),

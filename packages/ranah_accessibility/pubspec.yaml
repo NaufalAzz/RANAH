@@ -20,6 +20,10 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/bromo-tengger.jpg
+    - assets/bromo-tengger-hero.jpg
+    - assets/hero_mountain_light.jpg
+    - assets/indonesia-coastline.webp
     - assets/geojson/ranah_krb_big_terverifikasi.geojson
     - assets/volcano-atlas.webp
     - assets/volcano-atlas-1.webp
@@ -27,3 +31,7 @@ flutter:
     - assets/volcano-atlas-3.webp
     - assets/volcano-atlas-4.webp
     - assets/volcano-atlas-5.webp
+  fonts:
+    - family: Newsreader
+      fonts:
+        - asset: assets/Newsreader.ttf

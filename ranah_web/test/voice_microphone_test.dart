@@ -5,6 +5,7 @@ import 'package:ranah_accessibility/ranah_accessibility.dart';
 void main() {
   Widget app(VoiceMicrophoneState state, {bool reduceMotion = false}) =>
       MaterialApp(
+        theme: ThemeData.light(),
         home: MediaQuery(
           data: MediaQueryData(disableAnimations: reduceMotion),
           child: Center(child: VoiceMicrophone(state: state)),
@@ -24,7 +25,7 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
     expect(
       tester.widget<Icon>(find.byIcon(Icons.mic_rounded)).color,
-      const Color(0xFFFFD180),
+      RanahThemeTokens.light.accentWarm,
     );
   });
 
@@ -36,7 +37,7 @@ void main() {
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     expect(
       tester.widget<Icon>(find.byIcon(Icons.mic_rounded)).color,
-      const Color(0xFF8DE6B4),
+      RanahThemeTokens.light.safeText,
     );
     expect(find.byKey(const ValueKey('voice-ripples')), findsNothing);
     await tester.pumpWidget(app(VoiceMicrophoneState.notFound));
@@ -44,7 +45,7 @@ void main() {
     expect(find.byIcon(Icons.question_mark_rounded), findsOneWidget);
     expect(
       tester.widget<Icon>(find.byIcon(Icons.mic_rounded)).color,
-      const Color(0xFFFFBAC2),
+      RanahThemeTokens.light.eruptionText,
     );
     expect(find.byKey(const ValueKey('voice-ripples')), findsNothing);
   });
@@ -63,7 +64,7 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
     expect(
       tester.widget<Icon>(find.byIcon(Icons.mic_rounded)).color,
-      const Color(0xFF8DE5EC),
+      RanahThemeTokens.light.accent,
     );
   });
 }

@@ -31,3 +31,6 @@ playwright-report/
 test-results/
 qa-baseline-*
 qa-analyze-*
+
+# Local pre-redesign snapshot, kept on disk, not versioned
+backup/

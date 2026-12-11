@@ -4,18 +4,28 @@ import 'package:flutter/material.dart';
 
 /// Ink, sea blue and glacier blue shared by information surfaces on both clients.
 abstract final class RanahPalette {
-  static const deep = Color(0xFF102E46);
-  static const panel = Color(0xFF153D58);
-  static const line = Color(0xFF486C81);
-  static const text = Color(0xFFF2F8FA);
-  static const secondary = Color(0xFFC3D7E2);
-  static const highlight = Color(0xFF96E0DE);
+  static const pageBackground = Color(0xFF0C1B2A);
+  static const pageGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [pageBackground, Color(0xFF0E2234), Color(0xFF102A3F)],
+    stops: [0, .55, 1],
+  );
+  static const deep = Color(0xFF0E2234);
+  static const panel = Color(0xFF13263B);
+  static const line = Color(0x24FFFFFF);
+  static const text = Color(0xFFF0F6FA);
+  static const secondary = Color(0xFFB8CAD9);
+  static const highlight = Color(0xFF5CE1E6);
   static const warning = Color(0xFFFFB6A6);
 }
 
 /// Contours at the edge of a header leave its title and controls unobstructed.
 class RanahContours extends CustomPainter {
-  const RanahContours();
+  const RanahContours({this.color = const Color(0x328CDACF)});
+
+  final Color color;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
@@ -23,8 +33,8 @@ class RanahContours extends CustomPainter {
     final ink = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
-      ..shader = const LinearGradient(
-        colors: [Color(0x008CDACF), Color(0x358CDACF)],
+      ..shader = LinearGradient(
+        colors: [color.withValues(alpha: 0), color],
       ).createShader(Rect.fromLTWH(-width, 0, width, size.height));
     canvas.save();
     canvas.clipRect(Offset.zero & size);
@@ -50,7 +60,7 @@ class RanahContours extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(RanahContours oldDelegate) => false;
+  bool shouldRepaint(RanahContours oldDelegate) => oldDelegate.color != color;
 }
 
 /// An editorial category symbol for articles whose publisher supplied no photo.

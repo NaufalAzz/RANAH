@@ -1,5 +1,24 @@
 # Skenario pengujian
 
+## Regresi STT Android, 6 Desember 2026
+
+Source: `packages/ranah_accessibility/test/device_voice_engine_test.dart`. SDK dan channel Android memakai fake; ucapan nyata memakai checklist [ANDROID_STT_FIX](../voice/ANDROID_STT_FIX.md).
+
+| Skenario | Expected result |
+| --- | --- |
+| `id-ID`, `id_ID`, `id`, `in-ID`, `in_ID`, `in`, kapitalisasi/script; preferensi wilayah | Kirim tag aktual Indonesia; jangan salah menerima `identity`, `ind-ID`, `en-ID`, `idX`, `id--ID` |
+| Daftar kosong/tidak lengkap, enumerasi gagal/timeout | Satu percobaan eksplisit `id-ID`; tidak mengganti ke bahasa Inggris atau menyimpulkan unsupported |
+| Init gagal, izin ditolak, layanan hilang, listen gagal, kode error SDK | Kategori dan pesan sesuai sebab; bahasa unavailable terpisah dari unsupported |
+| Retry, init/startup timeout, batal saat daftar masih dimuat | Batas waktu bekerja; pembatalan mencegah mikrofon terlambat; retry memakai sesi baru |
+| Pemulihan izin dan pengaturan tidak tersedia | Tombol Coba lagi/pengaturan berfungsi; membuka pengaturan tidak memulai mikrofon lain; diuji pada 390px dan teks 200% |
+| Diagnostik debug | Tidak memuat label locale, transkrip, nama, nomor atau payload kode error tidak dikenal |
+
+## Privasi kontak tambahan
+
+`packages/ranah_accessibility/test/contact_privacy_test.dart` menambahkan 22 kasus: isolasi/persistensi container, penghapusan atomik dan kegagalan tulis, autentikasi batal/gagal, kunci/buka/dua menit, akses resmi, pencarian/editor/dialog telepon lama, suara terkunci, error tanpa payload, dan migrasi readback/pembersihan terputus. UI penghapusan juga diuji pada lebar 390 dengan teks 200% dan reduced motion. Seluruh adapter perangkat/telepon adalah fake.
+
+`QA-P01` pada Chromium desktop dan Pixel 7 emulasi membuat fixture kontak, membuka ulang profil sama, memeriksa profil lain kosong, serta mengamati request/console/pageerror agar tidak memuat fixture. `QA-P02` menguji pintasan ke Menu, pembatalan penghapusan, konfirmasi penghapusan dan kontak resmi yang tetap ada. Tidak menyatakan semua kemungkinan jalur API/log bebas kebocoran. Hasil aktual mengikuti runner; tidak mengurangi assertion kasus lama.
+
 Hasil aktual per test berada pada `TEST_RESULTS.md`, dibangkitkan dari runner. Tabel ini mendefinisikan input dan expected result, bukan mencatat PASS sebelum eksekusi. `QA-E01` sampai `QA-E06` juga merupakan awalan nama test Playwright.
 
 | ID | Fitur / jenis | Skenario dan input | Expected result | Bukti actual / status |
@@ -75,3 +94,25 @@ Audit setiap 25 SKIP awal ada di [MAP_SKIP_AUDIT.md](MAP_SKIP_AUDIT.md): 15 akti
 | QA-V02 | Web Speech palsu, partial/final, konfirmasi | Tepat satu URI tel yang dicegat, tanpa telepon nyata |
 
 Assertion rinci berada pada test baru paket bersama dan tests/e2e/voice-contacts.spec.js. Hasil aktual: [VOICE_TEST_RESULTS.md](VOICE_TEST_RESULTS.md).
+
+## Direct voice call Android
+
+Seluruh tindakan telepon dimock. Permission/capability native nyata belum diuji pada perangkat.
+
+| ID | Aksi | Assertion |
+| --- | --- | --- |
+| DC01 | Preferensi baru/nonaktif | Hanya dialer, tidak memanggil method direct |
+| DC02 | Aktif/nonaktif, instance baru | Izin diminta saat aktivasi; preferensi dibaca ulang; disable tidak meminta izin |
+| DC03 | Granted/denied/permanentlyDenied/unsupported | Opt-in hanya jika didukung dan granted; lainnya dialer |
+| DC04 | Pribadi valid vs resmi/daerah/pendek/digit berulang | Direct hanya untuk pribadi yang memenuhi syarat |
+| DC05 | Nomor resmi disalin ke pribadi dengan 0/+62/00 | Tetap tidak memakai direct |
+| DC06 | Nomor USSD/invalid | Tidak ada tindakan telepon |
+| DC07 | Prompt dialer lalu aktifkan, atau prompt direct lalu nonaktif/cabut izin | Tidak mempromosikan tindakan; kembali ke dialer bila tidak diizinkan |
+| DC08 | Voice/tombol, partial/final, callback lama, ketuk ganda | Satu dispatch setelah konfirmasi final; mikrofon berhenti |
+| DC09 | Batal/negasi/expiry/tutup/akhir sesi/nama ambigu/ubah kategori | Tidak ada direct maupun dialer; konfirmasi lama tidak berlaku |
+| DC10 | Cancel audio menggantung | Batal tanpa dispatch, batas tunggu terukur oleh fake clock |
+| DC11 | safeFallback vs timeout/hasil tidak dikenal/error native | Fallback dialer hanya jika aman; tidak mencoba ulang status tidak pasti |
+| DC12 | Web/iOS adapter | Tanpa method Android, tetap memakai adapter dialer/tel |
+| DC13 | Toggle keyboard, refresh, font 200% lebar 390, tooltip | Kontrol bekerja, status jelas, tidak overflow |
+
+Source assertion: direct_voice_call_test.dart dan voice_contact_flow_test.dart. Tes Kotlin saat ini kompilasi native, bukan instrumentasi perangkat. Panduan kasus fisik DC-P01–DC-P20: [DEVICE_TESTING](../voice/DEVICE_TESTING.md).

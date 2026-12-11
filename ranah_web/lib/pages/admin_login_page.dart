@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../theme/ranah_theme.dart';
 import '../widgets/ranah_background.dart';
@@ -33,6 +34,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return Scaffold(
       body: RanahBackground(
         child: SafeArea(
@@ -42,10 +44,11 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 470),
                 child: Card(
-                  color: RanahColors.white,
-                  elevation: 8,
+                  color: tokens.surface,
+                  elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(RanahRadii.lg),
+                    side: BorderSide(color: tokens.line),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(RanahSpacing.xl),
@@ -69,27 +72,30 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.headlineSmall
                                 ?.copyWith(
-                                  color: RanahColors.ink,
-                                  fontWeight: FontWeight.w700,
+                                  color: tokens.textPrimary,
+                                  fontWeight: FontWeight.w600,
                                 ),
                           ),
                           const SizedBox(height: RanahSpacing.sm),
-                          const Text(
+                          Text(
                             'Panel ini hanya dapat digunakan setelah layanan autentikasi admin tersedia.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: RanahColors.muted),
+                            style: TextStyle(color: tokens.textSecondary),
                           ),
                           const SizedBox(height: RanahSpacing.xl),
                           TextFormField(
                             key: const ValueKey('admin-username'),
                             controller: _usernameController,
-                            style: const TextStyle(color: RanahColors.ink),
-                            decoration: const InputDecoration(
+                            style: TextStyle(color: tokens.textPrimary),
+                            decoration: InputDecoration(
                               labelText: 'Nama pengguna atau email',
-                              border: OutlineInputBorder(),
+                              labelStyle: TextStyle(
+                                color: tokens.textSecondary,
+                              ),
+                              border: const OutlineInputBorder(),
                               prefixIcon: Icon(
                                 Icons.person_outline,
-                                color: RanahColors.muted,
+                                color: tokens.textMuted,
                               ),
                             ),
                             validator: (value) =>
@@ -102,13 +108,16 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                             key: const ValueKey('admin-password'),
                             controller: _passwordController,
                             obscureText: true,
-                            style: const TextStyle(color: RanahColors.ink),
-                            decoration: const InputDecoration(
+                            style: TextStyle(color: tokens.textPrimary),
+                            decoration: InputDecoration(
                               labelText: 'Kata sandi',
-                              border: OutlineInputBorder(),
+                              labelStyle: TextStyle(
+                                color: tokens.textSecondary,
+                              ),
+                              border: const OutlineInputBorder(),
                               prefixIcon: Icon(
                                 Icons.lock_outline,
-                                color: RanahColors.muted,
+                                color: tokens.textMuted,
                               ),
                             ),
                             validator: (value) => value == null || value.isEmpty
@@ -126,12 +135,12 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                           ),
                           if (_connectionMessage) ...[
                             const SizedBox(height: RanahSpacing.md),
-                            const Text(
+                            Text(
                               'Layanan autentikasi belum terhubung. Tidak ada akses admin yang diberikan.',
-                              key: ValueKey('admin-auth-unavailable'),
+                              key: const ValueKey('admin-auth-unavailable'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: Color(0xFF9B1C1C),
+                                color: tokens.eruptionText,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -143,11 +152,11 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                             label: const Text('Lihat pratinjau kerangka'),
                           ),
                           const SizedBox(height: RanahSpacing.sm),
-                          const Text(
+                          Text(
                             'Pratinjau tidak memverifikasi identitas dan tidak memberi hak akses admin.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: RanahColors.muted,
+                              color: tokens.textMuted,
                               fontSize: 16,
                             ),
                           ),

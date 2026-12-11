@@ -100,8 +100,9 @@ class _GunungReportPageState extends State<GunungReportPage> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return Scaffold(
-      backgroundColor: const Color(0xFF0B233A),
+      backgroundColor: tokens.pageBg,
       appBar: AppBar(
         leading: IconButton(
           onPressed: () => Navigator.of(context).maybePop(),
@@ -120,10 +121,9 @@ class _GunungReportPageState extends State<GunungReportPage> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          DecoratedBox(decoration: AppBackground.decoration),
-          const ColoredBox(color: Color(0x66091C30)),
+          DecoratedBox(decoration: AppBackground.of(context)),
           if (_isLoading)
-            const Center(child: CircularProgressIndicator())
+            const Center(child: LoadingSkeleton())
           else if (_data == null)
             _ReportState(
               icon: Icons.cloud_off_outlined,
@@ -274,18 +274,20 @@ class _GunungReportPageState extends State<GunungReportPage> {
                 onPressed: () => _openSource(context, sourceUrl),
                 icon: const Icon(Icons.open_in_new_rounded),
                 label: const Text('Buka laporan MAGMA'),
-                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                style: TextButton.styleFrom(
+                  foregroundColor: context.ranah.accent,
+                ),
               ),
           ],
           const SizedBox(height: 10),
           _EstimatedZone(radius: gunung['radius_perkiraan_km']),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Data ditampilkan sesuai respons API RANAH. Status dan rekomendasi '
             'perlu merujuk sumber resmi. Zona perkiraan bukan batas KRB resmi. '
             'RANAH bukan pengganti arahan PVMBG dan BPBD.',
             style: TextStyle(
-              color: Color(0xFFE2EDF5),
+              color: context.ranah.textSecondary,
               fontSize: 13,
               height: 1.45,
             ),
@@ -427,26 +429,25 @@ class _ReportHeading extends StatelessWidget {
   const _ReportHeading();
 
   @override
-  Widget build(BuildContext context) => const AppPageBanner(
+  Widget build(BuildContext context) => AppPageBanner(
     icon: Icons.landscape_outlined,
     eyebrow: 'INFORMASI RANAH',
     title: 'Aktivitas Gunung Api',
     subtitle: 'Laporan dan informasi yang tersedia',
     minHeight: 0,
-    padding: EdgeInsets.symmetric(
+    padding: const EdgeInsets.symmetric(
       horizontal: AppSpacing.md,
       vertical: AppSpacing.sm,
     ),
     iconSize: 38,
     iconGap: AppSpacing.sm,
     eyebrowStyle: TextStyle(
-      color: AppColors.bannerEyebrow,
+      color: context.ranah.accent,
       fontSize: 13,
       fontWeight: FontWeight.w800,
       letterSpacing: 0.8,
     ),
-    gradient: AppGradients.sectionBanner,
-    borderRadius: BorderRadius.all(Radius.circular(AppRadii.compact)),
+    borderRadius: const BorderRadius.all(Radius.circular(AppRadii.compact)),
   );
 }
 
@@ -455,24 +456,28 @@ class _StatusBadge extends StatelessWidget {
   final String status;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerRight,
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF5C04D),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        status,
-        style: const TextStyle(
-          color: Color(0xFF382500),
-          fontSize: 13,
-          fontWeight: FontWeight.w800,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: tokens.warningBg,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: tokens.warningBorder),
+        ),
+        child: Text(
+          status,
+          style: TextStyle(
+            color: tokens.warningText,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ReportCard extends StatelessWidget {
@@ -481,51 +486,55 @@ class _ReportCard extends StatelessWidget {
   final String? imageUrl;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: const Color(0xE5173A5B),
-      borderRadius: BorderRadius.circular(9),
-      border: Border.all(color: const Color(0xFF397394)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Laporan Gunung Api',
-          style: TextStyle(
-            color: Color(0xFF9ED7FF),
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: tokens.line),
+        boxShadow: tokens.elevation,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Laporan Gunung Api',
+            style: TextStyle(
+              color: tokens.accent,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        Text(
-          nama,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
+          Text(
+            nama,
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-        ),
-        const SizedBox(height: 9),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: SizedBox(
-            width: double.infinity,
-            height: 148,
-            child: imageUrl == null
-                ? VolcanoArtwork(name: nama)
-                : Image.network(
-                    imageUrl!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        VolcanoArtwork(name: nama),
-                  ),
+          const SizedBox(height: 9),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: SizedBox(
+              width: double.infinity,
+              height: 148,
+              child: imageUrl == null
+                  ? VolcanoArtwork(name: nama)
+                  : Image.network(
+                      imageUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          VolcanoArtwork(name: nama),
+                    ),
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _InfoSection extends StatelessWidget {
@@ -539,56 +548,60 @@ class _InfoSection extends StatelessWidget {
   final List<(String, String)> rows;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: const Color(0xE5173A5B),
-      borderRadius: BorderRadius.circular(9),
-      border: Border.all(color: const Color(0xFF397394)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, color: const Color(0xFF9ED7FF), size: 19),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: tokens.line),
+        boxShadow: tokens.elevation,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: tokens.accent, size: 19),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        for (final row in rows) ...[
-          if (rows.length > 1)
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final row in rows) ...[
+            if (rows.length > 1)
+              Text(
+                row.$1,
+                style: TextStyle(
+                  color: tokens.textSecondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             Text(
-              row.$1,
-              style: const TextStyle(
-                color: Color(0xFFD1E5F1),
+              row.$2,
+              style: TextStyle(
+                color: tokens.textPrimary,
                 fontSize: 13,
-                fontWeight: FontWeight.w700,
+                height: 1.35,
               ),
             ),
-          Text(
-            row.$2,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              height: 1.35,
-            ),
-          ),
-          if (row != rows.last) const SizedBox(height: 7),
+            if (row != rows.last) const SizedBox(height: 7),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _EstimatedZone extends StatelessWidget {
@@ -597,27 +610,29 @@ class _EstimatedZone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     final hasRadius = radius != null && radius.toString().trim().isNotEmpty;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xE5173A5B),
+        color: tokens.surface,
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: const Color(0xFF397394)),
+        border: Border.all(color: tokens.warningBorder),
+        boxShadow: tokens.elevation,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.radar_rounded, color: Color(0xFFFFD278), size: 21),
+          Icon(Icons.radar_rounded, color: tokens.warningText, size: 21),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Zona perkiraan',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: tokens.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
@@ -627,8 +642,8 @@ class _EstimatedZone extends StatelessWidget {
                   hasRadius
                       ? 'Radius perkiraan: $radius km. Bukan batas KRB resmi.'
                       : 'Data radius perkiraan belum tersedia. Batas KRB resmi tidak ditampilkan.',
-                  style: const TextStyle(
-                    color: Color(0xFFE6EDF2),
+                  style: TextStyle(
+                    color: tokens.textSecondary,
                     fontSize: 13,
                     height: 1.35,
                   ),
@@ -655,31 +670,34 @@ class _ReportState extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white, size: 44),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: tokens.textPrimary, size: 44),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontWeight: FontWeight.w800,
+              ),
+              textAlign: TextAlign.center,
             ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            message,
-            style: const TextStyle(color: Color(0xFFE2EDF5)),
-            textAlign: TextAlign.center,
-          ),
-          if (action != null) ...[const SizedBox(height: 14), action!],
-        ],
+            const SizedBox(height: 6),
+            Text(
+              message,
+              style: TextStyle(color: tokens.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            if (action != null) ...[const SizedBox(height: 14), action!],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-
-import '../theme/app_theme.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 class FeaturePlaceholderPage extends StatelessWidget {
   const FeaturePlaceholderPage({
@@ -16,6 +15,7 @@ class FeaturePlaceholderPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
@@ -28,29 +28,41 @@ class FeaturePlaceholderPage extends StatelessWidget {
                 width: 88,
                 height: 88,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAE6F7),
+                  color: tokens.accentSoft,
                   borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: tokens.line),
                 ),
-                child: Icon(icon, color: AppColors.primary, size: 42),
+                child: Icon(icon, color: tokens.accent, size: 42),
               ),
               const SizedBox(height: 20),
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: tokens.textPrimary,
+                ),
               ),
               const SizedBox(height: 10),
               Text(
                 description,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: AppColors.muted,
-                    ),
+                  color: tokens.textSecondary,
+                ),
               ),
               const SizedBox(height: 18),
-              const Chip(
-                avatar: Icon(Icons.construction_outlined, size: 18),
-                label: Text('Fondasi UI'),
+              Chip(
+                avatar: Icon(
+                  Icons.construction_outlined,
+                  size: 18,
+                  color: tokens.accent,
+                ),
+                label: Text(
+                  'Fondasi UI',
+                  style: TextStyle(color: tokens.textPrimary),
+                ),
+                backgroundColor: tokens.surface,
+                side: BorderSide(color: tokens.line),
               ),
             ],
           ),

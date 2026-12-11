@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'phone_number.dart';
+import 'contact_repository.dart';
+import 'contact_privacy_settings.dart';
 
 Future<void> openPhoneDialer(String input) async {
   final number = normalizePhoneNumber(input);
@@ -28,38 +30,68 @@ Future<void> openPhoneDialer(String input) async {
 
 Future<void> showPhoneFallback(
   BuildContext context,
-  String number,
-) => showDialog<void>(
-  context: context,
-  builder: (context) => AlertDialog(
-    backgroundColor: const Color(0xFF163F60),
-    titleTextStyle: const TextStyle(
-      color: Colors.white,
-      fontSize: 20,
-      fontWeight: FontWeight.w700,
-    ),
-    contentTextStyle: const TextStyle(color: Colors.white, fontSize: 16),
-    title: const Text('Telepon belum dapat dibuka'),
-    content: SelectableText(
-      'Gunakan perangkat telepon untuk menghubungi nomor berikut:\n$number',
-    ),
-    actions: [
-      TextButton(
-        style: TextButton.styleFrom(foregroundColor: const Color(0xFF8DE5EC)),
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Tutup'),
-      ),
-      TextButton(
-        style: TextButton.styleFrom(foregroundColor: const Color(0xFF8DE5EC)),
-        onPressed: () async {
-          await Clipboard.setData(ClipboardData(text: number));
-          if (context.mounted) Navigator.pop(context);
-        },
-        child: const Text('Salin nomor'),
-      ),
-    ],
-  ),
-);
+  String number, {
+  ContactRepository? repository,
+}) async {
+  if (repository?.restricted == true) return;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  var copyFailed = false;
+  final copied = await showDialog<bool>(
+    context: context,
+    builder: (context) {
+      final dialog = StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          backgroundColor: const Color(0xFF163F60),
+          titleTextStyle: const TextStyle(
+            color: Colors.white,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+          contentTextStyle: const TextStyle(color: Colors.white, fontSize: 16),
+          title: const Text('Telepon belum dapat dibuka'),
+          content: SelectableText(
+            'Gunakan perangkat telepon untuk menghubungi nomor berikut:\n$number'
+            '${copyFailed ? '\n\nNomor tidak dapat disalin. Coba lagi.' : ''}',
+          ),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF8DE5EC),
+              ),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Tutup'),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF8DE5EC),
+              ),
+              onPressed: () async {
+                if (!context.mounted || repository?.restricted == true) return;
+                try {
+                  await Clipboard.setData(ClipboardData(text: number));
+                } catch (_) {
+                  if (context.mounted) setState(() => copyFailed = true);
+                  return;
+                }
+                if (context.mounted &&
+                    ModalRoute.of(context)?.isCurrent == true) {
+                  Navigator.pop(context, true);
+                }
+              },
+              child: const Text('Salin nomor'),
+            ),
+          ],
+        ),
+      );
+      return repository == null
+          ? dialog
+          : ContactAccessGuard(repository: repository, child: dialog);
+    },
+  );
+  if (copied == true && messenger?.mounted == true) {
+    messenger!.showSnackBar(const SnackBar(content: Text('Nomor disalin.')));
+  }
+}
 
 Future<void> confirmContactDial(
   BuildContext context, {
@@ -67,7 +99,10 @@ Future<void> confirmContactDial(
   required List<String> numbers,
   String source = '',
   Future<void> Function(String)? dialer,
+  ContactRepository? repository,
+  bool Function()? canDial,
 }) async {
+  if (repository?.restricted == true) return;
   final valid = numbers
       .map(normalizePhoneNumber)
       .whereType<String>()
@@ -75,42 +110,60 @@ Future<void> confirmContactDial(
       .toList();
   final selected = await showDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: const Color(0xFF163F60),
-      titleTextStyle: const TextStyle(
-        color: Colors.white,
-        fontSize: 20,
-        fontWeight: FontWeight.w700,
-      ),
-      contentTextStyle: const TextStyle(color: Colors.white, fontSize: 16),
-      title: Text('Hubungi $name?'),
-      content: SingleChildScrollView(
-        child: Text(
-          'Aplikasi telepon akan dibuka. Anda menentukan kapan panggilan dimulai.\n\n$source',
+    builder: (context) {
+      final dialog = AlertDialog(
+        backgroundColor: const Color(0xFF163F60),
+        titleTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
         ),
-      ),
-      actions: [
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: const Color(0xFF8DE5EC)),
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
-        ),
-        for (final number in valid)
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF8DE5EC),
-              foregroundColor: const Color(0xFF0C2B45),
-            ),
-            onPressed: () => Navigator.pop(context, number),
-            child: Text('Buka Telepon $number'),
+        contentTextStyle: const TextStyle(color: Colors.white, fontSize: 16),
+        title: Text('Hubungi $name?'),
+        content: SingleChildScrollView(
+          child: Text(
+            'Aplikasi telepon akan dibuka. Anda menentukan kapan panggilan dimulai.\n\n$source',
           ),
-      ],
-    ),
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF8DE5EC),
+            ),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          for (final number in valid)
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF8DE5EC),
+                foregroundColor: const Color(0xFF0C2B45),
+              ),
+              onPressed: () {
+                if (!context.mounted ||
+                    repository?.restricted == true ||
+                    (canDial != null && !canDial()))
+                  return;
+                Navigator.pop(context, number);
+              },
+              child: Text('Buka Telepon $number'),
+            ),
+        ],
+      );
+      return repository == null
+          ? dialog
+          : ContactAccessGuard(repository: repository, child: dialog);
+    },
   );
-  if (selected == null || !context.mounted) return;
+  if (selected == null || !context.mounted || repository?.restricted == true) {
+    return;
+  }
+  if (canDial != null && !canDial()) return;
   try {
     await (dialer ?? openPhoneDialer)(selected);
   } catch (_) {
-    if (context.mounted) await showPhoneFallback(context, selected);
+    if (canDial != null && !canDial()) return;
+    if (context.mounted)
+      await showPhoneFallback(context, selected, repository: repository);
   }
 }

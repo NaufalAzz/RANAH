@@ -8,7 +8,7 @@ abstract final class AppColors {
   static const primary = Color(0xFF24106B);
   static const primarySoft = Color(0xFFEAE6F7);
   static const primaryDark = Color(0xFF131D39);
-  static const headerStart = Color(0xFF10052E);
+  static const headerStart = Color(0xFF142B43);
   static const bannerStart = Color(0xFF192B4C);
   static const bannerEnd = Color(0xFF133B50);
   static const brandTile = Color(0xFF0A2C4A);
@@ -35,12 +35,6 @@ abstract final class AppColors {
 }
 
 abstract final class AppGradients {
-  static const brandHeader = LinearGradient(
-    colors: [Color(0xFF131B36), Color(0xFF1B2F4B), Color(0xFF111E36)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
   static const pageBanner = LinearGradient(
     colors: [AppColors.bannerStart, AppColors.bannerEnd],
     begin: Alignment.centerLeft,
@@ -178,70 +172,114 @@ abstract final class AppTypography {
 }
 
 abstract final class AppTheme {
-  static ThemeData get light {
+  static ThemeData get light => _build(RanahThemeTokens.light);
+  static ThemeData get dark => _build(RanahThemeTokens.dark);
+
+  static ThemeData _build(RanahThemeTokens tokens) {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      brightness: Brightness.light,
-      primary: AppColors.primary,
-      secondary: AppColors.teal,
-      surface: AppColors.white,
+      seedColor: tokens.accent,
+      brightness: tokens.isDark ? Brightness.dark : Brightness.light,
+      primary: tokens.accent,
+      onPrimary: tokens.onAccent,
+      secondary: tokens.info,
+      surface: tokens.surface,
+      onSurface: tokens.textPrimary,
+      error: tokens.eruption,
     );
 
     return ThemeData(
       tooltipTheme: RanahTooltip.theme,
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: AppColors.canvas,
+      scaffoldBackgroundColor: tokens.pageBg,
+      dividerColor: tokens.line,
       fontFamily: 'Roboto',
-      textTheme: const TextTheme(
-        headlineSmall: AppTypography.headline,
-        titleLarge: AppTypography.pageTitle,
-        titleMedium: AppTypography.sectionTitle,
-        bodyLarge: AppTypography.bodyLarge,
-        bodyMedium: AppTypography.body,
-        bodySmall: AppTypography.caption,
-        labelLarge: AppTypography.label,
-        labelMedium: AppTypography.label,
-        labelSmall: AppTypography.caption,
+      extensions: [tokens],
+      textTheme: TextTheme(
+        headlineSmall: AppTypography.headline.copyWith(color: tokens.textPrimary),
+        titleLarge: AppTypography.pageTitle.copyWith(color: tokens.textPrimary),
+        titleMedium: AppTypography.sectionTitle.copyWith(
+          color: tokens.textPrimary,
+        ),
+        bodyLarge: AppTypography.bodyLarge.copyWith(color: tokens.textPrimary),
+        bodyMedium: AppTypography.body.copyWith(color: tokens.textPrimary),
+        bodySmall: AppTypography.caption.copyWith(color: tokens.textMuted),
+        labelLarge: AppTypography.label.copyWith(color: tokens.textPrimary),
+        labelMedium: AppTypography.label.copyWith(color: tokens.textPrimary),
+        labelSmall: AppTypography.caption.copyWith(color: tokens.textMuted),
       ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: AppColors.onDark,
+      appBarTheme: AppBarTheme(
+        backgroundColor: tokens.headerBg,
+        foregroundColor: tokens.textPrimary,
         centerTitle: false,
         elevation: 0,
         titleTextStyle: TextStyle(
-          color: AppColors.onDark,
+          color: tokens.textPrimary,
           fontSize: 18,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           letterSpacing: 0.2,
         ),
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: tokens.surface,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(
+          color: tokens.textPrimary,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
+        contentTextStyle: TextStyle(
+          color: tokens.textSecondary,
+          fontSize: 14,
+          height: 1.45,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: tokens.line),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: tokens.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+      ),
       cardTheme: CardThemeData(
-        color: AppColors.white,
+        color: tokens.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.card),
-          side: const BorderSide(color: Color(0xFFE5EBF2), width: 1.2),
+          side: BorderSide(color: tokens.line, width: 1.0),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: AppSizes.bottomNavigationHeight,
-        backgroundColor: AppColors.primaryDark,
-        indicatorColor: AppColors.navigationIndicator,
+        backgroundColor: tokens.headerBg,
+        indicatorColor: tokens.accentSoft,
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.compact),
         ),
-        labelTextStyle: const WidgetStatePropertyAll(
-          TextStyle(
-            color: AppColors.onDark,
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            color: states.contains(WidgetState.selected)
+                ? tokens.accent
+                : tokens.textSecondary,
             fontSize: 12.5,
-            fontWeight: FontWeight.w600,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
             letterSpacing: 0.2,
           ),
         ),
-        iconTheme: const WidgetStatePropertyAll(
-          IconThemeData(size: 23, color: AppColors.onDark),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 23,
+            color: states.contains(WidgetState.selected)
+                ? tokens.accent
+                : tokens.textSecondary,
+          ),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -255,12 +293,13 @@ abstract final class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          backgroundColor: tokens.accent,
+          foregroundColor: tokens.onAccent,
           minimumSize: const Size(
             AppSizes.minimumTapTarget,
             AppSizes.minimumTapTarget,
           ),
-          elevation: 2,
-          shadowColor: AppColors.cardShadow,
+          elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadii.compact),
           ),

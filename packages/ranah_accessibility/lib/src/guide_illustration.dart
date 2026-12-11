@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'mitigation_content.dart';
+import 'ranah_theme_system.dart';
 
 /// Original vector illustrations. Motion loops while visible, can be paused,
 /// and is disabled when the device requests reduced animation.
@@ -8,10 +9,12 @@ class GuideIllustration extends StatefulWidget {
   const GuideIllustration({
     required this.step,
     required this.accent,
+    this.controlAccent,
     super.key,
   });
   final IllustratedGuideStep step;
   final Color accent;
+  final Color? controlAccent;
   @override
   State<GuideIllustration> createState() => _GuideIllustrationState();
 }
@@ -68,25 +71,33 @@ class _GuideIllustrationState extends State<GuideIllustration>
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
+    final tokens = context.ranah;
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF103954),
+        color: tokens.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: widget.accent.withValues(alpha: .3)),
+        border: Border.all(color: tokens.line),
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
           RepaintBoundary(
-            child: SizedBox(
-              height: 178,
-              width: double.infinity,
-              child: ExcludeSemantics(
-                child: CustomPaint(
-                  painter: _ScenePainter(
-                    widget.step.scene,
-                    _controller,
-                    widget.accent,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              // Keep the artwork on its original backdrop in both themes.
+              child: ColoredBox(
+                color: const Color(0xFF103954),
+                child: SizedBox(
+                  height: 178,
+                  width: double.infinity,
+                  child: ExcludeSemantics(
+                    child: CustomPaint(
+                      painter: _ScenePainter(
+                        widget.step.scene,
+                        _controller,
+                        widget.accent,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -96,17 +107,17 @@ class _GuideIllustrationState extends State<GuideIllustration>
           Text(
             widget.step.caption,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: tokens.textPrimary,
               fontSize: 15,
               height: 1.4,
             ),
           ),
           const SizedBox(height: 8),
           if (reduced)
-            const Text(
+            Text(
               'Ilustrasi statis · animasi dikurangi sesuai pengaturan perangkat',
-              style: TextStyle(color: Color(0xFFB5CDDE), fontSize: 12),
+              style: TextStyle(color: tokens.textSecondary, fontSize: 12),
               textAlign: TextAlign.center,
             )
           else
@@ -117,7 +128,12 @@ class _GuideIllustrationState extends State<GuideIllustration>
                 _syncMotion();
               },
               style: TextButton.styleFrom(
-                foregroundColor: widget.accent,
+                foregroundColor:
+                    widget.controlAccent ??
+                    tokens.blendColor(
+                      RanahThemeTokens.light.accent,
+                      widget.accent,
+                    ),
                 minimumSize: const Size(48, 48),
               ),
               icon: Icon(

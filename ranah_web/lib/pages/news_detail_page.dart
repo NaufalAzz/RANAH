@@ -15,171 +15,175 @@ class NewsDetailPage extends StatelessWidget {
   final VoidCallback onBack;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final mobile = constraints.maxWidth < 600;
-      final maxWidth = constraints.maxWidth > RanahLayout.maxContentWidth
-          ? RanahLayout.maxContentWidth
-          : constraints.maxWidth;
-      final horizontal = mobile ? 14.0 : 32.0;
-      final imageHeight = mobile
-          ? (constraints.maxWidth * .32).clamp(120.0, 180.0)
-          : 300.0;
-      return RanahPageScrollLayout(
-        maxContentWidth: maxWidth,
-        bottomPadding: 0,
-        title: NewsPageBanner(maxContentWidth: maxWidth),
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              color: RanahColors.backgroundMiddle,
-              padding: const EdgeInsets.symmetric(
-                horizontal: RanahSpacing.lg,
-                vertical: RanahSpacing.sm,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final mobile = constraints.maxWidth < 600;
+        final maxWidth = constraints.maxWidth > RanahLayout.maxContentWidth
+            ? RanahLayout.maxContentWidth
+            : constraints.maxWidth;
+        final horizontal = mobile ? 14.0 : 32.0;
+        final imageHeight = mobile
+            ? (constraints.maxWidth * .32).clamp(120.0, 180.0)
+            : 300.0;
+        return RanahPageScrollLayout(
+          maxContentWidth: maxWidth,
+          bottomPadding: 0,
+          title: NewsPageBanner(maxContentWidth: maxWidth),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                color: tokens.surfaceSubtle,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: RanahSpacing.lg,
+                  vertical: RanahSpacing.sm,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: RanahBackButton(onPressed: onBack),
+                ),
               ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: RanahBackButton(onPressed: onBack),
-              ),
-            ),
-            if (story.imageUrl != null || story.image.isNotEmpty)
-              SizedBox(
-                height: imageHeight,
-                child: HomeStoryImage(
-                  story: story,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
+              if (story.imageUrl != null || story.image.isNotEmpty)
+                SizedBox(
                   height: imageHeight,
+                  child: HomeStoryImage(
+                    story: story,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: imageHeight,
+                  ),
                 ),
-              ),
-            Center(
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 860),
-                width: double.infinity,
-                margin: EdgeInsets.symmetric(
-                  horizontal: mobile ? 8 : 22,
-                  vertical: mobile ? 10 : 22,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF2F5F8),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                padding: EdgeInsets.fromLTRB(
-                  horizontal,
-                  mobile ? RanahSpacing.lg : RanahSpacing.xl,
-                  horizontal,
-                  RanahSpacing.xxl,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      story.isApiRecord
-                          ? story.category.toUpperCase()
-                          : 'CONTOH \u00B7 ${story.category.toUpperCase()}',
-                      style: TextStyle(
-                        color: Color(story.color),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: RanahSpacing.xs),
-                    Text(
-                      story.title,
-                      style: TextStyle(
-                        color: RanahColors.ink,
-                        fontSize: mobile ? 21 : 28,
-                        height: 1.24,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: RanahSpacing.xs),
-                    Text(
-                      story.date,
-                      style: TextStyle(color: RanahColors.muted, fontSize: 12),
-                    ),
-                    if (story.region != null) ...[
-                      const SizedBox(height: RanahSpacing.sm),
+              Center(
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 860),
+                  width: double.infinity,
+                  margin: EdgeInsets.symmetric(
+                    horizontal: mobile ? 8 : 22,
+                    vertical: mobile ? 10 : 22,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: tokens.line),
+                    boxShadow: tokens.elevation,
+                  ),
+                  padding: EdgeInsets.fromLTRB(
+                    horizontal,
+                    mobile ? RanahSpacing.lg : RanahSpacing.xl,
+                    horizontal,
+                    RanahSpacing.xxl,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        'Wilayah: ${story.region}',
-                        style: const TextStyle(
-                          color: RanahColors.muted,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                    if (story.eventAt != null) ...[
-                      const SizedBox(height: RanahSpacing.sm),
-                      Text(
-                        'Waktu kejadian: ${_formatStoryDateTime(story.eventAt!)}',
-                        style: const TextStyle(
-                          color: RanahColors.muted,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                    if (story.imageUrl != null &&
-                        story.imageCaption != null) ...[
-                      const SizedBox(height: RanahSpacing.sm),
-                      Text(
-                        story.imageCaption!,
-                        style: const TextStyle(
-                          color: RanahColors.muted,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: RanahSpacing.xl),
-                    Text(
-                      readableNewsBody(story.title, story.content),
-                      style: TextStyle(
-                        color: RanahColors.ink,
-                        fontSize: 16,
-                        height: mobile ? 1.35 : 1.55,
-                      ),
-                    ),
-                    if (story.author != null) ...[
-                      const SizedBox(height: RanahSpacing.sm),
-                      Text(
-                        'Penulis: ${story.author}',
-                        style: const TextStyle(
-                          color: RanahColors.muted,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                    if (story.source case final source?) ...[
-                      const SizedBox(height: RanahSpacing.xl),
-                      Text(
-                        'Sumber: $source',
+                        story.isApiRecord
+                            ? story.category
+                            : 'CONTOH \u00B7 ${story.category}',
                         style: TextStyle(
-                          color: RanahColors.ink,
-                          fontSize: 12,
+                          color: tokens.accent,
+                          fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ],
-                    if (!story.isApiRecord) ...[
-                      const SizedBox(height: RanahSpacing.lg),
-                      const Text(
-                        'Konten demonstrasi \u2014 bukan berita terkini yang telah diverifikasi.',
+                      const SizedBox(height: RanahSpacing.xs),
+                      Text(
+                        story.title,
                         style: TextStyle(
-                          color: RanahColors.muted,
-                          fontSize: 12,
-                          fontStyle: FontStyle.italic,
+                          color: tokens.textPrimary,
+                          fontSize: mobile ? 21 : 28,
+                          height: 1.24,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
+                      const SizedBox(height: RanahSpacing.xs),
+                      Text(
+                        story.date,
+                        style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                      ),
+                      if (story.region != null) ...[
+                        const SizedBox(height: RanahSpacing.sm),
+                        Text(
+                          'Wilayah: ${story.region}',
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      if (story.eventAt != null) ...[
+                        const SizedBox(height: RanahSpacing.sm),
+                        Text(
+                          'Waktu kejadian: ${_formatStoryDateTime(story.eventAt!)}',
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      if (story.imageUrl != null &&
+                          story.imageCaption != null) ...[
+                        const SizedBox(height: RanahSpacing.sm),
+                        Text(
+                          story.imageCaption!,
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: RanahSpacing.xl),
+                      Text(
+                        readableNewsBody(story.title, story.content),
+                        style: TextStyle(
+                          color: tokens.textPrimary,
+                          fontSize: 16,
+                          height: mobile ? 1.35 : 1.55,
+                        ),
+                      ),
+                      if (story.author != null) ...[
+                        const SizedBox(height: RanahSpacing.sm),
+                        Text(
+                          'Penulis: ${story.author}',
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      if (story.source case final source?) ...[
+                        const SizedBox(height: RanahSpacing.xl),
+                        Text(
+                          'Sumber: $source',
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                      if (!story.isApiRecord) ...[
+                        const SizedBox(height: RanahSpacing.lg),
+                        Text(
+                          'Konten demonstrasi, bukan berita terkini yang telah diverifikasi.',
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 String _formatStoryDateTime(DateTime value) {

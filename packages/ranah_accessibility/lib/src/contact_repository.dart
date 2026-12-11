@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'contact_storage.dart';
+export 'contact_storage.dart';
 
 import 'phone_number.dart';
 
@@ -79,29 +81,12 @@ class RanahContact {
   );
 }
 
-abstract interface class ContactStorage {
-  Future<String?> read(String key);
-  Future<void> write(String key, String value);
-}
-
-class LocalContactStorage implements ContactStorage {
-  @override
-  Future<String?> read(String key) async =>
-      (await SharedPreferences.getInstance()).getString(key);
-  @override
-  Future<void> write(String key, String value) async {
-    if (!await (await SharedPreferences.getInstance()).setString(key, value)) {
-      throw StateError('Kontak tidak dapat disimpan.');
-    }
-  }
-}
-
 class ContactRepository extends ChangeNotifier {
   ContactRepository({
     required this.builtIns,
     ContactStorage? storage,
     this.owner = 'local-device',
-  }) : storage = storage ?? LocalContactStorage();
+  }) : storage = storage ?? defaultContactStorage();
   final List<RanahContact> Function() builtIns;
   final ContactStorage storage;
   final String owner;
@@ -111,13 +96,76 @@ class ContactRepository extends ChangeNotifier {
   Future<void>? _writes;
   bool loaded = false;
   String? error;
+  bool privacyReady = false,
+      protectionEnabled = false,
+      locked = true,
+      supportsProtection = false;
+  int _generation = 0;
+  int privacyRevision = 0;
+  Timer? _relock;
+  bool get nativeProtection => storage is ProtectedContactStorage;
+  bool get restricted => nativeProtection && (!privacyReady || locked);
+  ProtectedContactStorage? get _protection => storage is ProtectedContactStorage
+      ? storage as ProtectedContactStorage
+      : null;
+
+  Future<void> unlock() async {
+    if (_protection == null || !await _protection!.authenticate()) return;
+    await reload();
+    _relock?.cancel();
+    if (protectionEnabled && !restricted)
+      _relock = Timer(const Duration(minutes: 2), lock);
+  }
+
+  Future<void> setProtection(bool enabled) async {
+    if (_protection == null)
+      throw UnsupportedError('Perlindungan ini khusus aplikasi mobile.');
+    await load();
+    if (!await _protection!.authenticate()) return;
+    await _protection!.setProtection(enabled);
+    await reload();
+    if (enabled) lock();
+  }
+
+  Future<void> reload() {
+    _loading = null;
+    error = null;
+    return load();
+  }
+
+  void lock() {
+    if (!nativeProtection) return;
+    _relock?.cancel();
+    if (protectionEnabled || !privacyReady) {
+      _generation++;
+      _loading = null;
+      locked = true;
+      _custom.clear();
+      _favorites.clear();
+      notifyListeners();
+    }
+    unawaited(_protection!.lock().catchError((Object _) {}));
+  }
+
+  Future<void> deleteAllAdditional() => _mutate((list, favorites) {
+    final ids = list.map((c) => c.id).toSet();
+    list.clear();
+    favorites.removeAll(ids);
+  }, privacyChange: true);
+
+  @override
+  void dispose() {
+    _relock?.cancel();
+    super.dispose();
+  }
+
   String get storageKey =>
       'ranah.contacts.v1.${base64Url.encode(utf8.encode(owner))}';
 
   List<RanahContact> get contacts {
     final list = [
       ...builtIns(),
-      ..._custom,
+      if (!restricted) ..._custom,
     ].map((c) => c.copyWith(favorite: _favorites.contains(c.id))).toList();
     list.sort(
       (a, b) => a.favorite == b.favorite
@@ -131,8 +179,25 @@ class ContactRepository extends ChangeNotifier {
 
   Future<void> load() => _loading ??= _load();
   Future<void> _load() async {
+    final generation = _generation;
     try {
+      if (_protection case final protection?) {
+        final state = await protection.status();
+        if (generation != _generation) return;
+        privacyReady = true;
+        protectionEnabled = state.enabled;
+        locked = state.locked;
+        supportsProtection = state.supported;
+        if (locked) {
+          loaded = true;
+          notifyListeners();
+          return;
+        }
+      }
       final raw = await storage.read(storageKey);
+      if (generation != _generation) return;
+      _custom.clear();
+      _favorites.clear();
       if (raw != null) {
         final data = jsonDecode(raw) as Map<String, dynamic>;
         final parsed = (data['contacts'] as List)
@@ -170,10 +235,15 @@ class ContactRepository extends ChangeNotifier {
     }
   }
 
-  Future<void> _mutate(void Function(List<RanahContact>, Set<String>) change) {
+  Future<void> _mutate(
+    void Function(List<RanahContact>, Set<String>) change, {
+    bool privacyChange = false,
+  }) {
     Future<void> apply() async {
       await load();
+      if (restricted) throw const ContactLockException();
       if (error != null) throw StateError(error!);
+      final generation = _generation;
       final next = [..._custom];
       final favorites = {..._favorites};
       change(next, favorites);
@@ -184,12 +254,14 @@ class ContactRepository extends ChangeNotifier {
           'favorites': favorites.toList(),
         }),
       );
+      if (generation != _generation || restricted) return;
       _custom
         ..clear()
         ..addAll(next);
       _favorites
         ..clear()
         ..addAll(favorites);
+      if (privacyChange) privacyRevision++;
       notifyListeners();
     }
 

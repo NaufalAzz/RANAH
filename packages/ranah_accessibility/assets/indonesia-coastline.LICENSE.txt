@@ -1,0 +1,4 @@
+Indonesia coastline preview, derived from Natural Earth 1:50m land polygons.
+Natural Earth vector data are public domain: https://www.naturalearthdata.com/about/terms-of-use/
+Source: https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-land/
+Cropped to Indonesia and surrounding coastlines. No hazard or route data.
