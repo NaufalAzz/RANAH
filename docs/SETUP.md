@@ -52,6 +52,17 @@ Tanpa `schedule:work`, endpoint cuaca/gempa mengembalikan data lama atau kosong.
 
 ## 2. Web (Flutter)
 
+Di Windows, setelah setup backend selesai dan Chrome terpasang, jalankan dari root repo:
+
+```powershell
+.\ranah-web.ps1
+```
+
+Skrip menyalakan backend jika belum berjalan, lalu membuka Flutter Web di Chrome.
+Backend tetap berjalan setelah Flutter berhenti; hentikan dengan `.\ranah.ps1 stop`.
+
+Untuk menjalankan Web secara manual:
+
 ```powershell
 cd ranah_web
 flutter pub get
@@ -66,6 +77,19 @@ ada di `RANAH_CORS_ALLOWED_ORIGINS` (`.env` backend).
 mengubahnya. Hot reload tidak cukup.
 
 ## 3. Android
+
+Di Windows, setelah setup backend selesai, sambungkan HP dan laptop ke Wi-Fi yang sama.
+Colok USB dan izinkan USB debugging. Dari root repo:
+
+```powershell
+.\ranah-mobile.ps1
+```
+
+Perintah ini menghubungkan ADB lewat Wi-Fi, menyalakan satu backend Laravel untuk web
+dan HP, lalu menjalankan Flutter Android saja. Setelah Flutter jalan, kabel USB boleh
+dicabut. Backend tetap berjalan setelah Flutter berhenti; hentikan dengan `.\ranah.ps1 stop`.
+
+Untuk menjalankan Android secara manual:
 
 ```powershell
 cd ranah_mobile
