@@ -34,3 +34,8 @@ qa-analyze-*
 
 # Local pre-redesign snapshot, kept on disk, not versioned
 backup/
+
+# JVM / Gradle crash dumps
+hs_err_pid*.log
+replay_pid*.log
+
