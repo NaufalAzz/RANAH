@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import '../pages/gunung_report_page.dart';
 import '../services/gunung_repository.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_page_banner.dart';
 import '../widgets/app_background.dart';
+import '../widgets/app_page_banner.dart';
 import '../widgets/gunung_freshness_notice.dart';
 import '../widgets/ranah_page_route.dart';
 
@@ -41,10 +41,12 @@ class VolcanicActivityPage extends StatefulWidget {
   const VolcanicActivityPage({
     super.key,
     required this.onBack,
+    this.onOpenMap,
     this.repository,
   });
 
   final VoidCallback onBack;
+  final VoidCallback? onOpenMap;
   final GunungDataRepository? repository;
 
   @override
@@ -62,6 +64,7 @@ class _VolcanicActivityPageState extends State<VolcanicActivityPage> {
   bool _apiReturnedEmpty = false;
   bool _syncing = false;
   String _query = '';
+  String? _selectedLevel;
 
   @override
   void initState() {
@@ -146,89 +149,140 @@ class _VolcanicActivityPageState extends State<VolcanicActivityPage> {
     final tokens = context.ranah;
     return Scaffold(
       backgroundColor: tokens.pageBg,
-      appBar: AppBar(
-        leading: IconButton(
-          onPressed: widget.onBack,
-          icon: const Icon(Icons.arrow_back_rounded),
-          tooltip: 'Kembali',
-        ),
-        title: const Text('Aktivitas Gunung Api'),
-        actions: [
-          IconButton(
-            onPressed: _reload,
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Muat ulang data',
-          ),
-        ],
-      ),
-      body: Stack(
-        fit: StackFit.expand,
+      body: Column(
         children: [
-          DecoratedBox(decoration: AppBackground.of(context)),
-          if (_isLoading)
-            const Center(child: LoadingSkeleton())
-          else if (_items.isEmpty && _syncError != null)
-            _ActivityMessage(
-              icon: Icons.cloud_off_outlined,
-              message: 'Data gunung belum tersedia di perangkat saat offline.',
-              action: FilledButton.icon(
-                onPressed: _reload,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Coba lagi'),
+          AppPageBanner(
+            icon: Icons.landscape_outlined,
+            eyebrow: 'Pemantauan PVMBG',
+            title: 'Aktivitas Gunung Api',
+            subtitle: 'Pantau status level gunung api dan laporan resmi',
+            accent: tokens.accentWarm,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+            ),
+            actions: [
+              IconButton(
+                onPressed: widget.onBack,
+                icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                constraints: const BoxConstraints.tightFor(
+                  width: 44,
+                  height: 44,
+                ),
+                padding: EdgeInsets.zero,
+                tooltip: 'Kembali',
               ),
-            )
-          else
-            _buildActivityList(),
+              IconButton(
+                onPressed: _reload,
+                icon: const Icon(Icons.refresh_rounded, size: 20),
+                constraints: const BoxConstraints.tightFor(
+                  width: 44,
+                  height: 44,
+                ),
+                padding: EdgeInsets.zero,
+                tooltip: 'Muat ulang data',
+              ),
+            ],
+          ),
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(decoration: AppBackground.of(context)),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth
+                        .clamp(0.0, 920.0)
+                        .toDouble();
+                    final inset = width >= 680 ? 24.0 : 16.0;
+                    return Center(
+                      child: SizedBox(
+                        width: width,
+                        child: _buildActivityList(inset, tablet: width >= 520),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildActivityList() {
+  Widget _buildActivityList(double inset, {required bool tablet}) {
     final all = _items;
-    final visible = all.where(_matchesSearch).toList();
-    final unverified = visible
-        .where((item) => _levelKey(item['status_aktivitas']) == null)
-        .toList();
+    final groups = <String?, List<Map<String, dynamic>>>{};
+    final counts = <String?, int>{};
+    DateTime? retrievedAt;
+    for (final item in all) {
+      final level = _levelKey(item['status_aktivitas']);
+      counts.update(level, (count) => count + 1, ifAbsent: () => 1);
+      if ((_selectedLevel == null || level == _selectedLevel) &&
+          _matchesSearch(item)) {
+        (groups[level] ??= []).add(item);
+      }
+      final time = DateTime.tryParse(
+        item['waktu_pengambilan']?.toString() ?? '',
+      );
+      if (time != null && (retrievedAt == null || time.isAfter(retrievedAt))) {
+        retrievedAt = time;
+      }
+    }
+    final unverified = groups[null];
+    final tokens = context.ranah;
+    final metadataStyle = TextStyle(
+      color: tokens.textPrimary,
+      fontSize: 14,
+      height: 1.4,
+    );
+    final sources =
+        all
+            .map((item) => item['sumber_data']?.toString().trim() ?? '')
+            .where((source) => source.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    final onOpenMap = widget.onOpenMap;
     return RefreshIndicator(
       onRefresh: _reload,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+        padding: EdgeInsets.fromLTRB(inset, 8, inset, 24),
         children: [
-          _TitlePanel(total: all.length),
-          const SizedBox(height: 12),
-          GunungFreshnessNotice(
-            isFromCache: _isFromCache,
-            lastCheckedAt: _lastCheckedAt,
-            sourceRetrievedAt: all.isEmpty
-                ? null
-                : all.first['waktu_pengambilan']?.toString(),
-            hasError: _syncError != null,
-            apiReturnedEmpty: _apiReturnedEmpty && all.isNotEmpty,
-          ),
-          const SizedBox(height: 12),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 2.15,
-            children: [
-              for (final level in _activityLevels)
-                _LevelCountCard(
-                  level: level,
-                  count: visible
-                      .where(
-                        (item) =>
-                            _levelKey(item['status_aktivitas']) == level.key,
-                      )
-                      .length,
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
+          if (all.isNotEmpty) ...[
+            _BentoOverview(total: all.length, counts: counts, tablet: tablet),
+            const SizedBox(height: 12),
+          ],
+          if (onOpenMap != null) ...[
+            _MapLinkTile(onOpenMap: onOpenMap),
+            const SizedBox(height: 12),
+          ],
+          if (!_isLoading && (all.isNotEmpty || _syncError == null)) ...[
+            GunungFreshnessNotice(
+              isFromCache: _isFromCache,
+              lastCheckedAt: _lastCheckedAt,
+              sourceRetrievedAt: retrievedAt?.toIso8601String(),
+              hasError: _syncError != null,
+              apiReturnedEmpty: _apiReturnedEmpty && all.isNotEmpty,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              sources.isEmpty
+                  ? 'Sumber: belum tersedia'
+                  : 'Sumber: ${sources.join(', ')}',
+              style: metadataStyle,
+            ),
+            if (retrievedAt != null)
+              Text(
+                'Pengambilan data paling akhir, bukan waktu publikasi laporan.',
+                style: metadataStyle,
+              ),
+            const SizedBox(height: 12),
+          ],
           _SearchField(
             controller: _searchController,
             query: _query,
@@ -238,38 +292,83 @@ class _VolcanicActivityPageState extends State<VolcanicActivityPage> {
               setState(() => _query = '');
             },
           ),
-          const SizedBox(height: 16),
-          if (all.isEmpty)
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final (key, label) in <(String?, String)>[
+                (null, 'Semua'),
+                for (final level in _activityLevels)
+                  (level.key, level.label.replaceFirst(' - ', ' ')),
+              ])
+                Builder(
+                  builder: (context) {
+                    final (bg, fg, border) = key == null
+                        ? (tokens.accentSoft, tokens.accent, tokens.lineStrong)
+                        : _activityLevelColors(tokens, key);
+                    final selected = _selectedLevel == key;
+                    return ChoiceChip(
+                      label: Text(label),
+                      selected: selected,
+                      onSelected: (_) => setState(() => _selectedLevel = key),
+                      backgroundColor: tokens.surface,
+                      selectedColor: bg,
+                      checkmarkColor: fg,
+                      side: BorderSide(color: selected ? fg : border),
+                      labelStyle: TextStyle(
+                        color: fg,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_isLoading)
+            const Center(child: LoadingSkeleton())
+          else if (all.isEmpty && _syncError != null)
+            _ActivityMessage(
+              icon: Icons.cloud_off_outlined,
+              message: 'Data gunung belum tersedia di perangkat saat offline.',
+              action: FilledButton.icon(
+                onPressed: _reload,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Coba lagi'),
+              ),
+            )
+          else if (all.isEmpty)
             const _ActivityMessage(
               icon: Icons.landscape_outlined,
               message: 'Belum ada data gunung dari API RANAH.',
             )
-          else if (visible.isEmpty)
+          else if (groups.isEmpty)
             const _ActivityMessage(
               icon: Icons.search_off_rounded,
-              message: 'Tidak ada gunung yang cocok dengan pencarian.',
+              message: 'Tidak ada gunung yang cocok. Coba ubah pencarian atau pilih Semua.',
             )
           else ...[
-            for (final level in _activityLevels)
-              _LevelSection(
-                level: level,
-                items: visible
-                    .where(
-                      (item) =>
-                          _levelKey(item['status_aktivitas']) == level.key,
-                    )
-                    .toList(),
+            for (final (index, level) in _activityLevels.indexed)
+              if (groups.containsKey(level.key))
+                _LevelSection(
+                  key: ValueKey('activity-level-${4 - index}'),
+                  level: level,
+                  items: groups[level.key]!,
+                  onOpenReport: _openReport,
+                ),
+            if (unverified != null)
+              _UnverifiedSection(
+                key: const ValueKey('activity-level-unknown'),
+                items: unverified,
                 onOpenReport: _openReport,
               ),
-            if (unverified.isNotEmpty)
-              _UnverifiedSection(items: unverified, onOpenReport: _openReport),
           ],
           const SizedBox(height: 12),
           Text(
             'Daftar status berasal dari halaman MAGMA yang berhasil dibaca; '
             'cakupannya bukan seluruh gunung api Indonesia. Level I–IV '
             'menyatakan tingkat aktivitas, bukan klasifikasi gunung aktif '
-            'atau tidak aktif. Data ini bukan peringatan resmi RANAH.',
+            'atau tidak aktif. Ikuti arahan resmi PVMBG dan petugas daerah.',
             style: TextStyle(
               color: context.ranah.textSecondary,
               fontSize: 13,
@@ -309,43 +408,6 @@ class _VolcanicActivityPageState extends State<VolcanicActivityPage> {
   }
 }
 
-class _TitlePanel extends StatelessWidget {
-  const _TitlePanel({required this.total});
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.ranah;
-    return AppPageBanner(
-      icon: Icons.landscape_outlined,
-      eyebrow: 'INFORMASI RANAH',
-      title: 'Aktivitas Gunung Api',
-      subtitle: '$total data gunung dari API RANAH',
-      minHeight: AppSizes.pageBannerMinHeight,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xl,
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-      ),
-      iconSize: 38,
-      iconGap: AppSpacing.lg,
-      eyebrowStyle: TextStyle(
-        color: tokens.accent,
-        fontSize: 13,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 1.1,
-      ),
-      titleStyle: AppTypography.pageTitle.copyWith(
-        color: tokens.textPrimary,
-        fontSize: 20,
-        height: 1.1,
-        fontWeight: FontWeight.w800,
-      ),
-    );
-  }
-}
-
 (Color bg, Color fg, Color border) _activityLevelColors(
   RanahThemeTokens tokens,
   String key,
@@ -356,52 +418,156 @@ class _TitlePanel extends StatelessWidget {
   _ => (tokens.safeBg, tokens.safeText, tokens.safeBorder),
 };
 
-class _LevelCountCard extends StatelessWidget {
-  const _LevelCountCard({required this.level, required this.count});
-  final ({String label, String key, Color color, IconData icon}) level;
-  final int count;
+class _BentoOverview extends StatelessWidget {
+  const _BentoOverview({
+    required this.total,
+    required this.counts,
+    required this.tablet,
+  });
+
+  final int total;
+  final Map<String?, int> counts;
+  final bool tablet;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.ranah;
-    final (bg, fg, border) = _activityLevelColors(tokens, level.key);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: border.withValues(alpha: .8)),
+    final critical = counts.containsKey('iv')
+        ? 'iv'
+        : counts.containsKey('iii')
+        ? 'iii'
+        : null;
+    final (bg, fg, _) = critical == null
+        ? (tokens.surfaceRaised, tokens.textPrimary, tokens.line)
+        : _activityLevelColors(tokens, critical);
+    final priority = _OverviewTile(
+      background: bg,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Awas dan Siaga',
+            style: TextStyle(
+              color: fg,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            counts[null] == total
+                ? 'Belum ada tingkat aktivitas yang diketahui.'
+                : 'Level IV (Awas): ${counts['iv'] ?? 0} gunung\n'
+                      'Level III (Siaga): ${counts['iii'] ?? 0} gunung',
+            style: TextStyle(color: fg, fontSize: 14, height: 1.4),
+          ),
+        ],
       ),
+    );
+    final distribution = _OverviewTile(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Sebaran tingkat aktivitas',
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$total gunung dalam daftar',
+            style: TextStyle(color: tokens.textSecondary),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              for (final level in _activityLevels)
+                Text(
+                  '${level.label.split(' - ').last}: ${counts[level.key] ?? 0}',
+                  style: TextStyle(
+                    color: _activityLevelColors(tokens, level.key).$2,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              if (counts.containsKey(null))
+                Text(
+                  'Belum diketahui: ${counts[null]}',
+                  style: TextStyle(color: tokens.textSecondary),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+    return tablet
+        ? IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 5, child: priority),
+                const SizedBox(width: 12),
+                Expanded(flex: 4, child: distribution),
+              ],
+            ),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [priority, const SizedBox(height: 12), distribution],
+          );
+  }
+}
+
+class _OverviewTile extends StatelessWidget {
+  const _OverviewTile({required this.child, this.background});
+
+  final Widget child;
+  final Color? background;
+
+  @override
+  Widget build(BuildContext context) {
+    return RanahGlassBentoCard(
+      radius: 14,
+      padding: const EdgeInsets.all(16),
+      background: background,
+      child: child,
+    );
+  }
+}
+
+class _MapLinkTile extends StatelessWidget {
+  const _MapLinkTile({required this.onOpenMap});
+
+  final VoidCallback onOpenMap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return RanahGlassBentoCard(
+      radius: 14,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Row(
         children: [
-          Icon(level.icon, color: fg, size: 23),
+          const SizedBox(
+            width: 70,
+            child: EvacuationMapPreview(showLegend: false),
+          ),
           const SizedBox(width: 8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '$count',
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 20,
-                    height: 1,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  level.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+            child: TextButton.icon(
+              onPressed: onOpenMap,
+              icon: const Icon(Icons.map_outlined),
+              label: const Text('Buka peta interaktif'),
+              style: TextButton.styleFrom(
+                alignment: Alignment.centerLeft,
+                foregroundColor: tokens.accent,
+                minimumSize: const Size(48, 48),
+              ),
             ),
           ),
         ],
@@ -462,6 +628,7 @@ class _SearchField extends StatelessWidget {
 
 class _LevelSection extends StatelessWidget {
   const _LevelSection({
+    super.key,
     required this.level,
     required this.items,
     required this.onOpenReport,
@@ -498,11 +665,7 @@ class _LevelSection extends StatelessWidget {
             ),
           ),
           for (final item in items)
-            _GunungRow(
-              item: item,
-              statusColor: fg,
-              onOpenReport: onOpenReport,
-            ),
+            _GunungRow(item: item, statusColor: fg, onOpenReport: onOpenReport),
         ],
       ),
     );
@@ -510,7 +673,11 @@ class _LevelSection extends StatelessWidget {
 }
 
 class _UnverifiedSection extends StatelessWidget {
-  const _UnverifiedSection({required this.items, required this.onOpenReport});
+  const _UnverifiedSection({
+    super.key,
+    required this.items,
+    required this.onOpenReport,
+  });
   final List<Map> items;
   final ValueChanged<Map> onOpenReport;
 
@@ -568,14 +735,27 @@ class _GunungRow extends StatelessWidget {
     final lokasi = [item['kabupaten'], item['provinsi']]
         .where((value) => value != null && value.toString().trim().isNotEmpty)
         .join(', ');
+    final reportButton = TextButton(
+      onPressed: item['id'] is int ? () => onOpenReport(item) : null,
+      style: TextButton.styleFrom(
+        foregroundColor: tokens.accent,
+        disabledForegroundColor: tokens.textMuted,
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(48, AppSizes.minimumTapTarget),
+        visualDensity: VisualDensity.standard,
+      ),
+      child: const Text(
+        'Lihat Laporan',
+        style: TextStyle(fontWeight: FontWeight.w700),
+      ),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: tokens.line),
-        ),
+        border: Border(top: BorderSide(color: tokens.line)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 54,
@@ -609,10 +789,7 @@ class _GunungRow extends StatelessWidget {
                   lokasi.isEmpty ? 'Lokasi belum tersedia' : lokasi,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: tokens.textSecondary,
-                    fontSize: 13,
-                  ),
+                  style: TextStyle(color: tokens.textSecondary, fontSize: 13),
                 ),
                 const SizedBox(height: 3),
                 Text(
@@ -625,29 +802,8 @@ class _GunungRow extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                reportButton,
               ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          TextButton(
-            onPressed: item['id'] is int ? () => onOpenReport(item) : null,
-            style: TextButton.styleFrom(
-              foregroundColor: tokens.textPrimary,
-              disabledForegroundColor: tokens.textMuted,
-              backgroundColor: Colors.transparent,
-              disabledBackgroundColor: Colors.transparent,
-              side: BorderSide(color: tokens.lineStrong),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              minimumSize: const Size(0, 40),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: const Text(
-              'Lihat Laporan',
-              style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ],

@@ -66,7 +66,7 @@ void main() {
 
     await tester.tap(find.text('Berita').first);
     await tester.pumpAndSettle();
-    expect(find.text('Berita dan Event'), findsOneWidget);
+    expect(find.text('Berita Kebencanaan'), findsOneWidget);
     expect(find.text('Kabar banjir Padang'), findsOneWidget);
     expect(_networkImageUrls(tester), contains(_apiStory()['gambar']));
     expect(requests, 1);
@@ -86,7 +86,7 @@ void main() {
 
     await tester.tap(find.text('Kembali'));
     await tester.pumpAndSettle();
-    expect(find.text('Berita dan Event'), findsOneWidget);
+    expect(find.text('Berita Kebencanaan'), findsOneWidget);
   });
 
   testWidgets('existing category, date and search filters use API stories', (
@@ -102,9 +102,10 @@ void main() {
     expect(find.text('Kabar banjir Padang'), findsOneWidget);
     expect(find.text('Penanganan longsor'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('web-news-category-filter')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Banjir').last);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('web-news-category-Banjir')),
+    );
+    await tester.tap(find.byKey(const ValueKey('web-news-category-Banjir')));
     await tester.pumpAndSettle();
     expect(find.text('Kabar banjir Padang'), findsOneWidget);
     expect(find.text('Penanganan longsor'), findsNothing);
@@ -163,9 +164,7 @@ void main() {
       expect(find.text('Kabar banjir Padang'), findsOneWidget);
       expect(find.text('Penanganan longsor'), findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey('web-news-category-filter')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Longsor').last);
+      await tester.tap(find.byKey(const ValueKey('web-news-category-Longsor')));
       await tester.pumpAndSettle();
       expect(
         find.text('Tidak ada berita yang sesuai dengan filter.'),

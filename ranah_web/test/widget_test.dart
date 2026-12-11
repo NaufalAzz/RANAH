@@ -50,7 +50,7 @@ void main() {
         final originalHeight = tester.getSize(label).height;
         await tester.tap(find.byKey(const ValueKey('text-size-control')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('130%'));
+        await tester.tap(find.byKey(const ValueKey('text-size-preset-130')));
         await tester.pumpAndSettle();
         expect(tester.getSize(label).height, greaterThan(originalHeight));
         expect(tester.takeException(), isNull);
@@ -60,6 +60,21 @@ void main() {
     }
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
+  });
+
+  testWidgets('Home header switches surface on scroll and restores at top', (
+    tester,
+  ) async {
+    await _pumpReadyApp(tester);
+    final header = find.byType(RanahHeader);
+    expect(tester.widget<RanahHeader>(header).overlay, isTrue);
+    final home = find.byType(Scrollable).first;
+    await tester.drag(home, const Offset(0, -180));
+    await tester.pumpAndSettle();
+    expect(tester.widget<RanahHeader>(header).overlay, isFalse);
+    await tester.drag(home, const Offset(0, 600));
+    await tester.pumpAndSettle();
+    expect(tester.widget<RanahHeader>(header).overlay, isTrue);
   });
 
   testWidgets('header navigation fits supported and collapsed widths', (
@@ -249,7 +264,7 @@ void main() {
       await _pumpReadyApp(tester);
       await tester.tap(find.text('Berita').first);
       await tester.pumpAndSettle();
-      expect(find.text('Berita dan Event'), findsOneWidget);
+      expect(find.text('Berita Kebencanaan'), findsOneWidget);
       expect(find.textContaining('Berita belum dapat dimuat'), findsOneWidget);
       expect(find.textContaining('Contoh Berita:'), findsNothing);
       expect(find.textContaining('CONTOH'), findsNothing);
@@ -266,7 +281,7 @@ void main() {
     await _pumpReadyApp(tester);
     await tester.tap(find.text('Berita').first);
     await tester.pumpAndSettle();
-    expect(find.text('Berita dan Event'), findsOneWidget);
+    expect(find.text('Berita Kebencanaan'), findsOneWidget);
     expect(find.textContaining('Berita belum dapat dimuat'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -304,7 +319,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
-    expect(find.text('Berita dan Event'), findsOneWidget);
+    expect(find.text('Berita Kebencanaan'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -380,6 +395,14 @@ void main() {
       expect(find.byKey(ValueKey('call-$id')), findsOneWidget);
     }
     expect(find.text('117'), findsOneWidget);
+    final bnpbCall = find.byKey(const ValueKey('call-bnpb'));
+    await tester.ensureVisible(bnpbCall);
+    await tester.pumpAndSettle();
+    await tester.tap(bnpbCall);
+    await tester.pumpAndSettle();
+    expect(find.text('Buka Telepon 117'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
     expect(find.text('115'), findsOneWidget);
     expect(find.text('118 / 119'), findsOneWidget);
     expect(find.text('110'), findsOneWidget);
@@ -395,6 +418,17 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
+    final medicalCard = find.byKey(const ValueKey('emergency-contact-medical'));
+    for (final action in [
+      find.byTooltip('Favoritkan Darurat Medis / Ambulans'),
+      find.byTooltip('Salin nomor Darurat Medis / Ambulans'),
+    ]) {
+      expect(
+        find.descendant(of: medicalCard, matching: action),
+        findsOneWidget,
+      );
+      expect(tester.getSize(action).shortestSide, greaterThanOrEqualTo(48));
+    }
     await tester.ensureVisible(find.byKey(const ValueKey('call-medical')));
     await tester.tap(find.byKey(const ValueKey('call-medical')));
     await tester.pumpAndSettle();
@@ -437,6 +471,19 @@ void main() {
     expect(
       find.byKey(const ValueKey('emergency-contact-integrated')),
       findsOneWidget,
+    );
+    final card = find.byKey(const ValueKey('emergency-contact-bnpb'));
+    final copy = find.descendant(
+      of: card,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is IconButton &&
+            (widget.tooltip?.startsWith('Salin nomor ') ?? false),
+      ),
+    );
+    expect(
+      tester.getTopRight(card).dx - tester.getTopRight(copy).dx,
+      lessThan(24),
     );
     expect(tester.takeException(), isNull);
   });

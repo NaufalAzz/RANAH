@@ -33,7 +33,7 @@ void main() {
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -600));
     await tester.pumpAndSettle();
-    expect(find.text('Berita Terbaru'), findsOneWidget);
+    expect(find.text('Berita Utama'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Peta'));
@@ -43,12 +43,12 @@ void main() {
 
     await tester.tap(find.text('Berita').last);
     await tester.pumpAndSettle();
-    expect(find.text('Berita dan Event'), findsOneWidget);
+    expect(find.text('Berita Kebencanaan'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Menu').last);
     await tester.pumpAndSettle();
-    expect(find.text('Layanan RANAH'), findsOneWidget);
+    expect(find.text('LAYANAN RANAH'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -94,7 +94,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Berita').last);
     await tester.pumpAndSettle();
-    expect(find.text('Berita dan Event'), findsOneWidget);
+    expect(find.text('Berita Kebencanaan'), findsOneWidget);
     expect(
       find.textContaining('Berita belum dapat dimuat dari server'),
       findsOneWidget,

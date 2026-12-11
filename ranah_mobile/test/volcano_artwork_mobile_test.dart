@@ -56,6 +56,12 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Bromo'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 100));
         await tester.runAsync(() async {
@@ -73,6 +79,36 @@ void main() {
         expect(image.size.width, greaterThan(0));
       }
       expect(find.text('AI'), findsNothing);
+
+      final search = find.byType(TextField);
+      final list = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(search, -160, scrollable: list);
+      await tester.enterText(search, 'jawa timur');
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Bromo'),
+        160,
+        scrollable: list,
+      );
+      expect(find.text('Dempo'), findsNothing);
+
+      final awas = find.widgetWithText(ChoiceChip, 'Level IV Awas');
+      await tester.scrollUntilVisible(awas, -160, scrollable: list);
+      await tester.tap(awas);
+      await tester.pumpAndSettle();
+      expect(find.text('Bromo'), findsNothing);
+
+      final waspada = find.widgetWithText(ChoiceChip, 'Level II Waspada');
+      await tester.scrollUntilVisible(waspada, -160, scrollable: list);
+      await tester.tap(waspada);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Bromo'),
+        160,
+        scrollable: list,
+      );
+      expect(find.byKey(const ValueKey('activity-level-2')), findsOneWidget);
+      expect(find.text('Dempo'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

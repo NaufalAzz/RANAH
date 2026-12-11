@@ -984,181 +984,179 @@ class _MapPageState extends State<MapPage> {
   }
 
   // ignore: unused_element
-  Widget _legacyLocationDetails(
-    bool mobile,
-    BrowserLocation location,
-  ) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      mobile ? RanahSpacing.xs : 0,
-      RanahSpacing.md,
-      mobile ? RanahSpacing.xs : 0,
-      0,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _CurrentLocationCard(
-          location: location,
-          area: widget.currentArea,
-          loading: _areaLoading,
-          error: _areaError,
-          onRetryArea: _retryArea,
-          locationLoading: _locationLoading,
-          onRefreshLocation: _findLocation,
+  Widget _legacyLocationDetails(bool mobile, BrowserLocation location) =>
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+          mobile ? RanahSpacing.xs : 0,
+          RanahSpacing.md,
+          mobile ? RanahSpacing.xs : 0,
+          0,
         ),
-        const SizedBox(height: RanahSpacing.lg),
-        const _SectionHeading(
-          icon: Icons.alt_route_rounded,
-          title: 'Jalur Evakuasi',
-          subtitle: 'Referensi OSM pada peta utama',
-        ),
-        const SizedBox(height: RanahSpacing.sm),
-        _UnavailableCard(
-          icon: Icons.alt_route_rounded,
-          title: 'Referensi OSM ditampilkan pada peta.',
-          description: 'Fitur yang terlihat belum diverifikasi sebagai fasilitas evakuasi, tidak menyatakan titik aman untuk tsunami, dan tidak berarti sebagai tujuan terdekat.',
-          action: widget.onOpenEvacuation == null
-              ? null
-              : TextButton.icon(
-                  key: const ValueKey('open-osm-evacuation-references'),
-                  onPressed: widget.onOpenEvacuation,
-                  icon: const Icon(Icons.map_outlined),
-                  label: const Text('Detail sumber OSM'),
-                  style: TextButton.styleFrom(foregroundColor: Colors.white),
-                ),
-        ),
-        const SizedBox(height: RanahSpacing.lg),
-        _SectionHeading(
-          icon: Icons.landscape_outlined,
-          title: 'Gunung Aktif Sekitar',
-          subtitle: widget.currentArea?.province == null
-              ? 'Data ditampilkan setelah wilayah ditemukan'
-              : 'Provinsi ${widget.currentArea!.province}',
-          trailing: TextButton(
-            onPressed: widget.onActivityTap,
-            child: const Text(
-              'Lihat daftar',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ),
-        const SizedBox(height: RanahSpacing.sm),
-        _NearbyVolcanoList(
-          area: widget.currentArea,
-          areaLoading: _areaLoading,
-          areaError: _areaError,
-          location: location,
-          records: widget.gunung,
-          isLoading: widget.gunungLoading,
-          error: widget.gunungError,
-          onRetry: widget.onRetryGunung,
-          onOpenReport: widget.onOpenReport,
-        ),
-        const SizedBox(height: RanahSpacing.lg),
-        const _SectionHeading(
-          icon: Icons.monitor_heart_outlined,
-          title: 'Potensi Bencana di Lokasi',
-          subtitle: 'Analisis data geospasial tersedia atas permintaan',
-        ),
-        const SizedBox(height: RanahSpacing.sm),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Analisis empat kategori dijalankan otomatis setelah lokasi diperoleh. Ini adalah kajian data bahaya wilayah, bukan peringatan kejadian real-time atau pernyataan aman.',
-              style: TextStyle(
-                fontSize: 12,
-                color: context.ranah.textSecondary,
-                height: 1.35,
+            _CurrentLocationCard(
+              location: location,
+              area: widget.currentArea,
+              loading: _areaLoading,
+              error: _areaError,
+              onRetryArea: _retryArea,
+              locationLoading: _locationLoading,
+              onRefreshLocation: _findLocation,
+            ),
+            const SizedBox(height: RanahSpacing.lg),
+            const _SectionHeading(
+              icon: Icons.alt_route_rounded,
+              title: 'Jalur Evakuasi',
+              subtitle: 'Referensi OSM pada peta utama',
+            ),
+            const SizedBox(height: RanahSpacing.sm),
+            _UnavailableCard(
+              icon: Icons.alt_route_rounded,
+              title: 'Referensi OSM ditampilkan pada peta.',
+              description: 'Fitur yang terlihat belum diverifikasi sebagai fasilitas evakuasi, tidak menyatakan titik aman untuk tsunami, dan tidak berarti sebagai tujuan terdekat.',
+              action: widget.onOpenEvacuation == null
+                  ? null
+                  : TextButton.icon(
+                      key: const ValueKey('open-osm-evacuation-references'),
+                      onPressed: widget.onOpenEvacuation,
+                      icon: const Icon(Icons.map_outlined),
+                      label: const Text('Detail sumber OSM'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: context.ranah.accent,
+                      ),
+                    ),
+            ),
+            const SizedBox(height: RanahSpacing.lg),
+            _SectionHeading(
+              icon: Icons.landscape_outlined,
+              title: 'Gunung Aktif Sekitar',
+              subtitle: widget.currentArea?.province == null
+                  ? 'Data ditampilkan setelah wilayah ditemukan'
+                  : 'Provinsi ${widget.currentArea!.province}',
+              trailing: TextButton(
+                onPressed: widget.onActivityTap,
+                child: const Text('Lihat daftar'),
               ),
             ),
-            if (_analysisError != null) ...[
-              const SizedBox(height: 8),
-              _UnavailableCard(
-                icon: Icons.cloud_off,
-                title: 'Analisis belum dapat dimuat.',
-                description: _analysisError!,
-                action: TextButton.icon(
-                  key: const ValueKey('retry-hazard-analysis'),
-                  onPressed: _analysisLoading ? null : _retryHazards,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Coba lagi'),
+            const SizedBox(height: RanahSpacing.sm),
+            _NearbyVolcanoList(
+              area: widget.currentArea,
+              areaLoading: _areaLoading,
+              areaError: _areaError,
+              location: location,
+              records: widget.gunung,
+              isLoading: widget.gunungLoading,
+              error: widget.gunungError,
+              onRetry: widget.onRetryGunung,
+              onOpenReport: widget.onOpenReport,
+            ),
+            const SizedBox(height: RanahSpacing.lg),
+            const _SectionHeading(
+              icon: Icons.monitor_heart_outlined,
+              title: 'Potensi Bencana di Lokasi',
+              subtitle: 'Analisis data geospasial tersedia atas permintaan',
+            ),
+            const SizedBox(height: RanahSpacing.sm),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Analisis empat kategori dijalankan otomatis setelah lokasi diperoleh. Ini adalah kajian data bahaya wilayah, bukan peringatan kejadian real-time atau pernyataan aman.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.ranah.textSecondary,
+                    height: 1.35,
+                  ),
                 ),
-              ),
-            ],
+                if (_analysisError != null) ...[
+                  const SizedBox(height: 8),
+                  _UnavailableCard(
+                    icon: Icons.cloud_off,
+                    title: 'Analisis belum dapat dimuat.',
+                    description: _analysisError!,
+                    action: TextButton.icon(
+                      key: const ValueKey('retry-hazard-analysis'),
+                      onPressed: _analysisLoading ? null : _retryHazards,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Coba lagi'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: RanahSpacing.sm),
+            LayoutBuilder(
+              builder: (context, box) {
+                final columns = mobile ? 1 : 2;
+                final gap = RanahSpacing.sm;
+                final cardWidth =
+                    (box.maxWidth - gap * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final hazard in _hazardTypes)
+                      SizedBox(
+                        width: cardWidth,
+                        child: _analysisResult == null
+                            ? _UnavailableCard(
+                                icon: hazard.$1,
+                                title: _analysisLoading
+                                    ? 'Menganalisis ${hazard.$2}...'
+                                    : hazard.$2,
+                                description: _analysisLoading
+                                    ? 'Menunggu hasil untuk koordinat lokasi yang dipilih.'
+                                    : _analysisError != null
+                                    ? 'Layanan analisis tidak tersedia.'
+                                    : hazard.$2 == 'Letusan Gunung Api'
+                                    ? 'Informasi kawasan rawan gunung api belum dapat ditentukan untuk lokasi ini.'
+                                    : 'Belum dianalisis pada tahap ini.',
+                              )
+                            : switch (hazard.$2) {
+                                'Tsunami' => _RasterHazardCard(
+                                  icon: hazard.$1,
+                                  label: hazard.$2,
+                                  result: _analysisResult!.tsunami,
+                                  analyzedAt: _analysisResult!.analyzedAt,
+                                  locationUncertain:
+                                      location.accuracyMeters == null ||
+                                      location.accuracyMeters! > 1000,
+                                ),
+                                'Banjir' => _RasterHazardCard(
+                                  icon: hazard.$1,
+                                  label: hazard.$2,
+                                  result: _analysisResult!.flood,
+                                  analyzedAt: _analysisResult!.analyzedAt,
+                                  locationUncertain:
+                                      location.accuracyMeters == null ||
+                                      location.accuracyMeters! > 1000,
+                                ),
+                                'Gempa Bumi' => _RasterHazardCard(
+                                  icon: hazard.$1,
+                                  label: hazard.$2,
+                                  result: _analysisResult!.earthquake,
+                                  analyzedAt: _analysisResult!.analyzedAt,
+                                  locationUncertain:
+                                      location.accuracyMeters == null ||
+                                      location.accuracyMeters! > 1000,
+                                ),
+                                'Letusan Gunung Api' => _VolcanoHazardCard(
+                                  result: _analysisResult!,
+                                  locationUncertain:
+                                      location.accuracyMeters == null ||
+                                      location.accuracyMeters! > 1000,
+                                ),
+                                _ => const SizedBox.shrink(),
+                              },
+                      ),
+                  ],
+                );
+              },
+            ),
           ],
         ),
-        const SizedBox(height: RanahSpacing.sm),
-        LayoutBuilder(
-          builder: (context, box) {
-            final columns = mobile ? 1 : 2;
-            final gap = RanahSpacing.sm;
-            final cardWidth = (box.maxWidth - gap * (columns - 1)) / columns;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final hazard in _hazardTypes)
-                  SizedBox(
-                    width: cardWidth,
-                    child: _analysisResult == null
-                        ? _UnavailableCard(
-                            icon: hazard.$1,
-                            title: _analysisLoading
-                                ? 'Menganalisis ${hazard.$2}...'
-                                : hazard.$2,
-                            description: _analysisLoading
-                                ? 'Menunggu hasil untuk koordinat lokasi yang dipilih.'
-                                : _analysisError != null
-                                ? 'Layanan analisis tidak tersedia.'
-                                : hazard.$2 == 'Letusan Gunung Api'
-                                ? 'Informasi kawasan rawan gunung api belum dapat ditentukan untuk lokasi ini.'
-                                : 'Belum dianalisis pada tahap ini.',
-                          )
-                        : switch (hazard.$2) {
-                            'Tsunami' => _RasterHazardCard(
-                              icon: hazard.$1,
-                              label: hazard.$2,
-                              result: _analysisResult!.tsunami,
-                              analyzedAt: _analysisResult!.analyzedAt,
-                              locationUncertain:
-                                  location.accuracyMeters == null ||
-                                  location.accuracyMeters! > 1000,
-                            ),
-                            'Banjir' => _RasterHazardCard(
-                              icon: hazard.$1,
-                              label: hazard.$2,
-                              result: _analysisResult!.flood,
-                              analyzedAt: _analysisResult!.analyzedAt,
-                              locationUncertain:
-                                  location.accuracyMeters == null ||
-                                  location.accuracyMeters! > 1000,
-                            ),
-                            'Gempa Bumi' => _RasterHazardCard(
-                              icon: hazard.$1,
-                              label: hazard.$2,
-                              result: _analysisResult!.earthquake,
-                              analyzedAt: _analysisResult!.analyzedAt,
-                              locationUncertain:
-                                  location.accuracyMeters == null ||
-                                  location.accuracyMeters! > 1000,
-                            ),
-                            'Letusan Gunung Api' => _VolcanoHazardCard(
-                              result: _analysisResult!,
-                              locationUncertain:
-                                  location.accuracyMeters == null ||
-                                  location.accuracyMeters! > 1000,
-                            ),
-                            _ => const SizedBox.shrink(),
-                          },
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
-    ),
-  );
+      );
 }
 
 const _hazardTypes = <(IconData, String)>[
@@ -1395,68 +1393,68 @@ class _OsmFeatureQuickDetail extends StatelessWidget {
   final VoidCallback? onShowRoute;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            feature.name ?? 'Objek OpenStreetMap',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            'Geometri: ${feature.geometryType}',
-            style: const TextStyle(color: Colors.white70),
-          ),
-          Text(
-            'Sumber: OpenStreetMap · ${feature.id}',
-            style: const TextStyle(color: Colors.white70),
-          ),
-          Text(
-            feature.status,
-            style: const TextStyle(color: Color(0xFFFFD37A)),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Data ini belum diverifikasi sebagai fasilitas evakuasi dan tidak menetapkan keamanan tsunami.',
-            style: TextStyle(color: Colors.white),
-          ),
-          if (feature.geometryType == 'Polygon')
-            const Text(
-              'Area ditampilkan apa adanya; penanda pilihannya bukan akses masuk.',
-              style: TextStyle(color: Colors.white70),
-            ),
-          if (feature.geometryType == 'Polygon')
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(
-                'Rute tidak tersedia: dataset belum menyediakan titik akses yang valid untuk area ini.',
-                style: TextStyle(color: Color(0xFFFFD37A)),
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              feature.name ?? 'Objek OpenStreetMap',
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
               ),
             ),
-          if (onShowRoute != null) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                key: ValueKey('show-route-${feature.id}'),
-                onPressed: onShowRoute,
-                icon: const Icon(Icons.alt_route_rounded),
-                label: const Text('Tampilkan Jalur'),
-              ),
+            const SizedBox(height: 7),
+            Text(
+              'Geometri: ${feature.geometryType}',
+              style: TextStyle(color: tokens.textSecondary),
             ),
+            Text(
+              'Sumber: OpenStreetMap · ${feature.id}',
+              style: TextStyle(color: tokens.textSecondary),
+            ),
+            Text(feature.status, style: TextStyle(color: tokens.warningText)),
+            const SizedBox(height: 6),
+            Text(
+              'Data ini belum diverifikasi sebagai fasilitas evakuasi dan tidak menetapkan keamanan tsunami.',
+              style: TextStyle(color: tokens.textPrimary),
+            ),
+            if (feature.geometryType == 'Polygon')
+              Text(
+                'Area ditampilkan apa adanya; penanda pilihannya bukan akses masuk.',
+                style: TextStyle(color: tokens.textSecondary),
+              ),
+            if (feature.geometryType == 'Polygon')
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Rute tidak tersedia: dataset belum menyediakan titik akses yang valid untuk area ini.',
+                  style: TextStyle(color: tokens.warningText),
+                ),
+              ),
+            if (onShowRoute != null) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: ValueKey('show-route-${feature.id}'),
+                  onPressed: onShowRoute,
+                  icon: const Icon(Icons.alt_route_rounded),
+                  label: const Text('Tampilkan Jalur'),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 // ignore: unused_element
@@ -1679,54 +1677,25 @@ class _MapTitleBanner extends StatelessWidget {
       color: tokens.surfaceRaised,
       maxContentWidth: maxContentWidth,
       bottomBorder: BorderSide(color: tokens.line),
-      child: Container(
-        constraints: const BoxConstraints(
-          minHeight: RanahPageHeaderStyle.minHeight,
-        ),
+      showContours: false,
+      child: RanahFeatureHeader(
+        icon: Icons.landscape_outlined,
+        eyebrow: 'Peta dan kesiapsiagaan',
+        title: 'Peta dan Siaga Erupsi',
+        subtitle: 'Gunung api dan panduan sesuai lokasi',
+        eyebrowStyle: RanahPageHeaderStyle.kickerFor(context),
+        titleStyle: RanahPageHeaderStyle.titleFor(context),
+        subtitleStyle: RanahPageHeaderStyle.subtitleFor(context),
+        background: tokens.surfaceRaised,
+        borderRadius: BorderRadius.zero,
+        border: Border(bottom: BorderSide(color: tokens.line)),
+        minHeight: RanahPageHeaderStyle.minHeight,
         padding: const EdgeInsets.symmetric(
           horizontal: RanahPageHeaderStyle.horizontalPadding,
           vertical: RanahPageHeaderStyle.verticalPadding,
         ),
-        decoration: BoxDecoration(
-          color: tokens.surfaceRaised,
-          border: Border(bottom: BorderSide(color: tokens.line)),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.landscape_outlined,
-              size: RanahPageHeaderStyle.iconSize,
-              color: tokens.accent,
-            ),
-            const SizedBox(width: RanahPageHeaderStyle.iconGap),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Peta dan zona bahaya',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: RanahPageHeaderStyle.kickerFor(context),
-                  ),
-                  Text(
-                    'Peta dan Siaga Erupsi',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: RanahPageHeaderStyle.titleFor(context),
-                  ),
-                  Text(
-                    'Gunung api dan panduan sesuai lokasi',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: RanahPageHeaderStyle.subtitleFor(context),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        iconSize: RanahPageHeaderStyle.iconSize + 14,
+        iconGap: RanahPageHeaderStyle.iconGap,
       ),
     );
   }
@@ -1782,8 +1751,12 @@ class _MapAction extends StatelessWidget {
               style: FilledButton.styleFrom(
                 backgroundColor: isPrimary ? tokens.accent : tokens.surface,
                 minimumSize: const Size(48, 52),
-                side: isPrimary ? BorderSide.none : BorderSide(color: tokens.line),
-                foregroundColor: isPrimary ? tokens.onAccent : tokens.textPrimary,
+                side: isPrimary
+                    ? BorderSide.none
+                    : BorderSide(color: tokens.line),
+                foregroundColor: isPrimary
+                    ? tokens.onAccent
+                    : tokens.textPrimary,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 shape: RoundedRectangleBorder(
@@ -1867,11 +1840,7 @@ class _CurrentLocationCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.location_pin,
-                color: tokens.eruption,
-                size: 25,
-              ),
+              Icon(Icons.location_pin, color: tokens.eruption, size: 25),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -2076,7 +2045,9 @@ class _SectionHeading extends StatelessWidget {
             decoration: BoxDecoration(
               color: context.ranah.accentSoft,
               borderRadius: BorderRadius.circular(RanahRadii.sm),
-              border: Border.all(color: context.ranah.accent.withValues(alpha: .4)),
+              border: Border.all(
+                color: context.ranah.accent.withValues(alpha: .4),
+              ),
             ),
             child: Icon(icon, color: context.ranah.accent, size: 19),
           ),
@@ -2255,10 +2226,7 @@ class _NearbyVolcanoCard extends StatelessWidget {
           ),
           leading: CircleAvatar(
             backgroundColor: context.ranah.accentSoft,
-            child: Icon(
-              Icons.landscape_outlined,
-              color: context.ranah.accent,
-            ),
+            child: Icon(Icons.landscape_outlined, color: context.ranah.accent),
           ),
           title: Text(
             record.nama,
@@ -2363,7 +2331,10 @@ class _OsmMapStatus extends StatelessWidget {
               child: Text(
                 'Memuat referensi OpenStreetMap...',
                 softWrap: true,
-                style: TextStyle(color: context.ranah.textSecondary, fontSize: 11),
+                style: TextStyle(
+                  color: context.ranah.textSecondary,
+                  fontSize: 11,
+                ),
               ),
             ),
           ],

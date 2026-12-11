@@ -9,9 +9,11 @@ void main() {
     VoidCallback? back,
     bool reduced = true,
     double scale = 1,
+    Brightness brightness = Brightness.light,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(brightness: brightness),
         home: MediaQuery(
           data: MediaQueryData(
             size: tester.view.physicalSize,
@@ -31,6 +33,55 @@ void main() {
     await tester.tap(finder);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'guide text and illustration chrome are readable in both themes',
+    (tester) async {
+      double contrast(Color foreground, Color background) {
+        final a = foreground.computeLuminance();
+        final b = background.computeLuminance();
+        return a > b ? (a + .05) / (b + .05) : (b + .05) / (a + .05);
+      }
+
+      final lesson = mitigationLessons.first;
+      final step = lesson.steps.first;
+      for (final tokens in [RanahThemeTokens.light, RanahThemeTokens.dark]) {
+        await open(
+          tester,
+          brightness: tokens.isDark ? Brightness.dark : Brightness.light,
+        );
+        final count = tester.widget<Text>(
+          find.text('${lesson.steps.length} langkah bergambar').first,
+        );
+        expect(
+          contrast(count.style!.color!, tokens.surface),
+          greaterThanOrEqualTo(4.5),
+        );
+        await tap(tester, find.byKey(ValueKey('guide-category-${lesson.id}')));
+        final reason = tester.widget<Text>(find.text('Kenapa penting?'));
+        expect(
+          contrast(reason.style!.color!, tokens.surfaceRaised),
+          greaterThanOrEqualTo(4.5),
+        );
+        final illustration = find.byKey(
+          ValueKey('guide-illustration-${lesson.id}-0'),
+        );
+        final frame = tester.widget<Container>(
+          find
+              .descendant(of: illustration, matching: find.byType(Container))
+              .first,
+        );
+        final frameColor = (frame.decoration! as BoxDecoration).color!;
+        expect(frameColor, tokens.surface);
+        final caption = tester.widget<Text>(find.text(step.caption));
+        expect(
+          contrast(caption.style!.color!, frameColor),
+          greaterThanOrEqualTo(4.5),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
 
   testWidgets(
     'every phase presents actions, reasons, avoidances and a summary',

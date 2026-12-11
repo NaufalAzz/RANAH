@@ -141,21 +141,14 @@ bool newsDateMatches(
 }
 
 ThemeData _pickerTheme(BuildContext context) {
-  final tokens = context.ranah;
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: tokens.accent,
-      brightness: tokens.isDark ? Brightness.dark : Brightness.light,
-      surface: tokens.surface,
-    ),
-    datePickerTheme: DatePickerThemeData(
+  final theme = Theme.of(context);
+  return theme.copyWith(
+    datePickerTheme: theme.datePickerTheme.copyWith(
       rangePickerHeaderHeadlineStyle: TextStyle(
         fontSize: MediaQuery.sizeOf(context).width < 430 ? 14 : 18,
         fontWeight: FontWeight.w600,
       ),
     ),
-    visualDensity: Theme.of(context).visualDensity,
   );
 }
 

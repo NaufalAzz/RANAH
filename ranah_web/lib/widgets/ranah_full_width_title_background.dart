@@ -14,6 +14,7 @@ class RanahFullWidthTitleBackground extends StatelessWidget {
     required this.child,
     this.maxContentWidth,
     this.bottomBorder,
+    this.showContours = true,
     super.key,
   });
 
@@ -21,6 +22,7 @@ class RanahFullWidthTitleBackground extends StatelessWidget {
   final Widget child;
   final double? maxContentWidth;
   final BorderSide? bottomBorder;
+  final bool showContours;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +35,9 @@ class RanahFullWidthTitleBackground extends StatelessWidget {
         border: bottomBorder == null ? null : Border(bottom: bottomBorder!),
       ),
       child: CustomPaint(
-        foregroundPainter: RanahContours(color: tokens.contourColor),
+        foregroundPainter: showContours
+            ? RanahContours(color: tokens.contourColor)
+            : null,
         child: Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(

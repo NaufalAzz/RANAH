@@ -15,12 +15,14 @@ import '../widgets/app_page_banner.dart';
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({
     this.repository,
+    this.initialWeather = false,
     this.locationProvider,
     this.mapRepository,
     super.key,
   });
 
   final NotificationsRepository? repository;
+  final bool initialWeather;
   final MobileLocationProvider? locationProvider;
   final MobileMapRepository? mapRepository;
 
@@ -31,7 +33,7 @@ class NotificationsPage extends StatefulWidget {
 class _NotificationsPageState extends State<NotificationsPage> {
   late final NotificationsRepository _repository;
   late Future<NotificationFeedSnapshot> _feed;
-  String _category = 'Semua';
+  late String _category = widget.initialWeather ? 'Cuaca' : 'Semua';
   late Future<List<WeatherArea>> _weatherAreas;
   Object? _weatherAreaError;
   WeatherArea? _selectedWeatherArea;
@@ -48,6 +50,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     _repository = widget.repository ?? NotificationsRepository();
     _feed = _repository.load();
     _weatherAreas = _loadWeatherAreas();
+    if (widget.initialWeather) _resolveCurrentWeather();
   }
 
   Future<void> _reload() async {

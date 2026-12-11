@@ -57,12 +57,13 @@ class _RanahAppState extends State<RanahApp> {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: ranahThemeController.mode,
-        themeAnimationDuration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 220),
-        themeAnimationCurve: Curves.easeOutCubic,
-        builder: (_, child) =>
-            RanahTooltipFocus(child: child ?? const SizedBox.shrink()),
+        themeAnimationDuration: Duration.zero,
+        builder: (_, child) => RanahThemeTransitionHost(
+          controller: ranahThemeController,
+          child: RanahTextSize(
+            child: RanahTooltipFocus(child: child ?? const SizedBox.shrink()),
+          ),
+        ),
         home: Builder(
           builder: (context) {
             final transitionDuration = MediaQuery.of(context).disableAnimations

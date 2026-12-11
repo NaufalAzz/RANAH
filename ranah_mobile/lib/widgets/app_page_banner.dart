@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../theme/app_theme.dart';
 
-/// Shared page-heading surface. Text may wrap so larger system font scales are
-/// not clipped by a fixed-height banner.
+/// Mobile page banner. Thin wrapper over the shared [RanahFeatureHeader] so the
+/// whole app shares one banner implementation.
 class AppPageBanner extends StatelessWidget {
   const AppPageBanner({
     required this.icon,
@@ -19,12 +18,13 @@ class AppPageBanner extends StatelessWidget {
     ),
     this.iconSize = AppSizes.bannerIcon,
     this.iconGap = AppSpacing.md,
-    this.eyebrowStyle = AppTypography.bannerEyebrow,
-    this.titleStyle = AppTypography.bannerTitle,
-    this.subtitleStyle = AppTypography.bannerSubtitle,
-    this.gradient = AppGradients.pageBanner,
+    this.eyebrowStyle,
+    this.titleStyle,
+    this.subtitleStyle,
+    this.showContours = true,
+    this.actions = const [],
+    this.accent,
     this.borderRadius = BorderRadius.zero,
-    this.border,
     super.key,
   });
 
@@ -33,83 +33,39 @@ class AppPageBanner extends StatelessWidget {
   final String title;
   final String subtitle;
   final double minHeight;
-  final EdgeInsetsGeometry padding;
+  final EdgeInsets padding;
   final double iconSize;
   final double iconGap;
-  final TextStyle eyebrowStyle;
-  final TextStyle titleStyle;
-  final TextStyle subtitleStyle;
-  final Gradient gradient;
-  final BorderRadiusGeometry borderRadius;
-  final BoxBorder? border;
+  final TextStyle? eyebrowStyle;
+  final TextStyle? titleStyle;
+  final TextStyle? subtitleStyle;
+  final bool showContours;
+  final List<Widget> actions;
+  final Color? accent;
+  final BorderRadius borderRadius;
 
   @override
   Widget build(BuildContext context) {
-    // Pushed pages sit outside the shell's SafeArea; keep the banner text clear
-    // of the status bar while the gradient still paints behind it.
     final tokens = context.ranah;
-    final topInset = MediaQuery.paddingOf(context).top;
-    return Container(
-      constraints: BoxConstraints(minHeight: minHeight),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: tokens.headerBg,
-        borderRadius: borderRadius,
-        border: border ?? Border(bottom: BorderSide(color: tokens.line)),
-      ),
-      child: CustomPaint(
-        painter: RanahContours(color: tokens.contourColor),
-        child: Padding(
-          padding: padding
-              .resolve(Directionality.of(context))
-              .add(EdgeInsets.only(top: topInset)),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: tokens.accentSoft,
-                  border: Border.all(
-                    color: tokens.accent.withValues(alpha: .35),
-                  ),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Icon(
-                    icon,
-                    color: tokens.accentWarm,
-                    size: iconSize * .84,
-                  ),
-                ),
-              ),
-              SizedBox(width: iconGap),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      eyebrow,
-                      style: eyebrowStyle.copyWith(color: tokens.accentWarm),
-                    ),
-                    Text(
-                      title,
-                      style: titleStyle.copyWith(color: tokens.textPrimary),
-                    ),
-                    Text(
-                      subtitle,
-                      style: subtitleStyle.copyWith(
-                        color: tokens.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return RanahFeatureHeader(
+      icon: icon,
+      eyebrow: eyebrow,
+      title: title,
+      subtitle: subtitle,
+      accent: accent ?? tokens.accentWarm,
+      actions: actions,
+      minHeight: minHeight,
+      padding: padding,
+      topInset: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+      iconSize: iconSize,
+      iconGap: iconGap,
+      eyebrowStyle: eyebrowStyle,
+      titleStyle: titleStyle,
+      subtitleStyle: subtitleStyle,
+      showContours: showContours,
+      background: tokens.headerBg,
+      borderRadius: borderRadius,
+      compact: true,
     );
   }
 }

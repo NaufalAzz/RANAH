@@ -13,6 +13,7 @@ class NotificationsPage extends StatefulWidget {
   const NotificationsPage({
     required this.onBack,
     this.repository,
+    this.initialWeather = false,
     this.forecastRepository,
     this.locationReader = readBrowserLocation,
     this.areaLookup = lookupBrowserAdministrativeArea,
@@ -20,6 +21,7 @@ class NotificationsPage extends StatefulWidget {
   });
 
   final VoidCallback onBack;
+  final bool initialWeather;
   final BmkgNotificationRepository? repository;
   final BmkgForecastRepository? forecastRepository;
   final Future<BrowserLocation> Function() locationReader;
@@ -35,7 +37,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   BmkgNotificationFeed? _feed;
   Object? _error;
   bool _loading = true;
-  String _category = 'Semua';
+  late String _category = widget.initialWeather ? 'Cuaca' : 'Semua';
   List<BmkgWeatherArea> _weatherAreas = const [];
   Object? _weatherAreaError;
   bool _weatherAreasLoading = false;

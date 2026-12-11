@@ -106,6 +106,11 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        // Command tests settle frames while capture remains active.
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(

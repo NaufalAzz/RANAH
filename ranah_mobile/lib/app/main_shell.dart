@@ -20,6 +20,7 @@ import '../pages/menu_page.dart';
 import '../pages/news_page.dart';
 import '../pages/notifications_page.dart';
 import '../pages/volcanic_activity_page.dart';
+import '../pages/weather_detail_page.dart';
 import '../services/news_repository.dart';
 import '../services/notifications_repository.dart';
 import '../services/complaint_api.dart';
@@ -64,6 +65,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _earthquakeCount = 0;
   late final NotificationsRepository _notificationsRepository;
   int _selectedIndex = 0;
+  static const int _tabCount = 4;
   bool _showingNotifications = false;
   String? _notificationNewsId;
   int _notificationSelectionRevision = 0;
@@ -74,6 +76,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _newsFromCache = false;
   bool _newsLoading = true;
   Object? _newsError;
+  late Future<HomeForecast> _homeForecast;
 
   @override
   void initState() {
@@ -85,6 +88,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _internetStatusMonitor =
         widget.internetStatusMonitor ?? InternetStatusMonitor();
     _internetStatusMonitor.start();
+    _homeForecast = loadHomeForecast(_notificationsRepository);
     _loadNews();
     _loadEarthquakeCount();
     _notificationTimer = Timer.periodic(
@@ -132,6 +136,25 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  Future<HomeForecast> _reloadHomeForecast() {
+    setState(() {
+      _homeForecast = loadHomeForecast(_notificationsRepository);
+    });
+    return _homeForecast;
+  }
+
+  void _openWeather() {
+    Navigator.of(context).push(
+      RanahPageRoute<void>(
+        context: context,
+        builder: (_) => WeatherDetailPage(
+          forecast: _homeForecast,
+          onRetry: _reloadHomeForecast,
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -172,6 +195,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _selectedIndex = index;
       _showingNotifications = false;
     });
+  }
+
+  /// Horizontal swipe over empty space moves to the neighbouring tab.
+  void _swipeToPage(DragEndDetails details) {
+    if (_showingNotifications) return;
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 220) return;
+    final next = velocity < 0 ? _selectedIndex + 1 : _selectedIndex - 1;
+    if (next < 0 || next >= _tabCount) return;
+    _openTab(next);
   }
 
   void _openContacts() {
@@ -227,19 +260,34 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ),
         );
       case VoiceDestination.activity:
-        Navigator.of(context).push(
-          RanahPageRoute<void>(
-            context: context,
-            builder: (_) =>
-                VolcanicActivityPage(onBack: () => Navigator.of(context).pop()),
-          ),
-        );
+        _openActivity();
     }
   }
 
-  void _toggleNotifications() {
+  void _openActivity() {
+    final navigator = Navigator.of(context);
+    navigator.push(
+      RanahPageRoute<void>(
+        context: context,
+        builder: (_) => VolcanicActivityPage(
+          onBack: () => navigator.pop(),
+          onOpenMap: () {
+            navigator.pop();
+            _openTab(1);
+          },
+        ),
+      ),
+    );
+  }
+
+  bool _openWeatherTab = false;
+
+  void _toggleNotifications({bool weather = false}) {
     if (!_showingNotifications) _loadEarthquakeCount();
-    setState(() => _showingNotifications = !_showingNotifications);
+    setState(() {
+      _openWeatherTab = weather;
+      _showingNotifications = !_showingNotifications;
+    });
   }
 
   void _openNews(NewsItem item) {
@@ -264,12 +312,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final pages = <Widget>[
       HomePage(
         onMap: () => _openTab(1),
-        onGuide: () => _goToDestination(VoiceDestination.guide),
-        onAlerts: () => setState(() => _showingNotifications = true),
         onActivity: () => _goToDestination(VoiceDestination.activity),
         onAllNews: () => _openTab(2),
         onOpenContacts: _openContacts,
         onOpenNews: _openNews,
+        onWeather: _openWeather,
+        forecast: _homeForecast,
+        onReloadForecast: _reloadHomeForecast,
         items: _newsItems,
         isUsingFallback: _newsUsingFallback,
         isFromCache: _newsFromCache,
@@ -293,13 +342,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
           );
         },
-        onOpenActivity: () => Navigator.of(context).push(
-          RanahPageRoute<void>(
-            context: context,
-            builder: (_) =>
-                VolcanicActivityPage(onBack: () => Navigator.of(context).pop()),
-          ),
-        ),
+        onOpenActivity: _openActivity,
       ),
       NewsPage(
         initialNewsId: _notificationNewsId,
@@ -310,6 +353,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         onRetry: _loadNews,
       ),
       MenuPage(
+        onOpenMap: () => _openTab(1),
         complaintApi: widget.complaintApi,
         mediaPicker: widget.mediaPicker,
       ),
@@ -339,23 +383,39 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     children: [
                       ValueListenableBuilder<bool>(
                         valueListenable: _internetStatusMonitor.isOnline,
-                        builder: (context, isOnline, child) => BrandHeader(
-                          isOnline: isOnline,
-                          onOpenNotifications: _toggleNotifications,
-                          notificationCount: _earthquakeCount,
-                        ),
+                        builder: (context, isOnline, child) =>
+                            FutureBuilder<HomeForecast>(
+                              future: _homeForecast,
+                              builder: (context, snapshot) => BrandHeader(
+                                isOnline: isOnline,
+                                onOpenNotifications: _toggleNotifications,
+                                notificationCount: _earthquakeCount,
+                                locationLabel: snapshot.data?.areaLabel,
+                                locationPending:
+                                    snapshot.connectionState ==
+                                    ConnectionState.waiting,
+                                onSelectLocation: () =>
+                                    _toggleNotifications(weather: true),
+                              ),
+                            ),
                       ),
                       Expanded(
-                        child: RanahTabStack(
-                          index: _showingNotifications
-                              ? pages.length
-                              : _selectedIndex,
-                          children: [
-                            ...pages,
-                            NotificationsPage(
-                              repository: _notificationsRepository,
-                            ),
-                          ],
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onHorizontalDragEnd: _swipeToPage,
+                          child: RanahTabStack(
+                            index: _showingNotifications
+                                ? pages.length
+                                : _selectedIndex,
+                            children: [
+                              ...pages,
+                              NotificationsPage(
+                                key: ValueKey(_openWeatherTab),
+                                initialWeather: _openWeatherTab,
+                                repository: _notificationsRepository,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -366,7 +426,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ),
         ),
         bottomNavigationBar: SizedBox(
-          height: responsiveNavigationHeight,
+          height:
+              responsiveNavigationHeight + MediaQuery.paddingOf(context).bottom,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final contentWidth =
@@ -441,8 +502,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           label: 'Peta',
                         ),
                         NavigationDestination(
-                          icon: _VoiceNavigationIcon(),
-                          selectedIcon: _VoiceNavigationIcon(),
+                          icon: RanahVoiceNavIcon(
+                            key: ValueKey('voice-navigation-circle'),
+                          ),
                           label: 'Suara',
                         ),
                         NavigationDestination(
@@ -463,30 +525,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             },
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _VoiceNavigationIcon extends StatelessWidget {
-  const _VoiceNavigationIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.ranah;
-    return Transform.translate(
-      offset: const Offset(0, -5),
-      child: Container(
-        key: const ValueKey('voice-navigation-circle'),
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: tokens.accent,
-          border: Border.all(color: tokens.headerBg, width: 2),
-          boxShadow: tokens.elevation,
-        ),
-        child: Icon(Icons.mic_rounded, color: tokens.onAccent, size: 24),
       ),
     );
   }

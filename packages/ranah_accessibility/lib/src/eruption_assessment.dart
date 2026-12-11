@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-
 import 'siaga_guide.dart';
+import 'ranah_theme_system.dart';
 import 'volcano_reference.dart';
 
 class EruptionKrbFeature {
@@ -85,7 +85,10 @@ class EruptionLevelLegend extends StatelessWidget {
             Flexible(
               child: Text(
                 entry.$1,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
+                style: TextStyle(
+                  color: context.ranah.textPrimary,
+                  fontSize: 12,
+                ),
               ),
             ),
           ],

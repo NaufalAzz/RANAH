@@ -164,7 +164,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('Gunung Cache'),
         300,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: find.byType(Scrollable).first,
       );
 
       expect(find.text('Gunung Cache'), findsOneWidget);

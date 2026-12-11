@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'direct_voice_call.dart';
 import 'contact_repository.dart';
 import 'contact_privacy_settings.dart';
+import 'ranah_theme_system.dart';
 
 class DirectCallSettings extends StatefulWidget {
   const DirectCallSettings({required this.calls, this.repository, super.key});
@@ -55,6 +56,7 @@ class _DirectCallSettingsState extends State<DirectCallSettings>
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
     final status = widget.calls.status;
     final permission = switch (status.permission) {
       'granted' => 'Izin telepon diberikan.',
@@ -66,11 +68,11 @@ class _DirectCallSettingsState extends State<DirectCallSettings>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Pengaturan Suara dan Privasi',
           style: TextStyle(
             fontSize: 20,
-            color: Colors.white,
+            color: tokens.textPrimary,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -79,10 +81,10 @@ class _DirectCallSettingsState extends State<DirectCallSettings>
               'Di Android, perintah suara dengan nama atau alias yang cocok bisa langsung menelepon kontak pribadi tanpa konfirmasi. Biaya operator dapat berlaku.',
           child: SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
-            activeThumbColor: const Color(0xFF8DE5EC),
-            title: const Text(
+            activeThumbColor: tokens.accent,
+            title: Text(
               'Panggilan langsung melalui suara',
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: tokens.textPrimary),
             ),
             value: status.enabled,
             onChanged:
@@ -93,9 +95,9 @@ class _DirectCallSettingsState extends State<DirectCallSettings>
                 : null,
           ),
         ),
-        const Text(
+        Text(
           'Nonaktif secara default. Saat aktif, ucapkan “telpon” diikuti nama atau alias kontak pribadi yang disimpan dan hanya punya satu nomor. Jika ada beberapa pilihan, pilih tujuan dan konfirmasi. Nomor darurat dan layanan tetap membuka dialer setelah konfirmasi.',
-          style: TextStyle(color: Color(0xFFD1D9E2), height: 1.5),
+          style: TextStyle(color: tokens.textSecondary, height: 1.5),
         ),
         const SizedBox(height: 8),
         Semantics(
@@ -106,15 +108,15 @@ class _DirectCallSettingsState extends State<DirectCallSettings>
                 : !status.supported && !_busy
                 ? 'Panggilan langsung tidak tersedia pada perangkat ini. Dialer standar tetap tersedia.'
                 : permission,
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: tokens.textPrimary),
           ),
         ),
         if (_busy)
           Semantics(
             liveRegion: true,
-            child: const Text(
+            child: Text(
               'Memperbarui pengaturan…',
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: tokens.textSecondary),
             ),
           ),
         if (_busy && !MediaQuery.disableAnimationsOf(context))
@@ -123,12 +125,10 @@ class _DirectCallSettingsState extends State<DirectCallSettings>
             child: LinearProgressIndicator(),
           ),
         if (_error != null)
-          Text(_error!, style: const TextStyle(color: Color(0xFFFFBAC2))),
+          Text(_error!, style: TextStyle(color: tokens.eruption)),
         if (!_busy && widget.calls.available)
           TextButton.icon(
-            style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF8DE5EC),
-            ),
+            style: TextButton.styleFrom(foregroundColor: tokens.accent),
             onPressed: _load,
             icon: const Icon(Icons.refresh),
             label: const Text('Periksa ulang izin'),

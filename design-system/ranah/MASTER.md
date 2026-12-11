@@ -16,13 +16,13 @@
 | `surfaceRaised` | `#1A334D` | `#E8F0F7` | Active nav, inputs, hover, nested panels |
 | `surfaceSubtle` | `#0F1F31` | `#F8FAFC` | Secondary wells, empty states |
 | `line` | `#24FFFFFF` | `#D1DEE9` | 1px hairlines & dividers |
-| `lineStrong` | `#3DFFFFFF` | `#9FB4C7` | Interactive control borders |
+| `lineStrong` | `#3DFFFFFF` | `#8299AE` | Interactive control borders |
 | `textPrimary` | `#F0F6FA` | `#0F1E2E` | Headings, primary labels (>12:1) |
 | `textSecondary` | `#B8CAD9` | `#33485C` | Descriptions, subtitles (>7:1) |
 | `textMuted` | `#8CA3B8` | `#52687D` | Metadata, timestamps (>4.8:1) |
-| `accent` | `#5CE1E6` | `#0A7B8C` | Active selection, primary links, focus |
+| `accent` | `#5CE1E6` | `#0E3B52` | Active selection and primary actions; light focus `#0A7281` |
 | `onAccent` | `#081420` | `#FFFFFF` | Text/icon on solid accent |
-| `accentSoft` | `#1E5CE1E6` | `#E0F4F7` | Active pill / badge tint |
+| `accentSoft` | `#1E5CE1E6` | `#E0EDF5` | Active pill / badge tint |
 | `contourColor` | `#308CDACF` | `#160E3B52` | Topographic contour signature |
 
 ### Semantic Disaster Severity (Invariant Meaning Across Themes)

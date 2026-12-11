@@ -89,6 +89,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Kontak & Pengaduan'), findsOneWidget);
+      expect(find.text('Kontak Darurat'), findsOneWidget);
+      final bnpbCall = find.byKey(const ValueKey('call-bnpb'));
+      expect(tester.getBottomRight(bnpbCall).dy, lessThan(844));
+      await tester.tap(bnpbCall);
+      await tester.pumpAndSettle();
+      expect(find.text('Hubungi BNPB?'), findsOneWidget);
+      expect(find.text('Buka Telepon 117'), findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(dialedNumbers, isEmpty);
       await tester.scrollUntilVisible(
         find.text('Badan Nasional Pencarian dan Pertolongan'),
         120,
@@ -108,7 +118,27 @@ void main() {
         find.text('Badan Nasional Pencarian dan Pertolongan'),
         findsOneWidget,
       );
-      await _scrollTap(tester, find.text('115'));
+      final clipboard =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      String? copiedNumber;
+      clipboard.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedNumber = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => clipboard.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final copy = find.byTooltip(
+        'Salin nomor Badan Nasional Pencarian dan Pertolongan',
+      );
+      expect(tester.getSize(copy).shortestSide, greaterThanOrEqualTo(48));
+      await _scrollTap(tester, copy);
+      expect(copiedNumber, '115');
+      expect(find.text('Nomor disalin.'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      await _scrollTap(tester, find.byKey(const ValueKey('call-basarnas')));
       expect(find.text('Buka Telepon 115'), findsOneWidget);
       expect(find.textContaining('Kontak Darurat SAR'), findsOneWidget);
       expect(dialedNumbers, isEmpty);
@@ -170,7 +200,7 @@ void main() {
 
       await tester.tap(find.text('Kembali ke Menu'));
       await tester.pumpAndSettle();
-      expect(find.text('Layanan RANAH'), findsOneWidget);
+      expect(find.text('LAYANAN RANAH'), findsOneWidget);
       await tester.tap(find.text('Beranda').last);
       await tester.pumpAndSettle();
       expect(

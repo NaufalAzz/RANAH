@@ -12,6 +12,7 @@ import '../services/gunung_repository.dart';
 import '../services/administrative_area_lookup.dart';
 import '../services/hazard_analysis_repository.dart';
 import '../pages/map_page.dart';
+import '../pages/menu_page.dart';
 import '../pages/evacuation_route_page.dart';
 import '../pages/news_detail_page.dart';
 import '../pages/news_page.dart';
@@ -24,6 +25,7 @@ import '../pages/admin_panel_page.dart';
 import '../pages/mitigation_guide_page.dart';
 import '../pages/volcanic_activity_page.dart';
 import '../pages/volcano_report_page.dart';
+import '../pages/weather_page.dart';
 import '../theme/ranah_theme.dart';
 import '../widgets/ranah_background.dart';
 import '../widgets/ranah_header.dart';
@@ -37,6 +39,8 @@ enum _Page {
   news,
   contact,
   mitigation,
+  menu,
+  weather,
   notifications,
   story,
   adminLogin,
@@ -47,7 +51,6 @@ class RanahShell extends StatefulWidget {
   const RanahShell({
     this.newsRepository,
     this.voiceEngine,
-    this.onVoiceVisibilityChanged,
     this.gunungRepository,
     this.locationReader,
     this.areaLookup,
@@ -59,7 +62,6 @@ class RanahShell extends StatefulWidget {
 
   final NewsRepository? newsRepository;
   final VoiceEngine? voiceEngine;
-  final ValueChanged<bool>? onVoiceVisibilityChanged;
   final GunungDataRepository? gunungRepository;
   final BrowserLocationReader? locationReader;
   final AdministrativeAreaLookup? areaLookup;
@@ -84,7 +86,7 @@ class _RanahShellState extends State<RanahShell> {
   Timer? _newsTimer;
   Timer? _notificationTimer;
   int _earthquakeCount = 0;
-  late final BmkgNotificationRepository _notificationRepository;
+  late final NotificationsRepository _notificationRepository;
   BrowserLocation? _mapLocation;
   BrowserAdministrativeArea? _mapArea;
   bool _mapEverOpened = false;
@@ -99,8 +101,18 @@ class _RanahShellState extends State<RanahShell> {
   bool _gunungLoaded = false;
   String? _newsError;
   String? _gunungError;
-  bool _menuOpen = false;
-  final _menuLink = LayerLink();
+  bool _homeHeaderSolid = false;
+
+  bool _onHomeScroll(ScrollNotification notification) {
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    // Settle the surface after the first deliberate scroll, before hero text
+    // or the next section can slide beneath the on-image controls.
+    final solid = notification.metrics.extentBefore >= 24;
+    if (_homeHeaderSolid != solid) setState(() => _homeHeaderSolid = solid);
+    return false;
+  }
 
   @override
   void initState() {
@@ -112,6 +124,7 @@ class _RanahShellState extends State<RanahShell> {
         ? _Page.adminLogin
         : _Page.home;
     _loadNews();
+    if (_page == _Page.home) _loadGunung();
     _loadEarthquakeCount();
     _notificationTimer = Timer.periodic(
       const Duration(minutes: 5),
@@ -195,15 +208,21 @@ class _RanahShellState extends State<RanahShell> {
   }
 
   void _setPage(_Page next) {
-    if (_page != next) _voiceHistory.add(_page);
+    if (_page != next) {
+      _voiceHistory.add(_page);
+      _homeHeaderSolid = false;
+    }
     _page = next;
   }
 
   void _voiceGoBack() {
     if (!mounted) return;
     setState(() {
-      _menuOpen = false;
-      _page = _voiceHistory.isEmpty ? _Page.home : _voiceHistory.removeLast();
+      final page = _voiceHistory.isEmpty
+          ? _Page.home
+          : _voiceHistory.removeLast();
+      if (_page != page) _homeHeaderSolid = false;
+      _page = page;
     });
   }
 
@@ -211,7 +230,6 @@ class _RanahShellState extends State<RanahShell> {
     setState(() {
       if (page == _Page.map) _mapEverOpened = true;
       _setPage(page);
-      _menuOpen = false;
     });
   }
 
@@ -220,7 +238,6 @@ class _RanahShellState extends State<RanahShell> {
       _selectedVolcano = volcano;
       _reportReturnPage = returnPage;
       _setPage(_Page.volcanoReport);
-      _menuOpen = false;
     });
   }
 
@@ -229,7 +246,6 @@ class _RanahShellState extends State<RanahShell> {
       _selectedStory = story;
       _storyReturnPage = returnPage;
       _setPage(_Page.story);
-      _menuOpen = false;
     });
   }
 
@@ -237,18 +253,19 @@ class _RanahShellState extends State<RanahShell> {
     setState(() {
       _mitigationReturnPage = _page;
       _setPage(_Page.mitigation);
-      _menuOpen = false;
     });
   }
 
-  void _openNotifications() {
+  bool _openWeatherTab = false;
+
+  void _openNotifications({bool weather = false}) {
     _loadEarthquakeCount();
     setState(() {
       if (_page != _Page.notifications) {
         _notificationsReturnPage = _page;
       }
+      _openWeatherTab = weather;
       _setPage(_Page.notifications);
-      _menuOpen = false;
     });
   }
 
@@ -257,7 +274,6 @@ class _RanahShellState extends State<RanahShell> {
     setState(() {
       _activityReturnPage = returnPage;
       _setPage(_Page.activity);
-      _menuOpen = false;
     });
   }
 
@@ -265,7 +281,6 @@ class _RanahShellState extends State<RanahShell> {
     setState(() {
       _contactsReturnPage = _page;
       _setPage(_Page.contact);
-      _menuOpen = false;
     });
   }
 
@@ -279,20 +294,13 @@ class _RanahShellState extends State<RanahShell> {
   }
 
   Future<void> _openVoice() async {
-    setState(() => _menuOpen = false);
-    widget.onVoiceVisibilityChanged?.call(true);
-    final VoiceDestination? destination;
-    try {
-      destination = await showVoiceNavigation(
-        context,
-        engine: widget.voiceEngine,
-        explainNavigation: true,
-        contacts: contactRepository,
-        onGoBack: _voiceGoBack,
-      );
-    } finally {
-      widget.onVoiceVisibilityChanged?.call(false);
-    }
+    final destination = await showVoiceNavigation(
+      context,
+      engine: widget.voiceEngine,
+      explainNavigation: true,
+      contacts: contactRepository,
+      onGoBack: _voiceGoBack,
+    );
     if (!mounted || destination == null) return;
     switch (destination) {
       case VoiceDestination.home:
@@ -310,7 +318,7 @@ class _RanahShellState extends State<RanahShell> {
       case VoiceDestination.notifications:
         _openNotifications();
       case VoiceDestination.menu:
-        setState(() => _menuOpen = true);
+        _navigate(_Page.menu);
     }
   }
 
@@ -325,12 +333,11 @@ class _RanahShellState extends State<RanahShell> {
       case RanahDestination.news:
         _navigate(_Page.news);
       case RanahDestination.menu:
-        setState(() => _menuOpen = !_menuOpen);
+        _navigate(_Page.menu);
     }
   }
 
   RanahDestination? get _selectedDestination {
-    if (_menuOpen) return RanahDestination.menu;
     if (_page == _Page.notifications) return null;
     if (_page == _Page.home ||
         (_page == _Page.story && _storyReturnPage == _Page.home)) {
@@ -363,22 +370,20 @@ class _RanahShellState extends State<RanahShell> {
         child: AdminPanelPage(onExit: () => _navigate(_Page.adminLogin)),
       );
     }
+    if (_page == _Page.weather) {
+      return WeatherPage(
+        onBack: () => _navigate(_Page.home),
+        repository: _notificationRepository,
+      );
+    }
     return Scaffold(
       body: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 600;
           final selected = _selectedDestination;
-          final menuClearance =
-              RanahHeader.wideHeight +
-              RanahSpacing.sm * 2 +
-              (compact
-                  ? RanahBottomNavigation.height +
-                        MediaQuery.paddingOf(context).bottom
-                  : 0);
           final overlayHome = _page == _Page.home;
           final header = RanahHeader(
-            menuLink: _menuLink,
-            overlay: overlayHome,
+            overlay: overlayHome && !_homeHeaderSolid,
             selected: selected,
             onSelect: _onDestination,
             onNotifications: _openNotifications,
@@ -392,6 +397,10 @@ class _RanahShellState extends State<RanahShell> {
                   if (!overlayHome) header,
                   Expanded(
                     child: RanahBackground(
+                      showContours:
+                          _page != _Page.activity &&
+                          _page != _Page.contact &&
+                          _page != _Page.mitigation,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
@@ -424,7 +433,12 @@ class _RanahShellState extends State<RanahShell> {
                             Positioned.fill(
                               child: RanahPageReveal(
                                 key: ValueKey(_page),
-                                child: _buildOtherPage(),
+                                child: overlayHome
+                                    ? NotificationListener<ScrollNotification>(
+                                        onNotification: _onHomeScroll,
+                                        child: _buildOtherPage(),
+                                      )
+                                    : _buildOtherPage(),
                               ),
                             ),
                         ],
@@ -433,7 +447,6 @@ class _RanahShellState extends State<RanahShell> {
                   ),
                   if (compact)
                     RanahBottomNavigation(
-                      menuLink: _menuLink,
                       selected: selected,
                       onSelect: _onDestination,
                     ),
@@ -445,83 +458,22 @@ class _RanahShellState extends State<RanahShell> {
                   left: 0,
                   right: 0,
                   child: DecoratedBox(
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0x73000000), Color(0x00000000)],
+                        // Pale light hero needs no dark scrim behind the header.
+                        colors: [
+                          Colors.black.withValues(
+                            alpha: context.ranah.blend(0, .45),
+                          ),
+                          const Color(0x00000000),
+                        ],
                       ),
                     ),
                     child: SafeArea(bottom: false, child: header),
                   ),
                 ),
-              if (_menuOpen)
-                Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _menuOpen = false),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-              Positioned.fill(
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: CompositedTransformFollower(
-                    link: _menuLink,
-                    showWhenUnlinked: false,
-                    targetAnchor: compact
-                        ? Alignment.topRight
-                        : Alignment.bottomRight,
-                    followerAnchor: compact
-                        ? Alignment.bottomRight
-                        : Alignment.topRight,
-                    offset: Offset(
-                      0,
-                      compact ? -RanahSpacing.sm : RanahSpacing.sm,
-                    ),
-                    child: AnimatedSwitcher(
-                      layoutBuilder: (current, previous) => Stack(
-                        alignment: compact
-                            ? Alignment.bottomRight
-                            : Alignment.topRight,
-                        children: [...previous, ?current],
-                      ),
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 180),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: ScaleTransition(
-                          scale: Tween(
-                            begin: 0.96,
-                            end: 1.0,
-                          ).animate(animation),
-                          alignment: compact
-                              ? Alignment.bottomRight
-                              : Alignment.topRight,
-                          child: child,
-                        ),
-                      ),
-                      child: _menuOpen
-                          ? KeyedSubtree(
-                              key: const ValueKey('ranah-menu-popup'),
-                              child: _MenuPopup(
-                                maxHeight:
-                                    (constraints.maxHeight - menuClearance)
-                                        .clamp(0.0, double.infinity)
-                                        .toDouble(),
-                                onActivity: () => _openActivity(_page),
-                                onContact: _openContacts,
-                                onMitigation: _openMitigationGuide,
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-                ),
-              ),
             ],
           );
         },
@@ -565,14 +517,14 @@ class _RanahShellState extends State<RanahShell> {
       return HomePage(
         onMap: () => _navigate(_Page.map),
         onGuide: _openMitigationGuide,
-        onAlerts: _openNotifications,
         onActivity: () => _openActivity(_page),
         onAllNews: () => _navigate(_Page.news),
-        onOpenVoice: _openVoice,
         onOpenContacts: _openContacts,
-        onEvacuation: () => _navigate(_Page.evacuationRoute),
+        onWeather: () => _navigate(_Page.weather),
+        forecastRepository: _notificationRepository,
         volcanoes: _gunung,
-        alertCount: _earthquakeCount,
+        volcanoLoading: _gunungLoading,
+        volcanoError: _gunungError,
         heroTopInset:
             (MediaQuery.sizeOf(context).width < 600
                 ? RanahHeader.compactHeight
@@ -599,6 +551,7 @@ class _RanahShellState extends State<RanahShell> {
         isLoading: _gunungLoading,
         error: _gunungError,
         onRetry: _loadGunung,
+        onOpenMap: () => _navigate(_Page.map),
         onViewReport: (volcano) => _openVolcanoReport(volcano, _Page.activity),
       );
     }
@@ -622,8 +575,18 @@ class _RanahShellState extends State<RanahShell> {
         onBack: () => _navigate(_mitigationReturnPage),
       );
     }
+    if (_page == _Page.menu) {
+      return MenuPage(
+        onActivity: () => _openActivity(_Page.menu),
+        onMitigation: _openMitigationGuide,
+        onContacts: _openContacts,
+        onOpenVoice: _openVoice,
+        volcanoCount: _gunungLoaded ? _gunung.length : null,
+      );
+    }
     if (_page == _Page.notifications) {
       return NotificationsPage(
+        initialWeather: _openWeatherTab,
         onBack: () => _navigate(_notificationsReturnPage),
       );
     }
@@ -633,166 +596,6 @@ class _RanahShellState extends State<RanahShell> {
       );
     }
     return _PlaceholderPage(page: _page, onBack: () => _navigate(_Page.home));
-  }
-}
-
-class _MenuPopup extends StatelessWidget {
-  const _MenuPopup({
-    required this.onActivity,
-    required this.onContact,
-    required this.onMitigation,
-    required this.maxHeight,
-  });
-
-  final VoidCallback onActivity;
-  final VoidCallback onContact;
-  final VoidCallback onMitigation;
-  final double maxHeight;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.ranah;
-    return Container(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      width: MediaQuery.sizeOf(context).width < 352
-          ? MediaQuery.sizeOf(context).width - RanahSpacing.xxl
-          : 320,
-      padding: EdgeInsets.zero,
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(2),
-        border: Border.all(color: tokens.lineStrong),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x26000000),
-            blurRadius: 14,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _MenuOption(
-              index: '01',
-              icon: Icons.landscape_outlined,
-              title: 'Aktivitas Gunung Api',
-              description:
-                  'Lihat daftar gunung dan laporan aktivitas yang tersedia.',
-              onTap: onActivity,
-            ),
-            _MenuOption(
-              index: '02',
-              icon: Icons.health_and_safety_outlined,
-              title: 'Panduan Mitigasi',
-              description: 'Langkah sebelum, saat, dan setelah erupsi.',
-              onTap: onMitigation,
-            ),
-            _MenuOption(
-              index: '03',
-              icon: Icons.phone_in_talk_rounded,
-              title: 'Kontak Darurat & Pengaduan',
-              description: 'Daftar kontak dan formulir laporan kejadian.',
-              onTap: onContact,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MenuOption extends StatelessWidget {
-  const _MenuOption({
-    required this.index,
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.onTap,
-  });
-
-  final String index;
-  final IconData icon;
-  final String title;
-  final String description;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.ranah;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        splashColor: tokens.accentSoft,
-        highlightColor: tokens.accentSoft,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: RanahSpacing.md,
-            vertical: RanahSpacing.md,
-          ),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: tokens.line)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text(
-                  index,
-                  style: TextStyle(
-                    color: tokens.accentWarm,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: .8,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-              const SizedBox(width: RanahSpacing.sm),
-              Icon(icon, color: tokens.accent, size: 20),
-              const SizedBox(width: RanahSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: tokens.textPrimary,
-                        fontSize: 15,
-                        height: 1.25,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: RanahSpacing.xs),
-                    Text(
-                      description,
-                      style: TextStyle(
-                        color: tokens.textSecondary,
-                        fontSize: 13,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: RanahSpacing.xs),
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Icon(
-                  Icons.arrow_outward_rounded,
-                  size: 18,
-                  color: tokens.textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -827,6 +630,8 @@ class _PlaceholderPage extends StatelessWidget {
         'Panduan Mitigasi',
         'Halaman panduan mitigasi belum diimplementasikan.',
       ),
+      _Page.menu => ('Menu', ''),
+      _Page.weather => ('Prakiraan Cuaca', ''),
       _Page.notifications => (
         'Notifikasi',
         'Halaman notifikasi belum diimplementasikan.',

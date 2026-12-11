@@ -10,6 +10,9 @@ class BrandHeader extends StatelessWidget {
     this.logo,
     this.notificationCount,
     this.isOnline = false,
+    this.locationLabel,
+    this.locationPending = false,
+    this.onSelectLocation,
   });
 
   final VoidCallback? onOpenNotifications;
@@ -18,6 +21,11 @@ class BrandHeader extends StatelessWidget {
   /// Number of current earthquake items; zero hides the badge.
   final int? notificationCount;
   final bool isOnline;
+
+  /// Verified ADM4 label shown under the brand, e.g. `Padang, Sumbar`.
+  final String? locationLabel;
+  final bool locationPending;
+  final VoidCallback? onSelectLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -31,9 +39,7 @@ class BrandHeader extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: tokens.headerBg,
-        border: Border(
-          bottom: BorderSide(color: tokens.line, width: 1.0),
-        ),
+        border: Border(bottom: BorderSide(color: tokens.line, width: 1.0)),
       ),
       child: Row(
         children: [
@@ -45,10 +51,7 @@ class BrandHeader extends StatelessWidget {
               height: AppSizes.brandMark,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: tokens.lineStrong,
-                  width: 1.2,
-                ),
+                border: Border.all(color: tokens.lineStrong, width: 1.2),
                 boxShadow: tokens.elevation,
               ),
               clipBehavior: Clip.antiAlias,
@@ -71,6 +74,8 @@ class BrandHeader extends StatelessWidget {
                 children: [
                   Text(
                     'RANAH',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: tokens.textPrimary,
                       fontSize: 16,
@@ -79,17 +84,52 @@ class BrandHeader extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    'Informasi bencana dan evakuasi',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: tokens.textMuted,
-                      fontSize: 11,
-                      height: 1.2,
-                      fontWeight: FontWeight.w500,
+                  if (onSelectLocation != null)
+                    InkWell(
+                      onTap: onSelectLocation,
+                      borderRadius: BorderRadius.circular(4),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                locationPending
+                                    ? 'Memuat wilayah…'
+                                    : locationLabel ?? 'Pilih wilayah',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 11,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (!locationPending)
+                              Icon(
+                                Icons.arrow_drop_down_rounded,
+                                size: 16,
+                                color: tokens.textMuted,
+                              ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    Text(
+                      'Informasi bencana dan evakuasi',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: tokens.textMuted,
+                        fontSize: 11,
+                        height: 1.2,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -117,6 +157,7 @@ class BrandHeader extends StatelessWidget {
               ),
             ),
           ),
+          const RanahTextSizeButton(),
           const RanahThemeToggle(compact: true),
           RanahTooltip(
             message: 'Buka notifikasi gempa terbaru',
@@ -142,12 +183,7 @@ class BrandHeader extends StatelessWidget {
                     ),
                 ],
               ),
-              color: tokens.textPrimary,
-              constraints: const BoxConstraints.tightFor(
-                width: AppSizes.minimumTapTarget,
-                height: AppSizes.minimumTapTarget,
-              ),
-              padding: EdgeInsets.zero,
+              style: ranahHeaderActionStyle(context),
             ),
           ),
         ],

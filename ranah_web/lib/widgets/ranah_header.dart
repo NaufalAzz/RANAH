@@ -87,22 +87,36 @@ class RanahHeader extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 600;
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: overlay ? Colors.transparent : tokens.headerBg,
-            border: overlay
-                ? null
-                : Border(bottom: BorderSide(color: tokens.line)),
-          ),
-          child: compact
-              ? _buildCompact(context, constraints.maxWidth)
-              : _buildWide(context, constraints.maxWidth),
+        return TweenAnimationBuilder<double>(
+          tween: Tween(end: overlay ? 0 : 1),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          builder: (context, opacity, _) {
+            final photoInk = (1 - opacity) * tokens.darkProgress;
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                color: tokens.headerBg.withValues(alpha: opacity),
+                border: Border(
+                  bottom: BorderSide(
+                    color: tokens.line.withValues(
+                      alpha: tokens.line.a * opacity,
+                    ),
+                  ),
+                ),
+              ),
+              child: compact
+                  ? _buildCompact(context, constraints.maxWidth, photoInk)
+                  : _buildWide(context, constraints.maxWidth, photoInk),
+            );
+          },
         );
       },
     );
   }
 
-  Widget _buildWide(BuildContext context, double width) {
+  Widget _buildWide(BuildContext context, double width, double photoInk) {
     final tokens = context.ranah;
     final tight = width < 900;
     return SizedBox(
@@ -117,7 +131,7 @@ class RanahHeader extends StatelessWidget {
               SizedBox(
                 width: width >= 1200 ? 208 : 176,
                 height: wideHeight,
-                child: _BrandLabel(overlay: overlay),
+                child: _BrandLabel(photoInk: photoInk),
               ),
             ],
             Expanded(
@@ -133,7 +147,7 @@ class RanahHeader extends StatelessWidget {
                         compact: tight,
                         stacked: tight,
                         menuLink: menuLink,
-                        overlay: overlay,
+                        photoInk: photoInk,
                       ),
                     ),
                 ],
@@ -143,10 +157,11 @@ class RanahHeader extends StatelessWidget {
             Container(
               width: 1,
               height: 22,
-              color: overlay ? const Color(0x4DFFFFFF) : tokens.line,
+              color: Color.lerp(tokens.line, const Color(0x40FFFFFF), photoInk),
             ),
             SizedBox(width: tight ? 6 : RanahSpacing.md),
-            RanahThemeToggle(compact: true, onImage: overlay),
+            RanahTextSizeButton(photoInk: photoInk),
+            RanahThemeToggle(compact: true, photoInk: photoInk),
             const SizedBox(width: 4),
             SizedBox(
               width: 48,
@@ -154,7 +169,7 @@ class RanahHeader extends StatelessWidget {
                 onPressed: onNotifications,
                 count: notificationCount,
                 selected: notificationsOpen,
-                overlay: overlay,
+                photoInk: photoInk,
               ),
             ),
           ],
@@ -163,15 +178,8 @@ class RanahHeader extends StatelessWidget {
     );
   }
 
-  Widget _buildCompact(BuildContext context, double width) {
-    const actionWidth = 48.0;
-    const brandWidth = 29.0;
-    const brandGap = RanahSpacing.sm;
-    final contentWidth = math.max(width - 14, 180.0);
-    final labelWidth =
-        (contentWidth - brandWidth - brandGap - actionWidth * 2 - 6)
-            .clamp(0.0, 220.0)
-            .toDouble();
+  Widget _buildCompact(BuildContext context, double width, double photoInk) {
+    final contentWidth = math.max(width - RanahSpacing.sm * 2, 190.0);
     return SizedBox(
       height: compactHeight,
       child: Padding(
@@ -184,23 +192,14 @@ class RanahHeader extends StatelessWidget {
               children: [
                 const RanahBrandMark(size: 29),
                 const SizedBox(width: RanahSpacing.sm),
-                SizedBox(
-                  width: labelWidth,
-                  height: 56,
-                  child: _BrandLabel(compact: true, overlay: overlay),
-                ),
-                const Spacer(),
-                RanahThemeToggle(compact: true, onImage: overlay),
-                const SizedBox(width: 4),
-                SizedBox(
-                  width: actionWidth,
-                  child: _NotificationButton(
-                    onPressed: onNotifications,
-                    count: notificationCount,
-                    selected: notificationsOpen,
-                    compact: true,
-                    overlay: overlay,
-                  ),
+                Expanded(child: _BrandLabel(compact: true, photoInk: photoInk)),
+                RanahTextSizeButton(photoInk: photoInk),
+                RanahThemeToggle(compact: true, photoInk: photoInk),
+                _NotificationButton(
+                  onPressed: onNotifications,
+                  count: notificationCount,
+                  selected: notificationsOpen,
+                  photoInk: photoInk,
                 ),
               ],
             ),
@@ -253,6 +252,7 @@ class RanahBottomNavigation extends StatelessWidget {
                             selected: selected == destination,
                             compact: true,
                             stacked: true,
+                            bottomBar: true,
                             menuLink: menuLink,
                             onPressed: () => onSelect(destination),
                           ),
@@ -297,10 +297,10 @@ class _Brand extends StatelessWidget {
 }
 
 class _BrandLabel extends StatelessWidget {
-  const _BrandLabel({this.compact = false, this.overlay = false});
+  const _BrandLabel({this.compact = false, this.photoInk = 0});
 
   final bool compact;
-  final bool overlay;
+  final double photoInk;
 
   @override
   Widget build(BuildContext context) {
@@ -319,7 +319,7 @@ class _BrandLabel extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: overlay ? Colors.white : tokens.textPrimary,
+              color: Color.lerp(tokens.textPrimary, Colors.white, photoInk),
               fontSize: compact ? 14 : 16,
               height: 1.1,
               fontWeight: FontWeight.w700,
@@ -331,7 +331,11 @@ class _BrandLabel extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: overlay ? const Color(0xCCFFFFFF) : tokens.textMuted,
+              color: Color.lerp(
+                tokens.textSecondary,
+                const Color(0xCCFFFFFF),
+                photoInk,
+              ),
               fontSize: compact ? 9 : 10,
               height: 1.15,
             ),
@@ -349,8 +353,9 @@ class _NavigationButton extends StatefulWidget {
     required this.onPressed,
     this.compact = false,
     this.stacked = false,
+    this.bottomBar = false,
     this.menuLink,
-    this.overlay = false,
+    this.photoInk = 0,
   });
 
   final RanahDestination destination;
@@ -358,8 +363,9 @@ class _NavigationButton extends StatefulWidget {
   final VoidCallback onPressed;
   final bool compact;
   final bool stacked;
+  final bool bottomBar;
   final LayerLink? menuLink;
-  final bool overlay;
+  final double photoInk;
 
   @override
   State<_NavigationButton> createState() => _NavigationButtonState();
@@ -380,12 +386,18 @@ class _NavigationButtonState extends State<_NavigationButton> {
       RanahDestination.menu => ('Menu', Icons.menu_rounded),
     };
     final active = widget.selected || _hovered;
-    final overImage = widget.overlay;
-    final activeColor = overImage ? Colors.white : tokens.textPrimary;
-    final idleColor = overImage ? const Color(0xCCFFFFFF) : tokens.textMuted;
-    final iconColor = overImage
-        ? (active ? Colors.white : const Color(0xE6FFFFFF))
-        : (active ? tokens.accent : tokens.textMuted);
+    final photoInk = widget.photoInk;
+    final activeColor = Color.lerp(tokens.textPrimary, Colors.white, photoInk);
+    final idleColor = Color.lerp(
+      tokens.textMuted,
+      const Color(0xCCFFFFFF),
+      photoInk,
+    );
+    final iconColor = Color.lerp(
+      active ? tokens.accent : tokens.textMuted,
+      active ? Colors.white : const Color(0xE6FFFFFF),
+      photoInk,
+    );
     final button = Semantics(
       key: ValueKey('ranah-nav-${widget.destination.name}'),
       button: true,
@@ -411,7 +423,17 @@ class _NavigationButtonState extends State<_NavigationButton> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Spacer(),
-                  if (widget.stacked)
+                  if (widget.bottomBar &&
+                      widget.destination == RanahDestination.voice) ...[
+                    const RanahVoiceNavIcon(size: 36),
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: tokens.textPrimary),
+                    ),
+                  ] else if (widget.stacked)
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -464,7 +486,7 @@ class _NavigationButtonState extends State<_NavigationButton> {
                     width: widget.selected ? 22 : (_hovered ? 10 : 0),
                     color: tokens.accentWarm,
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: widget.bottomBar ? 2 : 14),
                 ],
               ),
             ),
@@ -490,15 +512,13 @@ class _NotificationButton extends StatelessWidget {
     required this.onPressed,
     required this.count,
     required this.selected,
-    this.compact = false,
-    this.overlay = false,
+    this.photoInk = 0,
   });
 
   final VoidCallback onPressed;
   final int count;
   final bool selected;
-  final bool compact;
-  final bool overlay;
+  final double photoInk;
 
   @override
   Widget build(BuildContext context) {
@@ -510,20 +530,16 @@ class _NotificationButton extends StatelessWidget {
       child: IconButton(
         onPressed: onPressed,
         isSelected: selected,
-        style: IconButton.styleFrom(
-          backgroundColor: selected ? tokens.surfaceRaised : null,
-          foregroundColor: overlay
-              ? Colors.white
-              : (selected ? tokens.accent : tokens.textPrimary),
+        style: ranahHeaderActionStyle(
+          context,
+          photoInk: photoInk,
+          selected: selected,
         ),
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
         icon: Stack(
           clipBehavior: Clip.none,
           children: [
             Icon(
               Icons.notifications_none_rounded,
-              size: compact ? 21 : 24,
               semanticLabel: count == 0
                   ? 'Notifikasi gempa'
                   : '$count informasi gempa terbaru',

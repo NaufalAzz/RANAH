@@ -8,10 +8,10 @@ abstract final class RanahPalette {
   static const pageGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [pageBackground, Color(0xFF0F2438), Color(0xFF132E44)],
+    colors: [pageBackground, Color(0xFF0E2234), Color(0xFF102A3F)],
     stops: [0, .55, 1],
   );
-  static const deep = Color(0xFF0F2438);
+  static const deep = Color(0xFF0E2234);
   static const panel = Color(0xFF13263B);
   static const line = Color(0x24FFFFFF);
   static const text = Color(0xFFF0F6FA);

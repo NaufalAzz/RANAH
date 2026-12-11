@@ -44,7 +44,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('guide-back')));
     await tester.pumpAndSettle();
-    expect(find.text('Layanan RANAH'), findsOneWidget);
+    expect(find.text('LAYANAN RANAH'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'ranah_theme_system.dart';
 import 'voice_command.dart';
 import 'voice_engine.dart';
 import 'voice_microphone.dart';
@@ -21,18 +21,17 @@ Future<VoiceDestination?> showVoiceNavigation(
   Future<void> Function(String)? dialer,
   DirectVoiceCall? directCalls,
   VoidCallback? onGoBack,
-}) => showModalBottomSheet<VoiceDestination>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  backgroundColor: const Color(0xFF0C2B45),
-  barrierColor: const Color(0xAA030919),
-  constraints: const BoxConstraints(maxWidth: 600),
-  shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-  ),
-  clipBehavior: Clip.antiAlias,
-  builder: (context) => Theme(
+}) {
+  final tokens = context.ranah;
+  final barrierColor = tokens.blendColor(
+    const Color(0x591B241F),
+    const Color(0xAA030919),
+  );
+  final animationStyle = MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : null;
+
+  Widget content(BuildContext context) => Theme(
     data: Theme.of(context).copyWith(
       textTheme: Theme.of(context).textTheme.apply(
         bodyColor: Theme.of(context).colorScheme.onSurface,
@@ -47,8 +46,40 @@ Future<VoiceDestination?> showVoiceNavigation(
       directCalls: directCalls,
       onGoBack: onGoBack,
     ),
-  ),
-);
+  );
+
+  if (MediaQuery.sizeOf(context).width >= 760) {
+    return showDialog<VoiceDestination>(
+      context: context,
+      useRootNavigator: false,
+      barrierColor: barrierColor,
+      animationStyle: animationStyle,
+      builder: (context) => Dialog(
+        backgroundColor: tokens.pageBg,
+        constraints: const BoxConstraints(maxWidth: 560),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        clipBehavior: Clip.antiAlias,
+        child: content(context),
+      ),
+    );
+  }
+
+  return showModalBottomSheet<VoiceDestination>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: tokens.pageBg,
+    barrierColor: barrierColor,
+    sheetAnimationStyle: animationStyle,
+    constraints: const BoxConstraints(maxWidth: 600),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    clipBehavior: Clip.antiAlias,
+    builder: (context) => SafeArea(top: false, child: content(context)),
+  );
+}
 
 class VoiceNavigationSheet extends StatefulWidget {
   const VoiceNavigationSheet({
@@ -81,6 +112,10 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
   bool _captureStarted = false;
   VoiceMicrophoneState _outcome = VoiceMicrophoneState.idle;
   String _words = '';
+
+  /// Set when the last session already processed a final transcript, so a
+  /// trailing `done` status must not overwrite the navigation.
+  bool _finalHandled = false;
   String _message = 'Tekan mikrofon, lalu sebutkan fitur yang ingin dicari.';
   List<VoiceDestination> _choices = [];
   int _session = 0;
@@ -274,6 +309,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
       _words = '';
       _lastDialNumber = '';
       _choices = [];
+      _finalHandled = false;
       _message = 'Menyiapkan mikrofon. Izinkan akses jika diminta perangkat.';
     });
     final quiet = await _silence();
@@ -309,6 +345,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
           if (isFinal) {
             _timeout?.cancel();
             _session++;
+            _finalHandled = true;
             setState(() {
               _busy = false;
               _listening = false;
@@ -330,6 +367,15 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
           final canReviewContact =
               _pendingCall == null &&
               intent.type == VoiceIntentType.callContact;
+          // Some Android recognisers end the session without ever reporting a
+          // final result; the last transcript must still navigate.
+          final recovered =
+              !_finalHandled &&
+              const {
+                VoiceIntentType.navigate,
+                VoiceIntentType.showContacts,
+                VoiceIntentType.goBack,
+              }.contains(intent.type);
           _clearPendingCall();
           _session++;
           _timeout?.cancel();
@@ -337,10 +383,14 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
           setState(() {
             _listening = false;
             _busy = false;
-            _outcome = VoiceMicrophoneState.notFound;
-            _message = 'Sesi selesai. Tekan mikrofon untuk mencoba lagi.';
+            if (!recovered) {
+              _outcome = VoiceMicrophoneState.notFound;
+              _message = 'Sesi selesai. Tekan mikrofon untuk mencoba lagi.';
+            }
           });
-          if (canReviewContact) {
+          if (recovered) {
+            unawaited(_processIntent(intent));
+          } else if (canReviewContact) {
             // A partial transcript can suggest a contact, but cannot place a call.
             unawaited(_processIntent(intent, isFinal: false));
           }
@@ -705,32 +755,16 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
   };
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: math.min(MediaQuery.sizeOf(context).height * .88, 740.0),
-    child: DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF192B48), Color(0xFF102E46), Color(0xFF153D58)],
-        ),
-      ),
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: tokens.pageGradient),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+        padding: const EdgeInsets.all(24),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0x558EABC6),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -738,13 +772,12 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'NAVIGASI SUARA',
+                      Text(
+                        'Navigasi Suara',
                         style: TextStyle(
-                          color: Color(0xFF9FDCE6),
+                          color: tokens.accent,
                           fontSize: 12,
-                          letterSpacing: 1.4,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -752,10 +785,12 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                         widget.explainNavigation
                             ? 'Mau buka fitur apa?'
                             : 'Bicara ke RANAH',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
+                        style: TextStyle(
+                          color: tokens.textPrimary,
+                          fontFamily: 'Georgia',
+                          fontSize: 30,
+                          height: 1.1,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -765,68 +800,58 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                   tooltip: 'Tutup suara',
                   onPressed: () => Navigator.pop(context),
                   style: IconButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    backgroundColor: const Color(0x223CA2B5),
+                    foregroundColor: tokens.textPrimary,
+                    backgroundColor: tokens.accentSoft,
                   ),
                   icon: const Icon(Icons.close_rounded),
                 ),
               ],
             ),
-            if (widget.explainNavigation) ...[
-              const SizedBox(height: 12),
-              Text(
-                widget.contacts == null
-                    ? 'Tekan mikrofon, lalu sebutkan tujuan Anda. Misalnya, “buka peta” atau “buka panduan”.'
-                    : 'Sebutkan fitur atau kontak tujuan. Misalnya, “buka peta” atau “telepon mama”.',
-                style: TextStyle(color: Color(0xFFC5D6E4), height: 1.5),
-              ),
-            ],
-            const SizedBox(height: 26),
-            if (widget.explainNavigation || widget.contacts != null)
-              Center(
-                child: VoiceMicrophone(
-                  state: _micState,
-                  soundLevel: widget.engine is VoiceCaptureLevel
-                      ? (widget.engine as VoiceCaptureLevel).soundLevel
-                      : null,
-                ),
-              )
-            else
-              Center(
-                child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0x1133C5D3),
-                    border: Border.all(
-                      color: _listening
-                          ? const Color(0xFF8DE5EC)
-                          : const Color(0x554F899F),
-                      width: 2,
-                    ),
+            const SizedBox(height: 14),
+            Center(
+              child: FilledButton(
+                key: const ValueKey('voice-start'),
+                onPressed: _busy ? null : _listen,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  disabledBackgroundColor: Colors.transparent,
+                  foregroundColor: tokens.accent,
+                  disabledForegroundColor: tokens.textSecondary,
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
                   ),
-                  child: Container(
-                    width: 94,
-                    height: 94,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF32687C), Color(0xFF253A62)],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    VoiceMicrophone(
+                      state: _micState,
+                      soundLevel: widget.engine is VoiceCaptureLevel
+                          ? (widget.engine as VoiceCaptureLevel).soundLevel
+                          : null,
+                    ),
+                    Text(
+                      _listening
+                          ? 'Sedang mendengarkan'
+                          : _busy
+                          ? 'Sedang memproses'
+                          : _outcome == VoiceMicrophoneState.error ||
+                                _outcome == VoiceMicrophoneState.notFound
+                          ? 'Coba lagi'
+                          : 'Mulai bicara',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    child: Icon(
-                      _listening ? Icons.mic_rounded : Icons.mic_none_rounded,
-                      size: 48,
-                      color: Colors.white,
-                    ),
-                  ),
+                  ],
                 ),
               ),
-            const SizedBox(height: 22),
-            if (widget.explainNavigation && _busy) ...[
+            ),
+            const SizedBox(height: 12),
+            if (_busy) ...[
               Semantics(
                 key: const ValueKey('voice-activity'),
                 liveRegion: true,
@@ -841,7 +866,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                               ? 1
                               : null,
                           strokeWidth: 2.5,
-                          color: const Color(0xFF8DE5EC),
+                          color: tokens.accent,
                         ),
                       ),
                     ),
@@ -861,8 +886,8 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                             : _captureStarted
                             ? 'Mencari fitur…'
                             : 'Menyiapkan mikrofon…',
-                        style: const TextStyle(
-                          color: Color(0xFF9FDCE6),
+                        style: TextStyle(
+                          color: tokens.accent,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -877,8 +902,8 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
               child: Text(
                 _message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: tokens.textPrimary,
                   fontSize: 18,
                   height: 1.45,
                   fontWeight: FontWeight.w600,
@@ -893,8 +918,8 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                   'Konfirmasi tujuan: ${request.contact.name}\n${request.number}\n${request.contact.category.label} · ${request.contact.builtIn ? 'Kontak bawaan' : 'Ditambahkan pengguna'}\nMode: ${request.direct ? 'Panggilan langsung Android' : 'Buka dialer'}\nUcapkan “ya, telepon” atau “batal”. Konfirmasi berlaku ${widget.confirmationDuration.inSeconds} detik.',
                   key: const ValueKey('voice-call-target'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
                     fontSize: 16,
                     height: 1.5,
                   ),
@@ -907,8 +932,8 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                   FilledButton(
                     key: const ValueKey('voice-confirm-call'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF8DE5EC),
-                      foregroundColor: const Color(0xFF0C2B45),
+                      backgroundColor: tokens.accent,
+                      foregroundColor: tokens.onAccent,
                     ),
                     onPressed: _opening ? null : _confirmCall,
                     child: request.direct
@@ -921,7 +946,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                   ),
                   TextButton(
                     style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFFFFBAC2),
+                      foregroundColor: tokens.eruption,
                     ),
                     onPressed: _cancel,
                     child: const Text('Batal'),
@@ -934,12 +959,10 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
               SelectableText(
                 'Nomor tujuan: $_lastDialNumber',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: tokens.textPrimary),
               ),
               TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF9FDCE6),
-                ),
+                style: TextButton.styleFrom(foregroundColor: tokens.accent),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: _lastDialNumber));
                   if (mounted)
@@ -955,8 +978,8 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
               const SizedBox(height: 12),
               Text(
                 '${contact.name} · ${contact.category.label}${contact.region.isEmpty ? '' : ' · ${contact.region}'}',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: tokens.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -966,7 +989,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                   onPressed: _busy ? null : () => _prepareCall(contact, number),
                   child: Text(
                     '${_choosingCall ? 'Pilih' : 'Telepon'} $number',
-                    style: const TextStyle(color: Color(0xFF8DE5EC)),
+                    style: TextStyle(color: tokens.accent),
                   ),
                 ),
             ],
@@ -975,22 +998,22 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                 margin: const EdgeInsets.only(top: 16),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF123D5B),
+                  color: tokens.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF37617F)),
+                  border: Border.all(color: tokens.line),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Ucapan Anda',
-                      style: TextStyle(color: Color(0xFFA8CADB), fontSize: 13),
+                      style: TextStyle(color: tokens.textMuted, fontSize: 13),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       '“$_words”',
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                       ),
@@ -998,43 +1021,11 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                   ],
                 ),
               ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              key: const ValueKey('voice-start'),
-              onPressed: _busy ? null : _listen,
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF8DE5EC),
-                foregroundColor: const Color(0xFF0C2B45),
-                disabledBackgroundColor: const Color(0xFF274D66),
-                disabledForegroundColor: const Color(0xFFC4D9E5),
-                minimumSize: const Size(48, 56),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(Icons.mic_rounded),
-              label: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  _listening
-                      ? 'Sedang mendengarkan'
-                      : _outcome == VoiceMicrophoneState.error
-                      ? 'Coba lagi'
-                      : 'Mulai bicara',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
             if (_outcome == VoiceMicrophoneState.error &&
                 _recovery?.hasAndroidSettings == true &&
                 _recovery?.recognitionFailure != null)
               TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF9FDCE6),
-                ),
+                style: TextButton.styleFrom(foregroundColor: tokens.accent),
                 onPressed: _openRecognitionSettings,
                 icon: const Icon(Icons.settings_outlined),
                 label: Text(
@@ -1048,7 +1039,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
               TextButton(
                 onPressed: _cancel,
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFFFFBAC2),
+                  foregroundColor: tokens.eruptionText,
                 ),
                 child: const Text('Hentikan suara'),
               ),
@@ -1056,8 +1047,8 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
               const SizedBox(height: 24),
               Text(
                 '${_choices.length} fitur sesuai kata kunci',
-                style: const TextStyle(
-                  color: Color(0xFF9FDCE6),
+                style: TextStyle(
+                  color: tokens.accent,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1067,7 +1058,7 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Material(
-                    color: const Color(0xFF163F60),
+                    color: tokens.surface,
                     borderRadius: BorderRadius.circular(12),
                     clipBehavior: Clip.antiAlias,
                     child: ListTile(
@@ -1076,14 +1067,11 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                         horizontal: 14,
                         vertical: 8,
                       ),
-                      leading: Icon(
-                        _icon(choice),
-                        color: const Color(0xFF9FDCE6),
-                      ),
+                      leading: Icon(_icon(choice), color: tokens.accent),
                       title: Text(
                         choice.label,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: tokens.textPrimary,
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1092,15 +1080,15 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           choice.description,
-                          style: const TextStyle(
-                            color: Color(0xFFC5D6E4),
+                          style: TextStyle(
+                            color: tokens.textSecondary,
                             fontSize: 14,
                           ),
                         ),
                       ),
-                      trailing: const Icon(
+                      trailing: Icon(
                         Icons.chevron_right_rounded,
-                        color: Color(0xFF9FDCE6),
+                        color: tokens.accent,
                       ),
                       onTap: _opening ? null : () => _open(choice),
                     ),
@@ -1108,49 +1096,80 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                 ),
             ] else if (!_busy && _words.isEmpty) ...[
               const SizedBox(height: 14),
-              Text(
-                widget.contacts == null
-                    ? 'Misalnya: “Saya ingin membuka peta, tolong buka peta ya”.\nJika ada beberapa fitur yang cocok, pilih tujuan Anda.'
-                    : 'Coba “buka peta”, “cari kontak ibu”, atau “telepon mama”.\nPanggilan selalu menunggu konfirmasi tujuan.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xFFC5D6E4),
-                  fontSize: 14,
-                  height: 1.5,
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: tokens.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Contoh perintah',
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 8,
+                      children: [
+                        for (final command in [
+                          'buka peta',
+                          'buka panduan',
+                          if (widget.contacts != null) 'cari kontak ibu',
+                          if (widget.contacts != null) 'telepon mama',
+                        ])
+                          Text(
+                            '“$command”',
+                            style: TextStyle(color: tokens.accent),
+                          ),
+                      ],
+                    ),
+                    if (widget.contacts != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Panggilan selalu menunggu konfirmasi tujuan.',
+                        style: TextStyle(color: tokens.textSecondary),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
             const SizedBox(height: 22),
-            const Text(
-              'Mikrofon hanya aktif selama sesi suara. Pengenalan ucapan dapat memakai layanan daring perangkat atau browser.',
+            Text(
+              'Mikrofon aktif hanya saat sesi suara. Ucapan bisa diproses secara daring.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Color(0xFFB0CBDD),
+                color: tokens.textMuted,
                 fontSize: 13,
                 height: 1.5,
               ),
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF9FDCE6),
-              ),
-              child: const Text('Kembali ke aplikasi'),
-            ),
-            if (widget.contacts != null)
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF9FDCE6),
+            if (widget.contacts != null) ...[
+              const SizedBox(height: 12),
+              Center(
+                child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: tokens.accentSoft,
+                    foregroundColor: tokens.accent,
+                    minimumSize: const Size(0, 48),
+                  ),
+                  onPressed: _opening
+                      ? null
+                      : () => _open(VoiceDestination.contacts),
+                  icon: const Icon(Icons.contacts_outlined),
+                  label: const Text('Buka Kontak Darurat'),
                 ),
-                onPressed: _opening
-                    ? null
-                    : () => _open(VoiceDestination.contacts),
-                icon: const Icon(Icons.contacts_outlined),
-                label: const Text('Buka Kontak Darurat'),
               ),
+            ],
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 
-
 enum AppCardVariant {
   news,
   notification,
@@ -97,15 +96,21 @@ class _AppCardSurfaceState extends State<AppCardSurface> {
       ),
     );
 
+    final lit = RanahGlassEdge(
+      radius: style.radius,
+      lit: _isPressed,
+      child: card,
+    );
+
     if (widget.onTap == null || animationsDisabled) {
-      return card;
+      return lit;
     }
 
     return AnimatedScale(
       scale: _isPressed ? 0.988 : 1.0,
       duration: const Duration(milliseconds: 140),
       curve: Curves.easeOutCubic,
-      child: card,
+      child: lit,
     );
   }
 

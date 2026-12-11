@@ -155,6 +155,11 @@ abstract final class RanahTheme {
           side: BorderSide(color: tokens.line),
         ),
       ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: tokens.surface,
+        surfaceTintColor: Colors.transparent,
+      ),
+      cardTheme: CardThemeData(color: tokens.surface),
       textTheme: TextTheme(
         bodyLarge: TextStyle(color: tokens.textPrimary, fontSize: 16),
         bodyMedium: TextStyle(color: tokens.textPrimary, fontSize: 16),

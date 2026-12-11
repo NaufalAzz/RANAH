@@ -1317,64 +1317,67 @@ class _MapLevelLegend extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => AppCardSurface(
-    variant: AppCardVariant.information,
-    padding: const EdgeInsets.all(AppSpacing.md),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Arti Level Aktivitas',
-          style: AppTypography.bodyLarge.copyWith(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return AppCardSurface(
+      variant: AppCardVariant.information,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Arti Level Aktivitas',
+            style: AppTypography.bodyLarge.copyWith(
+              color: tokens.textPrimary,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final itemWidth = constraints.maxWidth < 340
-                ? constraints.maxWidth
-                : (constraints.maxWidth - AppSpacing.md) / 2;
-            return Wrap(
-              spacing: AppSpacing.md,
-              runSpacing: AppSpacing.xs,
-              children: [
-                for (final level in levels)
-                  SizedBox(
-                    width: itemWidth,
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.circle,
-                          size: AppSizes.iconSmall,
-                          color: level.color,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            level.label,
-                            softWrap: true,
-                            style: AppTypography.bodyCompact.copyWith(
-                              color: Colors.white,
+          const SizedBox(height: AppSpacing.sm),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final itemWidth = constraints.maxWidth < 340
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - AppSpacing.md) / 2;
+              return Wrap(
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  for (final level in levels)
+                    SizedBox(
+                      width: itemWidth,
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.circle,
+                            size: AppSizes.iconSmall,
+                            color: level.color,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              level.label,
+                              softWrap: true,
+                              style: AppTypography.bodyCompact.copyWith(
+                                color: tokens.textPrimary,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          'Legenda ini menjelaskan kategori level, bukan status gunung tertentu.',
-          style: AppTypography.caption.copyWith(color: context.ranah.textMuted),
-        ),
-      ],
-    ),
-  );
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Legenda ini menjelaskan kategori level, bukan status gunung tertentu.',
+            style: AppTypography.caption.copyWith(color: tokens.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _LocationAction extends StatelessWidget {
@@ -1393,7 +1396,7 @@ class _LocationAction extends StatelessWidget {
           borderRadius: BorderRadius.circular(15),
           side: BorderSide(color: tokens.lineStrong),
         ),
-        elevation: tokens.isDark ? 0 : 2,
+        elevation: tokens.blend(2, 0),
         child: InkWell(
           borderRadius: BorderRadius.circular(15),
           onTap: loading ? null : onTap,
@@ -1892,11 +1895,17 @@ class _HazardResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _hazardColor(item.status);
+    final tokens = context.ranah;
+    final color = switch (item.status) {
+      'hasil_tersedia' => tokens.infoText,
+      'layanan_bermasalah' || 'layanan_gagal' => tokens.eruptionText,
+      'titik_di_luar_cakupan' || 'di_luar_cakupan_layer' => tokens.textMuted,
+      _ => tokens.warningText,
+    };
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.darkPanel,
+        color: tokens.surface,
         borderRadius: BorderRadius.circular(AppRadii.card),
         border: Border.all(color: color.withValues(alpha: .58)),
       ),
@@ -1910,8 +1919,8 @@ class _HazardResultCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   item.name,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -1930,8 +1939,8 @@ class _HazardResultCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '${_hazardStatusLabel(item.status)}\n${item.explanation}',
-            style: const TextStyle(
-              color: Color(0xFFD1DCE9),
+            style: TextStyle(
+              color: tokens.textSecondary,
               fontSize: 13,
               height: 1.35,
             ),
@@ -1941,14 +1950,6 @@ class _HazardResultCard extends StatelessWidget {
     );
   }
 }
-
-Color _hazardColor(String status) => switch (status) {
-  'hasil_tersedia' => const Color(0xFF7ED5DE),
-  'layanan_bermasalah' || 'layanan_gagal' => const Color(0xFFFF8A80),
-  'titik_di_luar_cakupan' || 'di_luar_cakupan_layer' => const Color(0xFFD1DCE9),
-  'no_data' => const Color(0xFFFFD166),
-  _ => const Color(0xFFFFD166),
-};
 
 String _hazardStatusShort(String status) => switch (status) {
   'hasil_tersedia' => 'DATA TERSEDIA',

@@ -40,22 +40,22 @@ class ControlledVoiceEngine implements VoiceEngine, VoiceCaptureActivity {
 }
 
 void main() {
-  testWidgets(
-    'text size control stays below the voice modal and returns on close',
-    (tester) async {
-      await tester.pumpWidget(const MyApp());
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('text-size-control')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('ranah-nav-voice')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('text-size-control')), findsNothing);
-      expect(find.text('Mau buka fitur apa?'), findsOneWidget);
-      await tester.tap(find.byTooltip('Tutup suara'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('text-size-control')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('header text size control is blocked by the voice modal', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    final textSize = find.byKey(const ValueKey('text-size-control'));
+    expect(textSize.hitTestable(), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('ranah-nav-voice')));
+    await tester.pumpAndSettle();
+    expect(textSize.hitTestable(), findsNothing);
+    expect(find.text('Mau buka fitur apa?'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tutup suara'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('text-size-control')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   Future<void> open(
     WidgetTester tester,
     ControlledVoiceEngine engine, {

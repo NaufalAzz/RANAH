@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
+import 'ranah_theme_system.dart';
+
 enum VoiceMicrophoneState {
   idle,
   listening,
@@ -61,14 +63,16 @@ class _VoiceMicrophoneState extends State<VoiceMicrophone>
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    final idle = widget.state == VoiceMicrophoneState.idle;
     final color = switch (widget.state) {
-      VoiceMicrophoneState.idle => Colors.white,
-      VoiceMicrophoneState.listening => const Color(0xFF8DE5EC),
+      VoiceMicrophoneState.idle ||
+      VoiceMicrophoneState.listening => tokens.accent,
       VoiceMicrophoneState.processing ||
-      VoiceMicrophoneState.choices => const Color(0xFFFFD180),
-      VoiceMicrophoneState.found => const Color(0xFF8DE6B4),
+      VoiceMicrophoneState.choices => tokens.accentWarm,
+      VoiceMicrophoneState.found => tokens.safeText,
       VoiceMicrophoneState.notFound ||
-      VoiceMicrophoneState.error => const Color(0xFFFFBAC2),
+      VoiceMicrophoneState.error => tokens.eruptionText,
     };
     final badge = switch (widget.state) {
       VoiceMicrophoneState.found => Icons.check_rounded,
@@ -86,12 +90,14 @@ class _VoiceMicrophoneState extends State<VoiceMicrophone>
           children: [
             if (_animate)
               Positioned.fill(
-                child: CustomPaint(
-                  key: const ValueKey('voice-ripples'),
-                  painter: _VoiceRipplePainter(
-                    _waves,
-                    color,
-                    widget.soundLevel,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    key: const ValueKey('voice-ripples'),
+                    painter: _VoiceRipplePainter(
+                      _waves,
+                      color,
+                      widget.soundLevel,
+                    ),
                   ),
                 ),
               ),
@@ -103,7 +109,7 @@ class _VoiceMicrophoneState extends State<VoiceMicrophone>
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: color.withValues(alpha: .07),
+                color: idle ? tokens.accentSoft : color.withValues(alpha: .07),
                 border: Border.all(
                   color: color.withValues(alpha: .65),
                   width: 2,
@@ -112,13 +118,15 @@ class _VoiceMicrophoneState extends State<VoiceMicrophone>
               child: Container(
                 width: 94,
                 height: 94,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF32687C), Color(0xFF253A62)],
-                  ),
+                  color: idle ? tokens.accent : tokens.surfaceRaised,
                 ),
-                child: Icon(Icons.mic_rounded, color: color, size: 48),
+                child: Icon(
+                  Icons.mic_rounded,
+                  color: idle ? tokens.onAccent : color,
+                  size: 48,
+                ),
               ),
             ),
             if (badge != null)
@@ -129,7 +137,7 @@ class _VoiceMicrophoneState extends State<VoiceMicrophone>
                   padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFF102E46),
+                    color: tokens.surface,
                     border: Border.all(color: color),
                   ),
                   child: Icon(badge, size: 20, color: color),

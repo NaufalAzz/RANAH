@@ -288,7 +288,7 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
             children: [
               const _ContactBanner(),
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
@@ -356,12 +356,16 @@ class _ContactBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppPageBanner(
+    showContours: false,
     icon: Icons.phone_in_talk_rounded,
     eyebrow: 'LAYANAN RANAH',
     title: 'Kontak & Pengaduan',
     subtitle: 'Hubungi kami atau kirim laporan',
     minHeight: 76,
-    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 10),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: 10,
+    ),
     iconSize: 37,
     iconGap: AppSpacing.md,
     eyebrowStyle: TextStyle(
@@ -465,40 +469,17 @@ class _EmergencyContactList extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
       children: [
         Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: tokens.eruptionBg,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: tokens.eruptionBorder),
           ),
-          child: Text.rich(
-            TextSpan(
-              style: TextStyle(
-                color: tokens.textPrimary,
-                fontSize: 13,
-                height: 1.3,
-              ),
-              children: [
-                TextSpan(
-                  text: 'Catatan: ',
-                  style: TextStyle(
-                    color: tokens.eruptionText,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const TextSpan(
-                  text:
-                      'Untuk kondisi yang mengancam keselamatan jiwa dan membutuhkan pertolongan segera, gunakan Kontak Darurat. Jangan menunggu laporan melalui formulir diproses.',
-                ),
-                TextSpan(
-                  text:
-                      '\nKetuk nomor untuk melihat sumber dan konfirmasi panggilan. Layanan daerah dapat berbeda ketersediaannya.',
-                  style: TextStyle(
-                    color: tokens.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+          child: Text(
+            'Nyawa terancam? Telepon sekarang, jangan tunggu pengaduan.',
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontSize: 13,
+              height: 1.3,
             ),
           ),
         ),
@@ -507,12 +488,13 @@ class _EmergencyContactList extends StatelessWidget {
           onOpenPrivacy: onOpenPrivacy,
           repository: contactRepository,
           dialer: PhoneDialer().openDialer,
-          builtInBuilder: (context, contact) {
+          builtInBuilder: (context, contact, numberGroup) {
             final original = allEmergencyContacts.firstWhere(
               (c) => c.id == contact.id,
             );
             return _EmergencyContactCard(
               contact: original,
+              numberGroup: numberGroup,
               onTap: () => onContactTap(original),
             );
           },
@@ -523,9 +505,14 @@ class _EmergencyContactList extends StatelessWidget {
 }
 
 class _EmergencyContactCard extends StatelessWidget {
-  const _EmergencyContactCard({required this.contact, required this.onTap});
+  const _EmergencyContactCard({
+    required this.contact,
+    required this.numberGroup,
+    required this.onTap,
+  });
 
   final EmergencyContact contact;
+  final Widget Function(Widget) numberGroup;
   final VoidCallback onTap;
 
   @override
@@ -533,58 +520,62 @@ class _EmergencyContactCard extends StatelessWidget {
     final tokens = context.ranah;
     return AppCardSurface(
       variant: AppCardVariant.contact,
-      onTap: onTap,
       minimumHeight: 52,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xs,
         vertical: AppSpacing.xs,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: tokens.eruption,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(contact.icon, color: Colors.white, size: 18),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  contact.name,
-                  style: TextStyle(
-                    color: tokens.textPrimary,
-                    fontSize: 13,
-                    height: 1.2,
-                    fontWeight: FontWeight.w700,
-                  ),
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: tokens.eruption,
+                  shape: BoxShape.circle,
                 ),
-                Text(
-                  contact.note ?? contact.sourceAttribution,
-                  style: TextStyle(
-                    color: tokens.textSecondary,
-                    fontSize: 13,
-                  ),
+                child: Icon(contact.icon, color: Colors.white, size: 18),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      contact.name,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 13,
+                        height: 1.2,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            contact.displayNumber,
-            style: TextStyle(
-              color: contact.numberVerified
-                  ? tokens.eruptionText
-                  : tokens.warningText,
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
+          numberGroup(
+            TextButton(
+              key: ValueKey('call-${contact.id}'),
+              onPressed: onTap,
+              style: TextButton.styleFrom(
+                foregroundColor: contact.numberVerified
+                    ? tokens.eruptionText
+                    : tokens.warningText,
+                minimumSize: const Size(48, 48),
+                visualDensity: VisualDensity.standard,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              child: Text(contact.displayNumber),
             ),
           ),
         ],
@@ -687,8 +678,10 @@ class _ComplaintForm extends StatelessWidget {
                     color: tokens.textPrimary,
                     fontWeight: FontWeight.w600,
                   ),
-                  decoration: _inputDecoration(context, 'Pilih kategori...')
-                      .copyWith(errorText: fieldErrors['kategori']),
+                  decoration: _inputDecoration(
+                    context,
+                    'Pilih kategori...',
+                  ).copyWith(errorText: fieldErrors['kategori']),
                   items: [
                     for (final category in complaintCategories)
                       DropdownMenuItem(
@@ -787,10 +780,7 @@ class _ComplaintForm extends StatelessWidget {
             for (final entry in fieldErrors.entries.where(
               (entry) => entry.key.startsWith('media'),
             ))
-              Text(
-                entry.value,
-                style: TextStyle(color: tokens.eruptionText),
-              ),
+              Text(entry.value, style: TextStyle(color: tokens.eruptionText)),
             const SizedBox(height: 8),
             CheckboxListTile(
               value: consented,
@@ -953,10 +943,7 @@ class _ContactBackgroundRing extends StatelessWidget {
         height: 280,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(
-            color: context.ranah.contourColor,
-            width: 25,
-          ),
+          border: Border.all(color: context.ranah.contourColor, width: 25),
         ),
       ),
     );

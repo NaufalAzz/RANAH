@@ -322,6 +322,44 @@ void main() {
       expect(find.text('Bantuan Resmi'), findsOneWidget);
     },
   );
+  testWidgets('locked private numbers cannot be copied by stale controls', (
+    tester,
+  ) async {
+    await repository.setProtection(true);
+    await repository.unlock();
+    await showManagement(tester);
+    final writes = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        writes.add((call.arguments as Map)['text'] as String);
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    IconButton action(String label) => tester.widget<IconButton>(
+      find.byWidgetPredicate((w) => w is IconButton && w.tooltip == label),
+    );
+    final privateCopy = action('Salin nomor Nama Rahasia').onPressed!;
+    repository.lock();
+    privateCopy();
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    expect(find.byTooltip('Salin nomor Nama Rahasia'), findsNothing);
+    expect(
+      action('Buka perlindungan kontak untuk mengubah favorit').onPressed,
+      isNull,
+    );
+    final officialCopy = find.byTooltip('Salin nomor Bantuan Resmi');
+    await tester.ensureVisible(officialCopy);
+    await tester.tap(officialCopy);
+    await tester.pumpAndSettle();
+    expect(writes, ['117']);
+  });
+
   testWidgets(
     'locking dismisses a manual phone dialog and prevents its stale confirmation',
     (tester) async {

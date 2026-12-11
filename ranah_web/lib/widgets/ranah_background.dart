@@ -6,9 +6,14 @@ import 'package:ranah_accessibility/ranah_accessibility.dart';
 /// Ink background with a faint topographic contour pattern: the one visual
 /// signature that belongs to a volcano map, kept at hairline strength.
 class RanahBackground extends StatelessWidget {
-  const RanahBackground({required this.child, super.key});
+  const RanahBackground({
+    required this.child,
+    this.showContours = true,
+    super.key,
+  });
 
   final Widget child;
+  final bool showContours;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +21,9 @@ class RanahBackground extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(gradient: tokens.pageGradient),
       child: CustomPaint(
-        painter: _ContourPainter(color: tokens.contourColor),
+        painter: showContours
+            ? _ContourPainter(color: tokens.contourColor)
+            : null,
         child: child,
       ),
     );
@@ -33,7 +40,7 @@ class _ContourPainter extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
-      ..color = color.withValues(alpha: .28);
+      ..color = color;
     final origin = Offset(size.width * .78, size.height * .2);
     for (var ring = 0; ring < 7; ring++) {
       final radius = 90.0 + ring * 46;

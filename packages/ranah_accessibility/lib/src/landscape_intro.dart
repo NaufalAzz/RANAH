@@ -2,6 +2,18 @@ import 'package:flutter/material.dart';
 
 import 'ranah_theme_system.dart';
 
+/// Dusk frame used by the dark theme.
+const _heroDusk = AssetImage(
+  'assets/bromo-tengger-hero.jpg',
+  package: 'ranah_accessibility',
+);
+
+/// Daytime frame used by the light theme.
+const _heroDay = AssetImage(
+  'assets/hero_mountain_light.jpg',
+  package: 'ranah_accessibility',
+);
+
 /// Editorial photographic opening. The photograph locates the service; it is
 /// not a live observation.
 class LandscapeIntro extends StatelessWidget {
@@ -9,15 +21,10 @@ class LandscapeIntro extends StatelessWidget {
     super.key,
     this.onMap,
     this.onGuide,
-    this.onAlerts,
-    this.alertCount = 0,
     this.topInset = 20,
   });
 
-  final VoidCallback? onMap, onGuide, onAlerts;
-
-  /// Real unread count from the notification feed; never a placeholder number.
-  final int alertCount;
+  final VoidCallback? onMap, onGuide;
   final double topInset;
 
   @override
@@ -25,20 +32,71 @@ class LandscapeIntro extends StatelessWidget {
     final tokens = context.ranah;
     final size = MediaQuery.sizeOf(context);
     final narrow = size.width < 680;
-    final inset = narrow ? 22.0 : 64.0;
+    final inset = narrow ? 22.0 : ((size.width - 1152) / 2).clamp(28.0, 400.0);
+    final ink = tokens.textPrimary;
+    final softInk = tokens.textSecondary;
     return Stack(
       children: [
-        const Positioned.fill(
+        Positioned.fill(
           child: Image(
-            image: AssetImage(
-              'assets/bromo-tengger.jpg',
-              package: 'ranah_accessibility',
-            ),
+            image: _heroDay,
             fit: BoxFit.cover,
-            alignment: Alignment(.32, .35),
+            // Daytime frames put the ridge on the right so the copy stays clear.
+            alignment: const Alignment(.58, .3),
             excludeFromSemantics: true,
           ),
         ),
+        Positioned.fill(
+          child: Opacity(
+            opacity: tokens.darkProgress,
+            child: const Image(
+              image: _heroDusk,
+              fit: BoxFit.cover,
+              alignment: Alignment(.22, 0),
+              excludeFromSemantics: true,
+            ),
+          ),
+        ),
+        // Top veil: keeps the overlay header legible against bright sky.
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: _heroVeil(
+                tokens,
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0, .09, .16, .22, .30],
+                light: [.97, .90, .45, .26, 0],
+                dark: [.72, .43, .20, 0, 0],
+              ),
+            ),
+          ),
+        ),
+        // Editorial scrim behind the copy: left-weighted on desktop, flat on
+        // phones where the copy spans the full width.
+        if (narrow)
+          Positioned.fill(
+            child: ColoredBox(
+              color: tokens.pageBg.withValues(alpha: tokens.blend(.72, .52)),
+            ),
+          )
+        else
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: _heroVeil(
+                  tokens,
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  stops: [0, .32, .34, .54, .72],
+                  light: [.93, .79, .75, .34, 0],
+                  dark: [.84, .54, .52, .25, 0],
+                ),
+              ),
+            ),
+          ),
+        // Bottom dissolve: ends on the exact canvas colour so the hero melts
+        // into the page instead of cutting off.
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -46,12 +104,13 @@ class LandscapeIntro extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  const Color(0xB3070F16),
-                  const Color(0x1A070F16),
-                  const Color(0xCC071019),
+                  tokens.pageBg.withValues(alpha: 0),
+                  tokens.pageBg.withValues(alpha: .14),
+                  tokens.pageBg.withValues(alpha: .52),
+                  tokens.pageBg.withValues(alpha: .88),
                   tokens.pageBg,
                 ],
-                stops: const [0, .34, .82, 1],
+                stops: const [0, .25, .55, .82, 1],
               ),
             ),
           ),
@@ -60,7 +119,7 @@ class LandscapeIntro extends StatelessWidget {
           width: double.infinity,
           constraints: BoxConstraints(
             minHeight: (size.height * (narrow ? .64 : .78)).clamp(
-              narrow ? 430.0 : 520.0,
+              narrow ? 470.0 : 540.0,
               860.0,
             ),
           ),
@@ -68,111 +127,88 @@ class LandscapeIntro extends StatelessWidget {
             inset,
             topInset,
             inset,
-            narrow ? 26 : 44,
+            narrow ? 30 : 48,
           ),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.end,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Align(
-                alignment: Alignment.topRight,
-                child: _AlertPill(
-                  count: alertCount,
-                  onPressed: onAlerts,
-                  narrow: narrow,
+              Text(
+                'PLATFORM SIAGA BENCANA INDONESIA',
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
                 ),
               ),
-              const SizedBox(height: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 12),
+              Text(
+                'Satu layar untuk\nkesiapsiagaan bencana.',
+                style: TextStyle(
+                  fontFamily: 'Newsreader',
+                  package: 'ranah_accessibility',
+                  color: ink,
+                  fontSize: narrow ? 44 : 78,
+                  height: 1.08,
+                  letterSpacing: narrow ? -1.2 : -2.2,
+                ),
+              ),
+              SizedBox(height: narrow ? 14 : 20),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 470),
+                child: Text(
+                  'Periksa status gunung api, cari jalur evakuasi, '
+                  'dan temukan nomor darurat saat dibutuhkan.',
+                  style: TextStyle(color: softInk, fontSize: 15, height: 1.55),
+                ),
+              ),
+              SizedBox(height: narrow ? 20 : 26),
+              Wrap(
+                spacing: 10,
+                runSpacing: 6,
                 children: [
-                  Row(
-                    children: [
-                      Container(width: 8, height: 8, color: tokens.accentWarm),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: Text(
-                          'TAMAN NASIONAL BROMO TENGGER SEMERU',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xE6FFFFFF),
-                            fontSize: 11,
-                            letterSpacing: 2,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                  FilledButton.icon(
+                    onPressed: onMap,
+                    icon: const Icon(Icons.map_outlined, size: 19),
+                    label: const Text('Buka peta'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: tokens.blendColor(
+                        RanahThemeTokens.light.accent,
+                        RanahThemeTokens.dark.textPrimary,
                       ),
-                    ],
-                  ),
-                  SizedBox(height: narrow ? 16 : 22),
-                  Text(
-                    'Peta bencana\ndan evakuasi',
-                    style: TextStyle(
-                      fontFamily: 'Georgia',
-                      fontFamilyFallback: const ['serif'],
-                      color: Colors.white,
-                      fontSize: narrow ? 44 : 78,
-                      height: 1.0,
-                      letterSpacing: narrow ? -1.2 : -2.2,
-                    ),
-                  ),
-                  SizedBox(height: narrow ? 14 : 20),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 470),
-                    child: Text(
-                      'Status gunung api, jalur evakuasi, dan kontak darurat '
-                      'dalam satu lembar siaga — dari data resmi, untuk '
-                      'kondisi darurat.',
-                      style: const TextStyle(
-                        color: Color(0xE3FFFFFF),
+                      foregroundColor: tokens.blendColor(
+                        RanahThemeTokens.light.onAccent,
+                        RanahThemeTokens.dark.pageBg,
+                      ),
+                      minimumSize: const Size(48, 50),
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w700,
                         fontSize: 15,
-                        height: 1.55,
                       ),
                     ),
                   ),
-                  SizedBox(height: narrow ? 20 : 26),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 6,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: onMap,
-                        icon: const Icon(Icons.map_outlined, size: 19),
-                        label: const Text('Buka peta'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF101A20),
-                          minimumSize: const Size(48, 50),
-                          padding: const EdgeInsets.symmetric(horizontal: 22),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          textStyle: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                          ),
-                        ),
+                  OutlinedButton.icon(
+                    onPressed: onGuide,
+                    icon: const Icon(Icons.arrow_outward_rounded, size: 18),
+                    label: const Text('Panduan mitigasi'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: ink,
+                      minimumSize: const Size(48, 50),
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      side: BorderSide(color: ink.withValues(alpha: .45)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
                       ),
-                      OutlinedButton.icon(
-                        onPressed: onGuide,
-                        icon: const Icon(Icons.arrow_outward_rounded, size: 18),
-                        label: const Text('Panduan mitigasi'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(48, 50),
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          side: const BorderSide(color: Color(0x8CFFFFFF)),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          textStyle: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 15,
-                          ),
-                        ),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
                       ),
-                    ],
+                    ),
                   ),
                 ],
               ),
@@ -184,68 +220,19 @@ class LandscapeIntro extends StatelessWidget {
   }
 }
 
-class _AlertPill extends StatelessWidget {
-  const _AlertPill({
-    required this.count,
-    required this.onPressed,
-    required this.narrow,
-  });
-
-  final int count;
-  final VoidCallback? onPressed;
-  final bool narrow;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.ranah;
-    return Semantics(
-      button: true,
-      label: count > 0
-          ? 'Notifikasi bencana, $count belum dibaca'
-          : 'Notifikasi bencana',
-      excludeSemantics: true,
-      child: TextButton(
-        onPressed: onPressed,
-        style: TextButton.styleFrom(
-          backgroundColor: const Color(0xCC0B141B),
-          foregroundColor: Colors.white,
-          minimumSize: const Size(48, 48),
-          padding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(4),
-            side: const BorderSide(color: Color(0x4DFFFFFF)),
-          ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.notifications_none_rounded, size: 19),
-            if (!narrow) ...[
-              const SizedBox(width: 8),
-              const Text('Notifikasi bencana'),
-            ],
-            if (count > 0) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: tokens.eruption,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                child: Text(
-                  '$count',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
+LinearGradient _heroVeil(
+  RanahThemeTokens tokens, {
+  required Alignment begin,
+  required Alignment end,
+  required List<double> stops,
+  required List<double> light,
+  required List<double> dark,
+}) => LinearGradient(
+  begin: begin,
+  end: end,
+  stops: stops,
+  colors: [
+    for (var i = 0; i < stops.length; i++)
+      tokens.pageBg.withValues(alpha: tokens.blend(light[i], dark[i])),
+  ],
+);
