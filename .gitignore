@@ -39,3 +39,8 @@ backup/
 hs_err_pid*.log
 replay_pid*.log
 
+
+# Artefak lokal
+.design-refs/
+.elevation-screenshots/
+audit-screenshots.zip
