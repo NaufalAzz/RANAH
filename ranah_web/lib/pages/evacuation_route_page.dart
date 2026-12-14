@@ -121,11 +121,7 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
             const _AcademicRouteNotice(),
             const SizedBox(height: RanahSpacing.md),
             if (_loading)
-              const _StatusCard(
-                child: Center(
-                  child: LoadingSkeleton(),
-                ),
-              )
+              const _StatusCard(child: Center(child: LoadingSkeleton()))
             else if (_error != null)
               _StatusCard(
                 child: Column(
@@ -140,7 +136,7 @@ class _EvacuationRoutePageState extends State<EvacuationRoutePage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Periksa koneksi ke API RANAH, lalu coba lagi.',
+                      'Periksa koneksi, lalu coba lagi.',
                       style: TextStyle(color: tokens.textSecondary),
                     ),
                     const SizedBox(height: 8),
@@ -401,7 +397,7 @@ class _AcademicRouteNotice extends StatelessWidget {
           const SizedBox(width: RanahSpacing.sm),
           Expanded(
             child: Text(
-              'Simulasi Rute Akademik — Bukan Jalur Evakuasi Resmi. Rute hanya dapat diminta secara eksplisit dari peta utama jika layanan ORS pada server tersedia. Referensi ini bukan penetapan titik aman.',
+              'Simulasi Rute Akademik — Bukan Jalur Evakuasi Resmi. Rute hanya dapat diminta secara eksplisit dari peta utama jika layanan routing pada server tersedia. Referensi ini bukan penetapan titik aman.',
               style: TextStyle(
                 color: tokens.warningText,
                 fontSize: 13,

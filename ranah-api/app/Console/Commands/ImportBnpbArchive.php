@@ -10,9 +10,9 @@ use RuntimeException;
 
 class ImportBnpbArchive extends Command
 {
-    protected $signature = 'ranah:import-bnpb-archive {path?} {--dry-run}';
+    protected $signature = 'ranah:import-bnpb-archive {path?} {--dry-run} {--publish : Terbitkan setelah tinjauan editorial}';
 
-    protected $description = 'Import curated BNPB archive candidates as published news';
+    protected $description = 'Import curated BNPB archive candidates as draft news';
 
     public function handle(): int
     {
@@ -55,16 +55,17 @@ class ImportBnpbArchive extends Command
                         '',
                         $existing->isi,
                     );
-                    $needsPublishUpdate = $existing->status_publikasi !== 'published'
-                        || $existing->waktu_publikasi === null;
-                    if ($needsPublishUpdate || $cleanedBody !== $existing->isi) {
+                    $needsPublishUpdate = $this->option('publish')
+                        && $existing->status_publikasi !== 'published';
+                    if ($cleanedBody !== $existing->isi || $needsPublishUpdate) {
                         if (! $this->option('dry-run')) {
                             $changes = [
                                 'isi' => $cleanedBody,
                                 'waktu_pengambilan' => now(),
                             ];
                             if ($needsPublishUpdate) {
-                                $changes['waktu_publikasi'] = now();
+                                $changes['waktu_publikasi'] = $existing->waktu_publikasi
+                                    ?? $this->publishedAt($candidate);
                                 $changes['status_publikasi'] = 'published';
                             }
                             $existing->update($changes);
@@ -184,11 +185,13 @@ class ImportBnpbArchive extends Command
         }
 
         $summary .= sprintf(
-            "\n\nRujukan: Buletin Info Bencana BNPB, %s, halaman fisik %s. ID kurasi internal: %s. Tanggal publikasi sumber tidak tercantum; tanggal publikasi di aplikasi menunjukkan waktu pencatatan.",
+            "\n\nRujukan: Buletin Info Bencana BNPB, %s, halaman fisik %s. ID kurasi internal: %s. Tanggal publikasi sumber tidak tercantum.",
             $candidate['nama_file_pdf'],
             $candidate['halaman_fisik_pdf'],
             $candidate['id_kandidat_asli'],
         );
+
+        $publish = (bool) $this->option('publish');
 
         return [
             'judul' => $candidate['judul'],
@@ -200,12 +203,20 @@ class ImportBnpbArchive extends Command
             'sumber_id' => null,
             'url_sumber' => null,
             'wilayah' => $this->regionLabel($candidate),
-            'waktu_publikasi' => now(),
+            'waktu_publikasi' => $publish ? $this->publishedAt($candidate) : null,
             'waktu_kejadian' => $time,
             'waktu_berakhir' => null,
             'waktu_pengambilan' => now(),
-            'status_publikasi' => 'published',
+            'status_publikasi' => $publish ? 'published' : 'draft',
         ];
+    }
+
+    /** @param array<string, string> $candidate */
+    private function publishedAt(array $candidate): Carbon
+    {
+        $date = trim($candidate['tanggal_kejadian_mulai'] ?? '');
+
+        return $date === '' ? now() : Carbon::parse($date);
     }
 
     private function categoryLabel(string $category): string

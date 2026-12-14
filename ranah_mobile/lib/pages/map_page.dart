@@ -510,7 +510,7 @@ class _MapPageState extends State<MapPage> {
       if (!mounted) return;
       setState(() {
         _locationLoading = false;
-        _locationError = error.toString();
+        _locationError = 'Lokasi belum dapat dimuat. Periksa izin lokasi dan koneksi lalu coba lagi.';
       });
     }
   }
@@ -565,7 +565,7 @@ class _MapPageState extends State<MapPage> {
     } catch (error) {
       if (mounted && generation == _locationGeneration) {
         setState(() {
-          _addressError = error.toString();
+          _addressError = 'Alamat lokasi belum dapat dimuat dari server.';
           _addressLoading = false;
         });
       }
@@ -584,7 +584,7 @@ class _MapPageState extends State<MapPage> {
     } catch (error) {
       if (mounted && generation == _locationGeneration) {
         setState(() {
-          _hazardError = error.toString();
+          _hazardError = 'Analisis potensi bencana belum dapat dimuat.';
           _hazardLoading = false;
         });
       }
@@ -603,7 +603,7 @@ class _MapPageState extends State<MapPage> {
     } catch (error) {
       if (mounted && generation == _locationGeneration) {
         setState(() {
-          _osmError = error.toString();
+          _osmError = 'Titik kumpul dari OpenStreetMap belum dapat dimuat.';
           _osmLoading = false;
         });
       }
@@ -655,7 +655,7 @@ class _MapPageState extends State<MapPage> {
     } catch (error) {
       if (mounted && generation == _locationGeneration) {
         setState(() {
-          _gunungError = error.toString();
+          _gunungError = 'Data gunung terdekat belum dapat dimuat.';
           _gunungLoading = false;
         });
       }
@@ -741,7 +741,7 @@ class _MapPageState extends State<MapPage> {
           locationGeneration == _locationGeneration &&
           routeGeneration == _routeGeneration) {
         setState(() {
-          _routeError = error.toString();
+          _routeError = 'Simulasi rute belum dapat dibuat. Coba lagi atau pilih tujuan lain.';
           _routeLoading = false;
         });
       }
@@ -771,7 +771,7 @@ class _MapPageState extends State<MapPage> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Kirim koordinat untuk simulasi jalur?'),
           content: const Text(
-            'Koordinat lokasi dan tujuan akan diproses oleh server RANAH dan diteruskan ke penyedia routing Valhalla. Rute bukan penilaian keselamatan akses.',
+            'Koordinat lokasi dan tujuan akan diproses oleh server RANAH dan diteruskan ke penyedia layanan rute pejalan kaki. Rute bukan penilaian keselamatan akses.',
           ),
           actions: [
             TextButton(
@@ -870,7 +870,7 @@ class _MapPageState extends State<MapPage> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Kirim koordinat untuk simulasi jalur?'),
           content: const Text(
-            'Koordinat lokasi dan titik tujuan dikirim melalui server RANAH ke penyedia Valhalla untuk menghitung rute pejalan kaki. Tujuan dan keamanan akses belum diverifikasi.',
+            'Koordinat lokasi dan titik tujuan dikirim melalui server RANAH ke penyedia layanan rute pejalan kaki. Tujuan dan keamanan akses belum diverifikasi.',
           ),
           actions: [
             TextButton(
@@ -1572,8 +1572,8 @@ class _RoutePanel extends StatelessWidget {
         children: [
           const _MapSectionHeading(
             icon: Icons.alt_route_rounded,
-            title: 'Jalur Evakuasi',
-            subtitle: 'Referensi OSM pada peta utama',
+            title: 'Simulasi Rute',
+            subtitle: 'Bukan jalur evakuasi resmi',
           ),
           const SizedBox(height: 8),
           _InfoPanel(
@@ -1781,7 +1781,7 @@ class _NearbyVolcanoCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        'Status dari API: $statusLabel',
+                        'Status tercatat: $statusLabel',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1793,7 +1793,7 @@ class _NearbyVolcanoCard extends StatelessWidget {
                       if (retrievedAt != null) ...[
                         const SizedBox(height: 3),
                         Text(
-                          'Diambil server: ${_formatMapTime(retrievedAt)}',
+                          'Data diambil: ${_formatMapTime(retrievedAt)}',
                           style: TextStyle(
                             color: tokens.textMuted,
                             fontSize: 12,

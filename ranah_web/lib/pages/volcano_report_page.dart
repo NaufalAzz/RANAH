@@ -312,14 +312,10 @@ class _ReportTitleBanner extends StatelessWidget {
                   ),
                   Text(
                     'Aktivitas Gunung Api',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: RanahPageHeaderStyle.titleFor(context),
                   ),
                   Text(
                     'Memantau aktivitas gunung api',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: RanahPageHeaderStyle.subtitleFor(context),
                   ),
                 ],
@@ -359,9 +355,8 @@ class _ReportBackBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                 decoration: BoxDecoration(
                   color: Color(
-                    activityLevelPresentation(
-                      _activityLevel(status),
-                    ).badgeColor,
+                    activityLevelPresentation(_activityLevel(status))
+                        .badgeColor,
                   ),
                   borderRadius: BorderRadius.circular(RanahRadii.xs),
                 ),
@@ -605,7 +600,7 @@ class _ReportPanel extends StatelessWidget {
                                 body:
                                     'Sumber: ${_display(report.sumber, 'Belum tersedia')}\n'
                                     'Waktu publikasi sumber: ${_formatDateTime(report.waktuPublikasi)}\n'
-                                    'Waktu pengambilan server: ${_formatDateTime(report.waktuPengambilan)}',
+                                    'Data diambil: ${_formatDateTime(report.waktuPengambilan)}',
                               ),
                               if (_safeSourceUrl(report.urlSumber)
                                   case final url?)
@@ -624,7 +619,7 @@ class _ReportPanel extends StatelessWidget {
                             ],
                             const SizedBox(height: RanahSpacing.sm),
                             Text(
-                              'Status dan laporan berasal dari API RANAH. Peta dasar memerlukan internet. '
+                              'Status dan laporan berasal dari server RANAH. Peta dasar memerlukan internet. '
                               'Batas KRB bersumber dari layer BIG bila tersedia; data dapat lama dan bukan panduan evakuasi.',
                               style: TextStyle(
                                 fontSize: 12,

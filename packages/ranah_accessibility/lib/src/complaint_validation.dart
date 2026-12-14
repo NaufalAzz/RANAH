@@ -1,11 +1,19 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
+const ranahComplaintsEnabled = bool.fromEnvironment(
+  'RANAH_COMPLAINTS_ENABLED',
+  defaultValue: !kReleaseMode,
+);
+
 abstract final class ComplaintValidation {
   static String? name(String? value) => text(value, 'Nama pelapor', 150);
-  static String? location(String? value) => text(value, 'Lokasi kejadian', 255);
+  static String? location(String? value) =>
+      text(value, 'Halaman atau fitur', 255);
 
   static String? description(String? value) {
-    final error = text(value, 'Deskripsi kejadian', 10000);
+    final error = text(value, 'Deskripsi masalah', 10000);
     if (error != null) return error;
     return value!.trim().runes.length < 10
         ? 'Deskripsi minimal 10 karakter.'
@@ -20,6 +28,25 @@ abstract final class ComplaintValidation {
       return 'Masukkan nomor telepon yang valid.';
     }
     return null;
+  }
+
+  static String? email(String? value) {
+    final address = (value ?? '').trim();
+    if (address.isEmpty) return 'Email pelapor wajib diisi.';
+    if (address.length > 254 ||
+        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(address)) {
+      return 'Masukkan alamat email yang valid.';
+    }
+    return null;
+  }
+
+  static String rateLimitMessage(String? retryAfter) {
+    final seconds = int.tryParse(retryAfter ?? '') ?? 0;
+    if (seconds <= 0) {
+      return 'Batas pengiriman tercapai. Isian tetap tersimpan; coba lagi nanti.';
+    }
+    final minutes = (seconds / 60).ceil();
+    return 'Batas pengiriman tercapai. Isian tetap tersimpan; coba lagi dalam $minutes menit.';
   }
 
   static String? text(String? value, String label, int maximum) {

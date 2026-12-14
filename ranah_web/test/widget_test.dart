@@ -80,9 +80,11 @@ void main() {
   testWidgets('header navigation fits supported and collapsed widths', (
     tester,
   ) async {
-    final fonts = FontLoader('Roboto')
-      ..addFont(rootBundle.load('assets/fonts/roboto-regular.ttf'))
-      ..addFont(rootBundle.load('assets/fonts/roboto-medium.ttf'));
+    const fontsPath = 'packages/ranah_accessibility/assets/fonts';
+    final fonts = FontLoader(ranahFontFamily)
+      ..addFont(rootBundle.load('$fontsPath/PlusJakartaSans-Regular.ttf'))
+      ..addFont(rootBundle.load('$fontsPath/PlusJakartaSans-Medium.ttf'))
+      ..addFont(rootBundle.load('$fontsPath/PlusJakartaSans-SemiBold.ttf'));
     await fonts.load();
     const sizes = [
       Size(320, 720),
@@ -295,12 +297,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await _pumpReadyApp(tester);
-    await tester.tap(find.byTooltip('Notifikasi gempa'));
+    await tester.tap(find.byTooltip('Info BMKG'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Notifikasi'), findsOneWidget);
-    expect(find.text('Notifikasi BMKG · Sumatera Barat'), findsOneWidget);
-    expect(find.text('Notifikasi BMKG belum dapat dimuat.'), findsOneWidget);
+    expect(find.text('Info BMKG'), findsOneWidget);
+    expect(find.text('Info BMKG · Sumatera Barat'), findsOneWidget);
+    expect(find.text('Info BMKG belum dapat dimuat.'), findsOneWidget);
     expect(find.text('Coba lagi'), findsOneWidget);
     expect(find.textContaining('DATA SIMULASI'), findsNothing);
     expect(find.byKey(const ValueKey('notification-card-0')), findsNothing);
@@ -315,7 +317,7 @@ void main() {
 
     await tester.tap(find.text('Berita').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Notifikasi gempa'));
+    await tester.tap(find.byTooltip('Info BMKG'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
@@ -332,9 +334,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await _pumpReadyApp(tester);
-    await tester.tap(find.byTooltip('Notifikasi gempa'));
+    await tester.tap(find.byTooltip('Info BMKG'));
     await tester.pumpAndSettle();
-    expect(find.text('Notifikasi BMKG belum dapat dimuat.'), findsOneWidget);
+    expect(find.text('Info BMKG belum dapat dimuat.'), findsOneWidget);
     expect(find.textContaining('DATA SIMULASI'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -348,10 +350,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await _pumpReadyApp(tester);
-    await tester.tap(find.byTooltip('Notifikasi gempa'));
+    await tester.tap(find.byTooltip('Info BMKG'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Notifikasi BMKG belum dapat dimuat.'), findsOneWidget);
+    expect(find.text('Info BMKG belum dapat dimuat.'), findsOneWidget);
     expect(find.byKey(const ValueKey('notification-card-0')), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -504,9 +506,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('complaint-submit')), findsOneWidget);
         expect(find.text('Nama Pelapor'), findsOneWidget);
-        expect(find.text('Nomor Telepon'), findsOneWidget);
-        expect(find.text('Lokasi Kejadian'), findsOneWidget);
-        expect(find.text('Deskripsi Kejadian'), findsOneWidget);
+        expect(find.text('Email pelapor'), findsWidgets);
+        expect(find.text('Halaman atau fitur'), findsOneWidget);
+        expect(find.text('Deskripsi masalah'), findsOneWidget);
         expect(find.textContaining('Simulasi lokal'), findsNothing);
 
         final submit = find.byKey(const ValueKey('complaint-submit'));
@@ -518,17 +520,17 @@ void main() {
 
         final fields = find.byType(TextFormField);
         await tester.enterText(fields.at(0), 'Pelapor Contoh');
-        await tester.enterText(fields.at(1), '081234567890');
+        await tester.enterText(fields.at(1), 'pelapor@example.com');
         await tester.enterText(fields.at(2), 'Padang, Sumatera Barat');
         await tester.enterText(
           fields.at(3),
-          'Contoh deskripsi kejadian untuk simulasi.',
+          'Contoh Deskripsi masalah untuk simulasi.',
         );
         final category = find.byKey(const ValueKey('complaint-category'));
         await tester.ensureVisible(category);
         await tester.tap(category);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Erupsi gunung api').last);
+        await tester.tap(find.text('Masalah aplikasi').last);
         await tester.pumpAndSettle();
         await tester.ensureVisible(submit);
         await tester.tap(submit);

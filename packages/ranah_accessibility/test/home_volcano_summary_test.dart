@@ -8,9 +8,9 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData.dark().copyWith(extensions: const [
-          RanahThemeTokens.dark,
-        ]),
+        theme: ThemeData.dark().copyWith(
+          extensions: const [RanahThemeTokens.dark],
+        ),
         home: Scaffold(
           body: Center(
             child: SizedBox(
@@ -31,7 +31,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final segments = find.byType(ColoredBox).evaluate()
+    final segments = find
+        .byType(ColoredBox)
+        .evaluate()
         .map((element) => (element.renderObject as RenderBox).size)
         .where((size) => size.width < 400)
         .toList();
@@ -39,10 +41,7 @@ void main() {
     for (final size in segments) {
       expect(size.height, 8);
     }
-    expect(
-      segments.map((size) => size.width.round()).toList(),
-      [17, 139, 243],
-    );
+    expect(segments.map((size) => size.width.round()).toList(), [17, 139, 243]);
     expect(find.text('3 Siaga'), findsOneWidget);
     expect(find.text('42 Normal'), findsOneWidget);
   });

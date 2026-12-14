@@ -38,17 +38,15 @@ class FeaturePlaceholderPage extends StatelessWidget {
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: tokens.textPrimary,
-                ),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(color: tokens.textPrimary),
               ),
               const SizedBox(height: 10),
               Text(
                 description,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: tokens.textSecondary,
-                ),
+                style: Theme.of(context).textTheme.bodyLarge
+                    ?.copyWith(color: tokens.textSecondary),
               ),
               const SizedBox(height: 18),
               Chip(

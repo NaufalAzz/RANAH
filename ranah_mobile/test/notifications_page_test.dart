@@ -1,6 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:ranah_mobile/models/weather_forecast.dart';
 import 'package:ranah_mobile/pages/notifications_page.dart';
+import 'package:ranah_mobile/services/api_service.dart';
 import 'package:ranah_mobile/services/notification_api.dart';
 import 'package:ranah_mobile/services/notification_cache_store.dart';
 import 'package:ranah_mobile/services/notifications_repository.dart';
@@ -9,6 +15,36 @@ import 'package:ranah_mobile/services/mobile_map_repository.dart';
 import 'package:ranah_mobile/models/mobile_map_data.dart';
 
 void main() {
+  test('a truncated combined feed does not hide active warnings', () async {
+    final requestedPages = <int>[];
+    final api = ApiService(
+      apiBaseUrl: 'https://example.test/api',
+      client: MockClient((request) async {
+        final query = request.url.queryParameters;
+        final warningPage = query['jenis_konten'] == 'peringatan';
+        final page = int.parse(query['page'] ?? '1');
+        if (warningPage) requestedPages.add(page);
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': warningPage
+                ? [
+                    {'id': page + 1, 'jenis_konten': 'peringatan'},
+                  ]
+                : [
+                    {'id': 1, 'jenis_konten': 'kejadian'},
+                  ],
+            'meta': {'current_page': page, 'last_page': 2},
+          }),
+          200,
+        );
+      }),
+    );
+    final feed = await api.getNotifications();
+    expect(requestedPages, [1, 2]);
+    expect(feed.items.map((item) => item['id']), [1, 2, 3]);
+  });
+
   testWidgets('shows API notification provenance and separates timestamps', (
     tester,
   ) async {
@@ -67,11 +103,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('Belum ada notifikasi dari sumber yang terhubung.'),
+      find.text('Belum ada info BMKG dari sumber yang terhubung.'),
       findsOneWidget,
     );
     expect(
-      find.text('Notifikasi belum dapat dimuat dari server.'),
+      find.text('Info BMKG belum dapat dimuat dari server.'),
       findsNothing,
     );
   });
@@ -100,7 +136,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cuaca'));
       await tester.pumpAndSettle();
-      expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+      expect(find.byType(DropdownButton<WeatherArea>), findsOneWidget);
       expect(weatherApi.forecastRequests, 1);
       expect(find.text('Cuaca cerah'), findsOneWidget);
       expect(find.textContaining('Prakiraan Cuaca — Desa Uji'), findsOneWidget);
@@ -145,7 +181,7 @@ void main() {
       findsNothing,
     );
     expect(
-      find.text('Belum ada notifikasi dari sumber yang terhubung.'),
+      find.text('Belum ada info BMKG dari sumber yang terhubung.'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
@@ -178,7 +214,10 @@ void main() {
       find.text('Informasi gempa BMKG relevan dengan Sumatera Barat'),
       findsOneWidget,
     );
-    expect(find.textContaining('Menampilkan cache lokal'), findsOneWidget);
+    expect(
+      find.textContaining('Menampilkan data tersimpan di perangkat'),
+      findsOneWidget,
+    );
     expect(
       find.textContaining('Sinkronisasi sumber BMKG terakhir'),
       findsOneWidget,
@@ -203,7 +242,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('Notifikasi belum dapat dimuat dari server.'),
+      find.text('Info BMKG belum dapat dimuat dari server.'),
       findsOneWidget,
     );
     expect(find.text('Coba lagi'), findsOneWidget);
@@ -246,7 +285,7 @@ void main() {
       );
       expect(find.text('Gempa lama di cache'), findsNothing);
       expect(
-        find.text('Notifikasi belum dapat dimuat dari server.'),
+        find.text('Info BMKG belum dapat dimuat dari server.'),
         findsOneWidget,
       );
       expect(find.text('Coba lagi'), findsOneWidget);
@@ -324,8 +363,12 @@ class _FakeWeatherApi implements WeatherForecastApi {
         },
         'prakiraan': [
           {
-            'waktu_lokal': '2026-11-01T14:00:00+07:00',
-            'waktu_utc': '2026-11-01T07:00:00Z',
+            'waktu_lokal':
+                '${DateTime.now().toUtc().add(const Duration(hours: 8)).toIso8601String().replaceFirst(RegExp(r'Z$'), '')}+07:00',
+            'waktu_utc': DateTime.now()
+                .toUtc()
+                .add(const Duration(hours: 1))
+                .toIso8601String(),
             'kondisi': 'Cuaca cerah',
             'suhu_c': 29,
             'kelembapan_persen': 75,

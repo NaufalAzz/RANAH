@@ -31,7 +31,7 @@ void main() {
     ),
   ];
 
-  testWidgets('shell loads API news once and keeps detail/back navigation', (
+  testWidgets('shell loads Home preview, then the Berita page catalog', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 900);
@@ -48,6 +48,7 @@ void main() {
             jsonEncode({
               'success': true,
               'data': [_apiStory()],
+              'meta': {'edisi': 'terbaru', 'has_more': false},
             }),
             200,
           );
@@ -69,7 +70,7 @@ void main() {
     expect(find.text('Berita Kebencanaan'), findsOneWidget);
     expect(find.text('Kabar banjir Padang'), findsOneWidget);
     expect(_networkImageUrls(tester), contains(_apiStory()['gambar']));
-    expect(requests, 1);
+    expect(requests, 2);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Kabar banjir Padang').last);
@@ -80,6 +81,9 @@ void main() {
     expect(find.text('Foto kegiatan oleh penerbit.'), findsOneWidget);
     expect(find.textContaining('URL sumber:'), findsNothing);
     expect(find.textContaining('Kota Padang'), findsOneWidget);
+    expect(find.textContaining('Diterbitkan:'), findsOneWidget);
+    expect(find.textContaining('Kejadian:'), findsOneWidget);
+    expect(find.textContaining('Data diambil:'), findsOneWidget);
     expect(find.textContaining('CONTOH'), findsNothing);
     expect(_networkImageUrls(tester), contains(_apiStory()['gambar']));
     expect(tester.takeException(), isNull);
@@ -87,6 +91,38 @@ void main() {
     await tester.tap(find.text('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('Berita Kebencanaan'), findsOneWidget);
+  });
+
+  testWidgets('large news text uses one column and lets titles wrap', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final third = _story(
+      '103',
+      'Laporan ketiga',
+      'Banjir',
+      DateTime(2026, 10, 26),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: NewsPage(stories: [...stories, third], onStoryTap: (_) {}),
+        ),
+      ),
+    );
+    final firstTitle = find.text(stories.first.title);
+    final secondTitle = find.text(stories.last.title);
+    expect(tester.getTopLeft(firstTitle).dx, tester.getTopLeft(secondTitle).dx);
+    expect(tester.widget<Text>(firstTitle).maxLines, isNull);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('existing category, date and search filters use API stories', (
@@ -210,7 +246,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Belum ada berita utama.'), findsOneWidget);
+      expect(find.text('Belum ada berita terbaru.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

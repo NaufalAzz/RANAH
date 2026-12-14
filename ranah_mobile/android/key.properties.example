@@ -1,0 +1,4 @@
+storeFile=../keystore/ranah-release.jks
+storePassword=isi-dari-penyimpanan-rahasia
+keyAlias=ranah
+keyPassword=isi-dari-penyimpanan-rahasia

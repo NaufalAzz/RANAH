@@ -193,10 +193,12 @@ abstract final class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: tokens.pageBg,
       dividerColor: tokens.line,
-      fontFamily: 'Roboto',
+      fontFamily: ranahFontFamily,
       extensions: [tokens],
       textTheme: TextTheme(
-        headlineSmall: AppTypography.headline.copyWith(color: tokens.textPrimary),
+        headlineSmall: AppTypography.headline.copyWith(
+          color: tokens.textPrimary,
+        ),
         titleLarge: AppTypography.pageTitle.copyWith(color: tokens.textPrimary),
         titleMedium: AppTypography.sectionTitle.copyWith(
           color: tokens.textPrimary,

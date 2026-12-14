@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../data/home_stories.dart';
+import '../services/news_repository.dart' show NewsQuery, defaultNewsQuery;
 import '../theme/ranah_theme.dart';
 import '../widgets/ranah_full_width_title_background.dart';
 import '../widgets/home_story_image.dart';
@@ -9,8 +10,6 @@ import '../widgets/home_story_image.dart';
 /// Readability veil painted over disaster photography. Photos are mid-tone in
 /// both themes, so the scrim stays dark instead of following the page canvas.
 const _photoScrim = Color(0xE60B1622);
-const _serif = 'Newsreader';
-const _serifPackage = 'ranah_accessibility';
 
 class NewsPage extends StatefulWidget {
   const NewsPage({
@@ -20,6 +19,11 @@ class NewsPage extends StatefulWidget {
     this.isLoading = false,
     this.error,
     this.onRetry,
+    this.filters,
+    this.hasMore = false,
+    this.isLoadingMore = false,
+    this.onFiltersChanged,
+    this.onLoadMore,
     super.key,
   });
 
@@ -30,33 +34,80 @@ class NewsPage extends StatefulWidget {
   final String? error;
   final VoidCallback? onRetry;
 
+  /// When set, filters run on the server and [stories] is already filtered.
+  /// Without it, this page filters its local [stories] list.
+  final NewsQuery? filters;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final ValueChanged<NewsQuery>? onFiltersChanged;
+  final VoidCallback? onLoadMore;
+
+  bool get isServerFiltered => onFiltersChanged != null;
+
   @override
   State<NewsPage> createState() => _NewsPageState();
 }
 
 class _NewsPageState extends State<NewsPage> {
   final _searchController = TextEditingController();
-  String _query = '';
-  String _category = 'Semua';
-  String _region = '';
-  DateTimeRange? _range;
+  late NewsQuery _filters = widget.filters ?? defaultNewsQuery;
+
+  String get _query => _filters.query;
+  String get _category => _filters.category;
+  String get _region => _filters.region;
+  DateTimeRange? get _range => _filters.range;
+  NewsEdition get _edition => _filters.edition;
+
+  bool get _hasActiveFilters =>
+      _query.isNotEmpty ||
+      _category != 'Semua' ||
+      _region.isNotEmpty ||
+      _range != null;
 
   List<String> get _categories => [
     'Semua',
+    // shortcut: in server mode the chips only list categories already loaded;
+    // send a category lookup endpoint when the catalog needs every category.
     ...newsCategories(
       widget.stories.map((s) => s.category).where((s) => s != 'Semua'),
       _category == 'Semua' ? '' : _category,
     ),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    _syncSearchText();
+  }
+
+  @override
+  void didUpdateWidget(NewsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.filters;
+    // Keep typing untouched: the shell echoes the query the user just typed.
+    if (next != null) _filters = next;
+  }
+
+  void _syncSearchText() {
+    if (_searchController.text != _filters.query) {
+      _searchController.text = _filters.query;
+    }
+  }
+
+  void _update(NewsQuery next) {
+    setState(() => _filters = next);
+    widget.onFiltersChanged?.call(next);
+  }
+
   void _clearFilters() {
-    setState(() {
-      _query = '';
-      _searchController.clear();
-      _category = 'Semua';
-      _region = '';
-      _range = null;
-    });
+    _searchController.clear();
+    _update((
+      edition: _edition,
+      query: '',
+      category: 'Semua',
+      region: '',
+      range: null,
+    ));
   }
 
   @override
@@ -69,23 +120,38 @@ class _NewsPageState extends State<NewsPage> {
   Widget build(BuildContext context) {
     final categories = _categories;
     final activeCategory = categories.contains(_category) ? _category : 'Semua';
-    final filteredStories = widget.stories.where((story) {
-      final matchesCategory =
-          activeCategory == 'Semua' || story.category == activeCategory;
-      final matchesRegion = newsRegionMatches(story.region, _region);
-      final matchesDate = newsDateMatches(
-        story.eventAt,
-        _range,
-        bulletinDays: story.bulletinDays,
-      );
-      final searchableText =
-          '${story.title} ${story.summary} ${story.category} ${story.date} ${story.content} ${story.source ?? ''} ${story.region ?? ''}'
-              .toLowerCase();
-      return matchesCategory &&
-          matchesRegion &&
-          matchesDate &&
-          searchableText.contains(_query.toLowerCase());
-    }).toList();
+    final editionStories = widget.stories.where(
+      (story) => story.edition == _edition,
+    );
+    final query = _query.trim().toLowerCase();
+    final filteredStories = widget.isServerFiltered
+        ? widget.stories
+        : editionStories.where((story) {
+            final matchesCategory =
+                activeCategory == 'Semua' || story.category == activeCategory;
+            final matchesRegion = newsRegionMatches(story.region, _region);
+            final matchesDate = newsDateMatches(
+              story.eventAt,
+              _range,
+              bulletinDays: story.bulletinDays,
+            );
+            final matchesQuery =
+                query.isEmpty ||
+                [
+                  story.title,
+                  story.summary,
+                  story.content,
+                  story.category,
+                  story.source,
+                  story.region,
+                ].whereType<String>().any(
+                  (field) => field.toLowerCase().contains(query),
+                );
+            return matchesCategory &&
+                matchesRegion &&
+                matchesDate &&
+                matchesQuery;
+          }).toList();
 
     final tokens = context.ranah;
     return LayoutBuilder(
@@ -108,18 +174,48 @@ class _NewsPageState extends State<NewsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                NewsEditionPicker(
+                  selected: _edition,
+                  showWarnings:
+                      widget.isServerFiltered ||
+                      _edition == NewsEdition.warnings ||
+                      widget.stories.any(
+                        (story) => story.edition == NewsEdition.warnings,
+                      ),
+                  onChanged: (value) => _update((
+                    edition: value,
+                    query: _query,
+                    category: _category,
+                    region: _region,
+                    range: _range,
+                  )),
+                ),
+                if (_edition == NewsEdition.warnings)
+                  const Text('Untuk info resmi BMKG, buka Info BMKG.'),
+                const SizedBox(height: RanahSpacing.sm),
                 LayoutBuilder(
                   builder: (context, bar) {
                     final wide = bar.maxWidth >= 860;
                     final chips = _CategoryChips(
                       categories: categories,
                       active: activeCategory,
-                      onChanged: (value) => setState(() => _category = value),
+                      onChanged: (value) => _update((
+                        edition: _edition,
+                        query: _query,
+                        category: value,
+                        region: _region,
+                        range: _range,
+                      )),
                     );
                     final search = _SearchField(
                       controller: _searchController,
-                      onChanged: (value) =>
-                          setState(() => _query = value.trim()),
+                      onChanged: (value) => _update((
+                        edition: _edition,
+                        query: value.trim(),
+                        category: _category,
+                        region: _region,
+                        range: _range,
+                      )),
                     );
                     if (!wide) {
                       return Column(
@@ -165,8 +261,13 @@ class _NewsPageState extends State<NewsPage> {
                             key: const ValueKey('web-news-region-filter'),
                             value: _region,
                             locations: widget.stories.map((s) => s.region),
-                            onChanged: (value) =>
-                                setState(() => _region = value),
+                            onChanged: (value) => _update((
+                              edition: _edition,
+                              query: _query,
+                              category: _category,
+                              region: value,
+                              range: _range,
+                            )),
                           ),
                         ),
                         SizedBox(
@@ -174,14 +275,16 @@ class _NewsPageState extends State<NewsPage> {
                           child: NewsDateRangeField(
                             key: const ValueKey('web-news-date-range'),
                             value: _range,
-                            onChanged: (value) =>
-                                setState(() => _range = value),
+                            onChanged: (value) => _update((
+                              edition: _edition,
+                              query: _query,
+                              category: _category,
+                              region: _region,
+                              range: value,
+                            )),
                           ),
                         ),
-                        if (_query.isNotEmpty ||
-                            _category != 'Semua' ||
-                            _region.isNotEmpty ||
-                            _range != null)
+                        if (_hasActiveFilters)
                           TextButton.icon(
                             key: const ValueKey('web-news-clear-filters'),
                             onPressed: _clearFilters,
@@ -220,14 +323,51 @@ class _NewsPageState extends State<NewsPage> {
                     onRetry: widget.onRetry,
                   )
                 else if (widget.stories.isEmpty)
-                  const _EmptyNewsState(apiEmpty: true)
-                else if (filteredStories.isEmpty)
+                  _EmptyNewsState(
+                    message: !widget.isServerFiltered
+                        ? 'Belum ada berita tersedia dari server.'
+                        : _hasActiveFilters
+                        ? 'Tidak ada berita yang sesuai dengan filter.'
+                        : _edition.emptyMessage,
+                  )
+                else if (!widget.isServerFiltered && editionStories.isEmpty)
+                  _EmptyNewsState(message: _edition.emptyMessage)
+                else if (!widget.isServerFiltered && filteredStories.isEmpty)
                   const _EmptyNewsState()
-                else
+                else ...[
                   _NewsFeed(
                     stories: filteredStories,
                     onStoryTap: widget.onStoryTap,
                   ),
+                  if (widget.hasMore)
+                    Padding(
+                      padding: const EdgeInsets.only(top: RanahSpacing.lg),
+                      child: Center(
+                        child: FilledButton.tonalIcon(
+                          key: const ValueKey('web-news-load-more'),
+                          onPressed: widget.isLoadingMore
+                              ? null
+                              : widget.onLoadMore,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          icon: widget.isLoadingMore
+                              ? const SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.expand_more_rounded),
+                          label: Text(
+                            widget.isLoadingMore
+                                ? 'Memuat…'
+                                : 'Muat lebih banyak',
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ],
             ),
           ),
@@ -348,12 +488,14 @@ class _NewsFeed extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final featured = stories.length >= 3 && width >= 760;
+        final largeText = MediaQuery.textScalerOf(context).scale(14) >= 21;
+        final featured = !largeText && stories.length >= 3 && width >= 760;
         if (!featured) {
           return _StoryGrid(
             stories: stories,
             width: width,
             onStoryTap: onStoryTap,
+            singleColumn: largeText,
           );
         }
         final leadHeight = width >= 1024 ? 448.0 : 380.0;
@@ -419,15 +561,19 @@ class _StoryGrid extends StatelessWidget {
     required this.stories,
     required this.width,
     required this.onStoryTap,
+    this.singleColumn = false,
   });
 
   final List<HomeStory> stories;
   final double width;
   final ValueChanged<HomeStory> onStoryTap;
+  final bool singleColumn;
 
   @override
   Widget build(BuildContext context) {
-    final columns = width >= 1024 ? 3 : (width >= 640 ? 2 : 1);
+    final columns = singleColumn
+        ? 1
+        : (width >= 1024 ? 3 : (width >= 640 ? 2 : 1));
     const gap = RanahSpacing.md;
     final cardWidth = columns == 1
         ? width
@@ -447,10 +593,15 @@ class _StoryGrid extends StatelessWidget {
 }
 
 class _StoryMeta extends StatelessWidget {
-  const _StoryMeta({required this.story, this.onPhoto = false});
+  const _StoryMeta({
+    required this.story,
+    this.onPhoto = false,
+    this.wrap = false,
+  });
 
   final HomeStory story;
   final bool onPhoto;
+  final bool wrap;
 
   @override
   Widget build(BuildContext context) {
@@ -458,16 +609,28 @@ class _StoryMeta extends StatelessWidget {
     final label = story.isApiRecord
         ? story.category.toUpperCase()
         : 'CONTOH \u00B7 ${story.category.toUpperCase()}';
-    return Text(
-      '$label \u00B7 ${story.date}',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: onPhoto ? tokens.accentWarm : tokens.accent,
-        fontSize: 11,
-        fontWeight: FontWeight.w800,
-        letterSpacing: .7,
-      ),
+    final source = story.source?.trim();
+    return Wrap(
+      spacing: 6,
+      runSpacing: 2,
+      children: [
+        for (final part in [
+          label,
+          story.dateLabel,
+          if (source != null && source.isNotEmpty) source,
+        ])
+          Text(
+            part,
+            maxLines: wrap ? null : 1,
+            overflow: wrap ? null : TextOverflow.ellipsis,
+            style: TextStyle(
+              color: onPhoto ? tokens.accentWarm : tokens.accent,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: .7,
+            ),
+          ),
+      ],
     );
   }
 }
@@ -517,8 +680,6 @@ class _LeadStoryCard extends StatelessWidget {
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: _serif,
-                    package: _serifPackage,
                     color: Colors.white,
                     fontSize: wide ? 30 : 25,
                     height: 1.14,
@@ -657,12 +818,10 @@ class _GridStoryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _StoryMeta(story: story),
+                _StoryMeta(story: story, wrap: true),
                 const SizedBox(height: 7),
                 Text(
                   story.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: tokens.textPrimary,
                     fontSize: 17,
@@ -752,9 +911,11 @@ class NewsPageBanner extends StatelessWidget {
 }
 
 class _EmptyNewsState extends StatelessWidget {
-  const _EmptyNewsState({this.apiEmpty = false});
+  const _EmptyNewsState({
+    this.message = 'Tidak ada berita yang sesuai dengan filter.',
+  });
 
-  final bool apiEmpty;
+  final String message;
 
   @override
   Widget build(BuildContext context) {
@@ -768,9 +929,7 @@ class _EmptyNewsState extends StatelessWidget {
         border: Border.all(color: tokens.line),
       ),
       child: Text(
-        apiEmpty
-            ? 'Belum ada berita tersedia dari server.'
-            : 'Tidak ada berita yang sesuai dengan filter.',
+        message,
         textAlign: TextAlign.center,
         style: TextStyle(color: tokens.textSecondary),
       ),

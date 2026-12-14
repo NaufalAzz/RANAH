@@ -45,7 +45,7 @@ return [
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            'timeout' => 5,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
@@ -114,5 +114,9 @@ return [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
+
+    // Empty disables complaint notification email; complaints remain stored.
+    'complaint_to' => env('RANAH_COMPLAINT_EMAIL'),
+    'complaints_enabled' => env('RANAH_COMPLAINTS_ENABLED', in_array(env('APP_ENV'), ['local', 'testing'], true)),
 
 ];

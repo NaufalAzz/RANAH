@@ -17,6 +17,20 @@ class NewsDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.ranah;
+    final metadata = [
+      if (story.region case final region?) 'Wilayah: $region',
+      if (story.bulletinDays case final days?)
+        'Kejadian: ${newsDayRangeLabel(days)}'
+      else if (story.eventAt case final event?)
+        '${story.edition == NewsEdition.warnings ? 'Berlaku sejak' : 'Kejadian'}: '
+            '${_formatStoryDateTime(event)}',
+      if (story.publishedAt != null && story.bulletinDays == null)
+        'Diterbitkan: ${story.date}',
+      if (story.expiresAt case final expiry?)
+        'Berakhir: ${_formatStoryDateTime(expiry)}',
+      if (story.retrievedAt case final retrieved?)
+        'Data diambil: ${_formatStoryDateTime(retrieved)}',
+    ];
     return LayoutBuilder(
       builder: (context, constraints) {
         final mobile = constraints.maxWidth < 600;
@@ -98,28 +112,13 @@ class NewsDetailPage extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: RanahSpacing.xs),
-                      Text(
-                        story.date,
-                        style: TextStyle(color: tokens.textMuted, fontSize: 12),
-                      ),
-                      if (story.region != null) ...[
-                        const SizedBox(height: RanahSpacing.sm),
+                      for (final line in metadata) ...[
+                        const SizedBox(height: RanahSpacing.xs),
                         Text(
-                          'Wilayah: ${story.region}',
+                          line,
                           style: TextStyle(
-                            color: tokens.textMuted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                      if (story.eventAt != null) ...[
-                        const SizedBox(height: RanahSpacing.sm),
-                        Text(
-                          'Waktu kejadian: ${_formatStoryDateTime(story.eventAt!)}',
-                          style: TextStyle(
-                            color: tokens.textMuted,
-                            fontSize: 12,
+                            color: tokens.textSecondary,
+                            fontSize: 14,
                           ),
                         ),
                       ],
@@ -153,17 +152,11 @@ class NewsDetailPage extends StatelessWidget {
                           ),
                         ),
                       ],
-                      if (story.source case final source?) ...[
-                        const SizedBox(height: RanahSpacing.xl),
-                        Text(
-                          'Sumber: $source',
-                          style: TextStyle(
-                            color: tokens.textPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                      const SizedBox(height: RanahSpacing.xl),
+                      NewsSourceLink(
+                        source: story.source ?? 'belum dicantumkan',
+                        url: story.sourceUrl,
+                      ),
                       if (!story.isApiRecord) ...[
                         const SizedBox(height: RanahSpacing.lg),
                         Text(

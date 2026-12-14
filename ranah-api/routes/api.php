@@ -50,4 +50,4 @@ Route::post('/peta/analisis-bahaya', [HazardMapAnalysisController::class, 'store
     ->middleware('throttle:5,1');
 
 Route::post('/pengaduan', [PengaduanController::class, 'store'])
-    ->middleware('throttle:5,1');
+    ->middleware('throttle:pengaduan');

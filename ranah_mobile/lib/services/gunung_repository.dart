@@ -69,10 +69,10 @@ class GunungRepository implements GunungDataRepository {
       throw const FormatException('Format detail gunung tidak sesuai.');
     }
     final normalizedGunung = Map<String, dynamic>.from(gunung);
-    if (!_hasId(normalizedGunung['id'])) {
-      throw const FormatException('Detail gunung tidak memiliki ID server.');
+    if (int.tryParse('${normalizedGunung['id']}') != id) {
+      throw const FormatException('Identitas detail gunung tidak cocok.');
     }
-    final normalized = {'gunung': normalizedGunung, 'laporan': reports};
+    final normalized = {...detail, 'gunung': normalizedGunung};
     final checkedAt = DateTime.now();
     await _localStore.saveDetail(normalized, checkedAt: checkedAt);
     final saved = await _localStore.readDetail(id);

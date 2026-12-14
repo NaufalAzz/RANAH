@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart'
-    show newsDayRangeLabel;
+    show NewsEdition, newsDayRangeLabel;
 
 class NewsItem {
   const NewsItem({
@@ -13,6 +13,7 @@ class NewsItem {
     required this.icon,
     required this.accent,
     this.contentType = 'artikel',
+    this.edition = NewsEdition.latest,
     this.source,
     this.imageCaption,
     this.author,
@@ -34,6 +35,7 @@ class NewsItem {
   final IconData icon;
   final Color accent;
   final String contentType;
+  final NewsEdition edition;
   final String? source;
   final String? imageCaption;
   final String? author;
@@ -53,8 +55,7 @@ class NewsItem {
       return 'Kejadian: ${newsDayRangeLabel(days)}';
     }
     if (eventAt != null) return 'Kejadian: ${_formatDate(eventAt!)}';
-    if (source?.toUpperCase().contains('BNPB') ?? false) return null;
-    return 'Diterbitkan: $publishedAt';
+    return publishedAt.isEmpty ? null : 'Diterbitkan: $publishedAt';
   }
 
   static String _formatDate(DateTime value) {

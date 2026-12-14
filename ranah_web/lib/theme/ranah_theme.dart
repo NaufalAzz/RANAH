@@ -119,7 +119,7 @@ abstract final class RanahTheme {
       useMaterial3: true,
       brightness: brightness,
       tooltipTheme: RanahTooltip.theme,
-      fontFamily: 'Roboto',
+      fontFamily: ranahFontFamily,
       scaffoldBackgroundColor: tokens.pageBg,
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,

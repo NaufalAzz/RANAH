@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 import '../models/news_item.dart';
+import '../services/news_repository.dart' show NewsQuery, defaultNewsQuery;
 import '../theme/app_theme.dart';
 import '../widgets/app_background.dart';
 import '../widgets/app_page_banner.dart';
 import '../widgets/news_artwork.dart';
 import '../widgets/page_motion.dart';
+import '../widgets/ranah_page_route.dart';
 
 class NewsPage extends StatefulWidget {
   const NewsPage({
@@ -18,6 +20,13 @@ class NewsPage extends StatefulWidget {
     this.loadError,
     this.isLoading = false,
     this.onRetry,
+    this.filters,
+    this.hasMore = false,
+    this.isLoadingMore = false,
+    this.isUsingStoredData = false,
+    this.onFiltersChanged,
+    this.onLoadMore,
+    this.onOpenArticle,
   });
 
   final String? initialNewsId;
@@ -27,6 +36,13 @@ class NewsPage extends StatefulWidget {
   final Object? loadError;
   final bool isLoading;
   final VoidCallback? onRetry;
+  final NewsQuery? filters;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final bool isUsingStoredData;
+  final ValueChanged<NewsQuery>? onFiltersChanged;
+  final VoidCallback? onLoadMore;
+  final Future<NewsItem?> Function(NewsItem item)? onOpenArticle;
 
   @override
   State<NewsPage> createState() => _NewsPageState();
@@ -36,11 +52,25 @@ class _NewsPageState extends State<NewsPage> {
   static const _allCategories = '__all_categories__';
 
   final _searchController = TextEditingController();
-  String _query = '';
-  String _category = _allCategories;
-  String _region = '';
-  DateTimeRange? _range;
+  late NewsQuery _filters = widget.filters ?? defaultNewsQuery;
   NewsItem? _selectedItem;
+
+  bool get _isServerFiltered => widget.onFiltersChanged != null;
+  String get _query => _filters.query;
+  String get _category =>
+      _filters.category == 'Semua' ? _allCategories : _filters.category;
+  String get _region => _filters.region;
+  DateTimeRange? get _range => _filters.range;
+  NewsEdition get _edition => _filters.edition;
+
+  bool get _hasActiveFilters =>
+      _query.trim().isNotEmpty ||
+      _category != _allCategories ||
+      _region.isNotEmpty ||
+      _range != null;
+
+  Iterable<NewsItem> get _editionItems =>
+      widget.items.where((item) => item.edition == _edition);
 
   List<String> get _categories => newsCategories(
     widget.items.map((s) => s.category),
@@ -56,6 +86,8 @@ class _NewsPageState extends State<NewsPage> {
   @override
   void didUpdateWidget(covariant NewsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final filters = widget.filters;
+    if (filters != null && filters != _filters) _filters = filters;
     if (oldWidget.selectionRevision != widget.selectionRevision ||
         oldWidget.initialNewsId != widget.initialNewsId) {
       _selectNewsById(widget.initialNewsId);
@@ -85,8 +117,9 @@ class _NewsPageState extends State<NewsPage> {
   }
 
   List<NewsItem> get _filteredNews {
+    if (_isServerFiltered) return widget.items;
     final query = _query.trim().toLowerCase();
-    return widget.items.where((item) {
+    return _editionItems.where((item) {
       final matchesCategory =
           _category == _allCategories || item.category == _category;
       final matchesRegion = newsRegionMatches(item.region, _region);
@@ -100,19 +133,56 @@ class _NewsPageState extends State<NewsPage> {
           item.title.toLowerCase().contains(query) ||
           item.summary.toLowerCase().contains(query) ||
           item.body.toLowerCase().contains(query) ||
-          item.category.toLowerCase().contains(query);
+          item.category.toLowerCase().contains(query) ||
+          (item.source ?? '').toLowerCase().contains(query) ||
+          (item.region ?? '').toLowerCase().contains(query);
       return matchesCategory && matchesRegion && matchesDate && matchesQuery;
     }).toList();
   }
 
+  NewsQuery _with({
+    NewsEdition? edition,
+    String? query,
+    String? category,
+    String? region,
+    DateTimeRange? range,
+    bool clearRange = false,
+  }) => (
+    edition: edition ?? _filters.edition,
+    query: query ?? _filters.query,
+    category: category ?? _filters.category,
+    region: region ?? _filters.region,
+    range: clearRange ? null : (range ?? _filters.range),
+  );
+
+  void _update(NewsQuery filters) {
+    setState(() => _filters = filters);
+    widget.onFiltersChanged?.call(filters);
+  }
+
+  void _applySearchText(String value) => _update(_with(query: value));
+
   void _clearFilters() {
-    setState(() {
-      _query = '';
-      _searchController.clear();
-      _category = _allCategories;
-      _region = '';
-      _range = null;
-    });
+    _searchController.clear();
+    _update(_with(query: '', category: 'Semua', region: '', clearRange: true));
+  }
+
+  void _openItem(NewsItem item) {
+    final loader = widget.onOpenArticle;
+    if (loader == null) {
+      setState(() => _selectedItem = item);
+      return;
+    }
+    final navigator = Navigator.of(context);
+    navigator.push(
+      RanahPageRoute<void>(
+        context: context,
+        builder: (_) => NewsArticlePage(
+          load: () => loader(item),
+          onBack: () => navigator.pop(),
+        ),
+      ),
+    );
   }
 
   @override
@@ -133,16 +203,39 @@ class _NewsPageState extends State<NewsPage> {
                 searchController: _searchController,
                 items: _filteredNews,
                 hasPublishedNews: widget.items.isNotEmpty,
+                emptyEditionMessage: _isServerFiltered
+                    ? (_hasActiveFilters
+                          ? 'Tidak ada berita yang sesuai dengan filter.'
+                          : _edition.emptyMessage)
+                    : (_editionItems.isEmpty && widget.items.isNotEmpty
+                          ? _edition.emptyMessage
+                          : null),
+                editionPicker: NewsEditionPicker(
+                  selected: _edition,
+                  showWarnings:
+                      _isServerFiltered ||
+                      _edition == NewsEdition.warnings ||
+                      widget.items.any(
+                        (item) => item.edition == NewsEdition.warnings,
+                      ),
+                  onChanged: (value) => _update(_with(edition: value)),
+                ),
+                showWarningNote: _edition == NewsEdition.warnings,
                 loadError: widget.loadError,
                 isLoading: widget.isLoading,
                 onRetry: widget.onRetry,
-                onQueryChanged: (value) => setState(() => _query = value),
-                onCategorySelected: (value) =>
-                    setState(() => _category = value),
-                onRegionSelected: (value) => setState(() => _region = value),
-                onRangeSelected: (value) => setState(() => _range = value),
+                hasMore: widget.hasMore,
+                isLoadingMore: widget.isLoadingMore,
+                isUsingStoredData: widget.isUsingStoredData,
+                onLoadMore: widget.onLoadMore,
+                onQueryChanged: _applySearchText,
+                onCategorySelected: (value) => _update(
+                  _with(category: value == _allCategories ? 'Semua' : value),
+                ),
+                onRegionSelected: (value) => _update(_with(region: value)),
+                onRangeSelected: (value) => _update(_with(range: value)),
                 onClearFilters: _clearFilters,
-                onItemSelected: (item) => setState(() => _selectedItem = item),
+                onItemSelected: _openItem,
               )
             : _NewsDetailContent(
                 key: ValueKey('news-detail-${_selectedItem!.title}'),
@@ -164,10 +257,17 @@ class _NewsListContent extends StatelessWidget {
     required this.searchController,
     required this.items,
     required this.hasPublishedNews,
+    required this.emptyEditionMessage,
+    required this.editionPicker,
+    required this.showWarningNote,
     this.volcanoFilter,
     required this.loadError,
     required this.isLoading,
     required this.onRetry,
+    this.hasMore = false,
+    this.isLoadingMore = false,
+    this.isUsingStoredData = false,
+    this.onLoadMore,
     required this.onQueryChanged,
     required this.onCategorySelected,
     required this.onRegionSelected,
@@ -185,10 +285,17 @@ class _NewsListContent extends StatelessWidget {
   final TextEditingController searchController;
   final List<NewsItem> items;
   final bool hasPublishedNews;
+  final String? emptyEditionMessage;
+  final Widget editionPicker;
+  final bool showWarningNote;
   final Widget? volcanoFilter;
   final Object? loadError;
   final bool isLoading;
   final VoidCallback? onRetry;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final bool isUsingStoredData;
+  final VoidCallback? onLoadMore;
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<String> onCategorySelected;
   final ValueChanged<String> onRegionSelected;
@@ -204,6 +311,15 @@ class _NewsListContent extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
       children: [
         const _NewsSectionBanner(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+          child: editionPicker,
+        ),
+        if (showWarningNote)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 18),
+            child: Text('Untuk info resmi BMKG, buka Info BMKG.'),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
           child: _NewsSearchField(
@@ -312,11 +428,20 @@ class _NewsListContent extends StatelessWidget {
         if (items.isEmpty)
           _EmptyNewsResults(
             hasPublishedNews: hasPublishedNews,
+            emptyEditionMessage: emptyEditionMessage,
             loadError: loadError,
             isLoading: isLoading,
             onRetry: onRetry,
           )
         else ...[
+          if (isUsingStoredData)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+              child: Text(
+                'Menampilkan berita tersimpan di perangkat. Pencarian dan filter hanya mencakup data ini.',
+                style: TextStyle(color: tokens.textSecondary, fontSize: 13),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18),
             child: _NewsLeadCard(
@@ -334,6 +459,19 @@ class _NewsListContent extends StatelessWidget {
               ),
             ),
           ],
+          if (hasMore)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+              child: FilledButton.tonalIcon(
+                key: const ValueKey('news-load-more'),
+                onPressed: isLoadingMore ? null : onLoadMore,
+                icon: const Icon(Icons.expand_more_rounded),
+                label: Text(isLoadingMore ? 'Memuat…' : 'Muat lebih banyak'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(AppSizes.minimumTapTarget),
+                ),
+              ),
+            ),
         ],
       ],
     );
@@ -418,8 +556,6 @@ class _NewsLeadCard extends StatelessWidget {
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Newsreader',
-                    package: 'ranah_accessibility',
                     color: tokens.textPrimary,
                     fontSize: 23,
                     height: 1.16,
@@ -531,39 +667,27 @@ class _NewsMeta extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.ranah;
     final label = item.timeLabel;
-    return Row(
+    final source = item.source?.trim();
+    final metaStyle = TextStyle(
+      color: tokens.textMuted,
+      fontSize: 10.5,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Wrap(
+      spacing: 6,
+      runSpacing: 2,
       children: [
-        Flexible(
-          child: Text(
-            item.category.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: item.accent,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: .7,
-            ),
+        Text(
+          item.category.toUpperCase(),
+          style: TextStyle(
+            color: item.accent,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: .7,
           ),
         ),
-        if (label != null) ...[
-          Text(
-            ' · ',
-            style: TextStyle(color: tokens.textMuted, fontSize: 10.5),
-          ),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: tokens.textMuted,
-                fontSize: 10.5,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ],
+        if (label != null) Text(label, style: metaStyle),
+        if (source != null && source.isNotEmpty) Text(source, style: metaStyle),
       ],
     );
   }
@@ -613,12 +737,14 @@ class _NewsSearchField extends StatelessWidget {
 class _EmptyNewsResults extends StatelessWidget {
   const _EmptyNewsResults({
     required this.hasPublishedNews,
+    required this.emptyEditionMessage,
     this.loadError,
     this.isLoading = false,
     this.onRetry,
   });
 
   final bool hasPublishedNews;
+  final String? emptyEditionMessage;
   final Object? loadError;
   final bool isLoading;
   final VoidCallback? onRetry;
@@ -643,9 +769,10 @@ class _EmptyNewsResults extends StatelessWidget {
                   ? 'Memuat berita dari server...'
                   : loadError != null
                   ? 'Berita belum dapat dimuat dari server. Periksa koneksi lalu coba lagi.'
-                  : hasPublishedNews
-                  ? 'Berita tidak ditemukan. Coba kata kunci atau kategori lain.'
-                  : 'Belum ada berita yang dipublikasikan.',
+                  : emptyEditionMessage ??
+                        (hasPublishedNews
+                            ? 'Berita tidak ditemukan. Coba kata kunci atau kategori lain.'
+                            : 'Belum ada berita yang dipublikasikan.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: tokens.textSecondary, fontSize: 14),
             ),
@@ -665,6 +792,67 @@ class _EmptyNewsResults extends StatelessWidget {
       ),
     );
   }
+}
+
+class NewsArticlePage extends StatefulWidget {
+  const NewsArticlePage({required this.load, required this.onBack, super.key});
+
+  final Future<NewsItem?> Function() load;
+  final VoidCallback onBack;
+
+  @override
+  State<NewsArticlePage> createState() => _NewsArticlePageState();
+}
+
+class _NewsArticlePageState extends State<NewsArticlePage> {
+  late Future<NewsItem?> _article = widget.load();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: FutureBuilder<NewsItem?>(
+        future: _article,
+        builder: (context, snapshot) {
+          final article = snapshot.data;
+          if (article != null) {
+            return _NewsDetailContent(item: article, onBack: widget.onBack);
+          }
+          return Column(
+            children: [
+              _NewsSectionBanner(onBack: widget.onBack),
+              Expanded(
+                child: Center(
+                  child: snapshot.connectionState != ConnectionState.done
+                      ? const CircularProgressIndicator()
+                      : Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                snapshot.hasError
+                                    ? 'Artikel belum dapat dimuat.'
+                                    : 'Artikel tidak tersedia.',
+                                textAlign: TextAlign.center,
+                              ),
+                              if (snapshot.hasError)
+                                TextButton(
+                                  onPressed: () => setState(() {
+                                    _article = widget.load();
+                                  }),
+                                  child: const Text('Coba lagi'),
+                                ),
+                            ],
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 }
 
 class _NewsDetailContent extends StatelessWidget {
@@ -725,43 +913,32 @@ class _NewsDetailContent extends StatelessWidget {
                           color: tokens.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 5),
-                      if (!(item.source?.toUpperCase().contains('BNPB') ??
-                              false) &&
-                          item.publishedAt.isNotEmpty)
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.calendar_today_outlined,
-                              size: 14,
-                              color: tokens.textMuted,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                item.publishedAt,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                          ],
-                        ),
                       const SizedBox(height: 8),
-                      if (item.timeLabel != null)
+                      if (item.region != null)
                         Text(
-                          item.timeLabel!,
+                          'Wilayah: ${item.region}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
+                      if (item.timeLabel case final timeLabel?) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          timeLabel,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                      if (item.eventAt != null &&
+                          item.bulletinDays == null &&
+                          item.publishedAt.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'Diterbitkan: ${item.publishedAt}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                       if (item.expiresAt != null) ...[
                         const SizedBox(height: 3),
                         Text(
                           'Berakhir: ${_formatSourceDate(item.expiresAt!)}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                      if (item.region != null) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          'Wilayah: ${item.region}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -783,15 +960,16 @@ class _NewsDetailContent extends StatelessWidget {
                           item.imageCaption!,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
-                      Text(
-                        'Sumber: ${_displaySource(item)}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
                       const SizedBox(height: 12),
                       Text(
                         readableNewsBody(item.title, item.body),
                         style: Theme.of(context).textTheme.bodyLarge
                             ?.copyWith(fontSize: 16, height: 1.55),
+                      ),
+                      const SizedBox(height: 12),
+                      NewsSourceLink(
+                        source: _displaySource(item),
+                        url: item.sourceUrl,
                       ),
                     ],
                   ),

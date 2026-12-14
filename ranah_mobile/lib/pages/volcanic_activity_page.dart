@@ -340,7 +340,7 @@ class _VolcanicActivityPageState extends State<VolcanicActivityPage> {
           else if (all.isEmpty)
             const _ActivityMessage(
               icon: Icons.landscape_outlined,
-              message: 'Belum ada data gunung dari API RANAH.',
+              message: 'Belum ada data gunung dari server.',
             )
           else if (groups.isEmpty)
             const _ActivityMessage(
@@ -776,7 +776,7 @@ class _GunungRow extends StatelessWidget {
               children: [
                 Text(
                   nama,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: tokens.textPrimary,

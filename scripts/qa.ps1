@@ -39,11 +39,14 @@ if ($Category -in @('all', 'flutter', 'unit', 'integration')) {
 if ($Category -in @('all', 'build')) {
     Invoke-Check 'ranah_web' {
         Get-Command flutter -ErrorAction Stop | Out-Null
+        # QA default remains local; set RANAH_API_BASE_URL for a staging/production build.
+        $apiBase = if ($env:RANAH_API_BASE_URL) { $env:RANAH_API_BASE_URL } else { 'http://127.0.0.1:18000/api' }
+        $complaints = if ($env:RANAH_COMPLAINTS_ENABLED) { $env:RANAH_COMPLAINTS_ENABLED } elseif ($env:RANAH_API_BASE_URL) { 'false' } else { 'true' }
         $buildErrorPreference = $ErrorActionPreference
         try {
             # Windows PowerShell otherwise treats captured native warnings as terminating errors.
             $ErrorActionPreference = 'Continue'
-            flutter build web --release --dart-define=RANAH_API_BASE_URL=http://127.0.0.1:18000/api 2>&1 | Tee-Object -FilePath (Join-Path $results 'build-web.log')
+            flutter build web --release "--dart-define=RANAH_API_BASE_URL=$apiBase" "--dart-define=RANAH_COMPLAINTS_ENABLED=$complaints" 2>&1 | Tee-Object -FilePath (Join-Path $results 'build-web.log')
         } finally { $ErrorActionPreference = $buildErrorPreference }
     }
 }

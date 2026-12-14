@@ -787,7 +787,6 @@ class _VoiceNavigationSheetState extends State<VoiceNavigationSheet>
                             : 'Bicara ke RANAH',
                         style: TextStyle(
                           color: tokens.textPrimary,
-                          fontFamily: 'Georgia',
                           fontSize: 30,
                           height: 1.1,
                           fontWeight: FontWeight.w700,

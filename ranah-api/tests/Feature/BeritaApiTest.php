@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Berita;
+use Database\Seeders\CuratedDisasterNewsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -74,6 +75,35 @@ class BeritaApiTest extends TestCase
             ->assertJsonPath('data', []);
     }
 
+    public function test_curated_news_is_public_with_original_dates_and_can_be_seeded_again(): void
+    {
+        Carbon::setTestNow('2026-12-13 00:00:00');
+        $this->seed(CuratedDisasterNewsSeeder::class);
+
+        $edited = Berita::query()->where('sumber_id', 'kurasi:rri-2967828')->firstOrFail();
+        $edited->update(['judul' => 'Judul hasil penyuntingan']);
+        $this->seed(CuratedDisasterNewsSeeder::class);
+
+        $response = $this->getJson('/api/berita')
+            ->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('data.0.sumber', 'Langgam.id')
+            ->assertJsonPath('data.9.sumber', 'BNPB')
+            ->assertJsonPath('data.9.waktu_publikasi', '2024-05-16T19:30:00.000000Z');
+
+        foreach ($response->json('data') as $article) {
+            self::assertSame('artikel', $article['jenis_konten']);
+            self::assertNotEmpty($article['isi']);
+            self::assertStringStartsWith('https://', $article['gambar']);
+            self::assertStringStartsWith('https://', $article['url_sumber']);
+        }
+
+        $this->getJson("/api/berita/{$edited->id}")
+            ->assertOk()
+            ->assertJsonPath('data.judul', 'Judul hasil penyuntingan')
+            ->assertJsonPath('data.sumber', 'RRI Padang');
+    }
+
     public function test_detail_returns_published_news_and_nullable_fields(): void
     {
         $item = $this->createBerita([
@@ -137,6 +167,104 @@ class BeritaApiTest extends TestCase
         $this->getJson('/api/berita/999999')->assertNotFound();
         $this->getJson("/api/berita/{$draft->id}")->assertNotFound();
         $this->getJson("/api/berita/{$future->id}")->assertNotFound();
+    }
+
+    public function test_paginated_news_separates_archives_and_returns_summaries(): void
+    {
+        $boundary = $this->createBerita(['waktu_publikasi' => now()->subDays(30), 'sumber' => null]);
+        $latest = $this->createBerita();
+        $old = $this->createBerita(['waktu_publikasi' => now()->subDays(30)->subSecond()]);
+        $bulletin = $this->createBerita([
+            'sumber' => 'BNPB — Buletin Info Bencana',
+            'isi' => "Banjir di Sumatera Barat.\n\nID kurasi internal: BNPB-1",
+            'waktu_publikasi' => now(),
+        ]);
+        $warning = $this->createBerita(['jenis_konten' => 'peringatan', 'waktu_berakhir' => now()->addHour()]);
+        $this->createBerita(['status_publikasi' => 'draft']);
+
+        $this->getJson('/api/berita?edisi=terbaru&per_page=1')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $latest->id)
+            ->assertJsonPath('data.0.edisi', 'terbaru')->assertJsonPath('data.0.ringkasan', 'Isi berita uji.')
+            ->assertJsonMissingPath('data.0.isi')->assertJsonPath('meta.has_more', true);
+        $this->getJson('/api/berita?edisi=terbaru&per_page=1&page=2')->assertOk()
+            ->assertJsonPath('data.0.id', $boundary->id)->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('meta.has_more', false);
+        $this->getJson('/api/berita?edisi=arsip')->assertOk()
+            ->assertJsonCount(2, 'data')->assertJsonPath('data.0.id', $bulletin->id)
+            ->assertJsonPath('data.0.edisi', 'arsip')->assertJsonPath('data.1.id', $old->id);
+        $this->getJson('/api/berita?edisi=semua')->assertOk()->assertJsonCount(4, 'data');
+        $this->getJson('/api/berita')->assertOk()->assertJsonCount(5, 'data')
+            ->assertJsonPath('data.0.isi', $bulletin->isi)->assertJsonFragment(['edisi' => 'peringatan', 'id' => $warning->id]);
+        $this->getJson("/api/berita/{$bulletin->id}")->assertOk()
+            ->assertJsonPath('data.isi', $bulletin->isi)->assertJsonPath('data.edisi', 'arsip');
+        $this->getJson('/api/berita?edisi=lain&per_page=51&page=0')->assertUnprocessable()
+            ->assertJsonValidationErrors(['edisi', 'per_page', 'page']);
+    }
+
+    public function test_paginated_news_applies_search_filters_and_pages_warnings(): void
+    {
+        $match = $this->createBerita([
+            'judul' => 'Banjir di Agam',
+            'kategori' => 'Banjir',
+            'wilayah' => 'Kabupaten Agam',
+            'waktu_kejadian' => '2026-10-10 08:00:00',
+        ]);
+        $other = $this->createBerita([
+            'judul' => 'Banjir di Padang',
+            'kategori' => 'Banjir',
+            'wilayah' => 'Kota Padang',
+            'waktu_kejadian' => '2026-10-11 08:00:00',
+        ]);
+        $bulletin = $this->createBerita([
+            'judul' => 'Arsip banjir Agam',
+            'kategori' => 'Banjir',
+            'wilayah' => 'Kabupaten Agam',
+            'sumber' => 'BNPB — Buletin Info Bencana',
+            'waktu_publikasi' => '2026-09-01 08:00:00',
+            'waktu_kejadian' => null,
+            'isi' => "Banjir di Agam.\n\nTanggal kejadian menurut buletin: 2026-10-10.\n\nRujukan: Buletin Info Bencana BNPB.\n\nID kurasi internal: BNPB-9",
+        ]);
+        $warning = $this->createBerita([
+            'judul' => 'Siaga banjir',
+            'jenis_konten' => 'peringatan',
+            'waktu_berakhir' => now()->addHour(),
+        ]);
+        $this->createBerita([
+            'judul' => 'Peringatan kedaluwarsa',
+            'jenis_konten' => 'peringatan',
+            'waktu_berakhir' => now()->subMinute(),
+        ]);
+
+        $this->getJson('/api/berita?edisi=semua&q=agam&per_page=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $match->id)
+            ->assertJsonPath('meta.has_more', true);
+        $this->getJson('/api/berita?edisi=semua&q=agam&per_page=1&page=2')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $bulletin->id)
+            ->assertJsonPath('meta.has_more', false);
+        $this->getJson('/api/berita?edisi=semua&kategori=Banjir&wilayah=Agam&q=agam')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+        $this->getJson('/api/berita?edisi=semua&mulai=2026-10-10&selesai=2026-10-10')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonMissing(['id' => $other->id]);
+        $this->getJson('/api/berita?edisi=peringatan')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $warning->id)
+            ->assertJsonPath('data.0.edisi', 'peringatan')
+            ->assertJsonPath('meta.edisi', 'peringatan');
+        $this->getJson('/api/berita?edisi=semua&selesai=2026-10-10')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+        $this->getJson('/api/berita?mulai=2026-10-11&selesai=2026-10-10')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+        $this->getJson('/api/berita?edisi=semua&mulai=bukan-tanggal')->assertUnprocessable()
+            ->assertJsonValidationErrors('mulai');
     }
 
     /** @param array<string, mixed> $overrides */

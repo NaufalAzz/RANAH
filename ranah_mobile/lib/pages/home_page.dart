@@ -18,7 +18,11 @@ Future<HomeForecast> loadHomeForecast(
   if (areas.isEmpty) {
     return const HomeForecast.notice('Belum ada wilayah prakiraan BMKG.');
   }
-  final area = areas.first;
+  final savedArea = await readSelectedWeatherArea();
+  final area = areas.firstWhere(
+    (value) => value.adm4 == savedArea,
+    orElse: () => areas.first,
+  );
   final forecast = await repository.loadWeatherForecast(area.adm4);
   final location = '${area.village}, ${area.city}';
   final areaLabel = _areaLabel(area);
@@ -29,13 +33,21 @@ Future<HomeForecast> loadHomeForecast(
   }
   final now = DateTime.now();
   final intervals =
-      forecast.intervals.where((value) => value.localTime.isAfter(now)).toList()
-        ..sort((a, b) => a.localTime.compareTo(b.localTime));
+      forecast.intervals.where((value) => value.utcTime.isAfter(now)).toList()
+        ..sort((a, b) => a.utcTime.compareTo(b.utcTime));
   if (intervals.isEmpty) {
     return HomeForecast.notice('$location \u00b7 Prakiraan kedaluwarsa');
   }
   final interval = intervals.first;
   final next = intervals.skip(1).firstOrNull;
+  final periods = <HomeForecastPeriod>[
+    for (final value in intervals)
+      (
+        time: value.localTime,
+        condition: value.condition,
+        temperature: value.temperature,
+      ),
+  ];
   return HomeForecast(
     location: location,
     condition: interval.condition,
@@ -48,36 +60,9 @@ Future<HomeForecast> loadHomeForecast(
     updatedAt: forecast.analysisAt,
     isStale: forecast.isStale,
     areaLabel: areaLabel,
-    days: _dailyDays(forecast.intervals),
-    periods: [
-      for (final value in intervals)
-        (
-          time: value.localTime,
-          condition: value.condition,
-          temperature: value.temperature,
-        ),
-    ],
+    days: homeForecastDays(periods),
+    periods: periods,
   );
-}
-
-/// Folds the real BMKG intervals into calendar days; never invents a day.
-List<HomeForecastDay> _dailyDays(List<WeatherInterval> intervals) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final days = homeForecastDays([
-    for (final interval in intervals)
-      if (!DateTime(
-        interval.localTime.year,
-        interval.localTime.month,
-        interval.localTime.day,
-      ).isBefore(today))
-        (
-          time: interval.localTime,
-          condition: interval.condition,
-          temperature: interval.temperature,
-        ),
-  ]);
-  return days.take(7).toList();
 }
 
 String _areaLabel(WeatherArea area) {
@@ -164,14 +149,19 @@ class _HomePageState extends State<HomePage> {
             padding: EdgeInsets.only(bottom: 4),
             child: Text('Berita tersimpan'),
           ),
-        if (widget.items.isEmpty)
+        if (widget.items.every((item) => item.edition != NewsEdition.latest))
           _NoPublishedNews(
+            hasOtherEditions: widget.items.isNotEmpty,
             loadError: widget.loadError,
             isLoading: widget.isLoading,
             onRetry: widget.onRetry,
           )
         else
-          for (final (index, item) in widget.items.take(3).indexed) ...[
+          for (final (index, item)
+              in widget.items
+                  .where((item) => item.edition == NewsEdition.latest)
+                  .take(3)
+                  .indexed) ...[
             if (index > 0) const SizedBox(height: 10),
             _NewsCard(item: item, onTap: widget.onOpenNews),
           ],
@@ -321,7 +311,7 @@ class _WeatherBar extends StatelessWidget {
                             children: [
                               Text(
                                 data.areaLabel ?? data.location,
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: tokens.textPrimary,
@@ -587,8 +577,8 @@ class _MapTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Peta Evakuasi & Jalur Aman',
-                    maxLines: 1,
+                    'Peta Risiko & Simulasi Rute',
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: tokens.textPrimary,
@@ -600,8 +590,8 @@ class _MapTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    'Rute penyelamatan, titik pengungsian, dan zona bahaya.',
-                    maxLines: 1,
+                    'Zona bahaya, titik kumpul, dan simulasi rute.',
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: tokens.textMuted,
@@ -620,7 +610,7 @@ class _MapTile extends StatelessWidget {
                   Positioned(
                     right: 14,
                     bottom: 14,
-                    child: _Pill(label: 'Buka Peta', onTap: onTap),
+                    child: _Pill(label: 'Buka peta', onTap: onTap),
                   ),
                 ],
               ),
@@ -790,7 +780,7 @@ class _VolcanoTile extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'Aktivitas Gunung Api',
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: tokens.textSecondary,
@@ -826,8 +816,6 @@ class _VolcanoTile extends StatelessWidget {
                         '${items.length}',
                         style: TextStyle(
                           color: tokens.textPrimary,
-                          fontFamily: 'Newsreader',
-                          package: 'ranah_accessibility',
                           fontSize: 42,
                           height: 1,
                           fontWeight: FontWeight.w500,
@@ -1167,7 +1155,7 @@ class _NewsHeader extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            'Berita Utama',
+            'Berita terbaru',
             style: TextStyle(
               color: tokens.textPrimary,
               fontSize: 16,
@@ -1210,11 +1198,13 @@ class _NewsHeader extends StatelessWidget {
 
 class _NoPublishedNews extends StatelessWidget {
   const _NoPublishedNews({
+    required this.hasOtherEditions,
     this.loadError,
     this.isLoading = false,
     this.onRetry,
   });
 
+  final bool hasOtherEditions;
   final Object? loadError;
   final bool isLoading;
   final VoidCallback? onRetry;
@@ -1236,7 +1226,9 @@ class _NoPublishedNews extends StatelessWidget {
             isLoading
                 ? 'Memuat berita dari server...'
                 : loadError == null
-                ? 'Belum ada berita yang dipublikasikan.'
+                ? (hasOtherEditions
+                      ? NewsEdition.latest.emptyMessage
+                      : 'Belum ada berita yang dipublikasikan.')
                 : 'Berita belum dapat dimuat dari server. Periksa koneksi lalu coba lagi.',
             style: TextStyle(
               color: tokens.textSecondary,
@@ -1274,13 +1266,9 @@ class _NewsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.ranah;
-    final time = item.timeLabel?.replaceFirst(
-      RegExp(r'^(Diterbitkan|Kejadian|Berlaku sejak):\s*'),
-      '',
-    );
     final meta = [
       item.category.toUpperCase(),
-      if (time != null && time.isNotEmpty) time.toUpperCase(),
+      ?item.timeLabel,
     ].join(' \u00b7 ');
     final imageUrl = item.imageUrl?.trim();
     final hasImage = imageUrl != null && imageUrl.isNotEmpty;
@@ -1297,8 +1285,6 @@ class _NewsCard extends StatelessWidget {
               children: [
                 Text(
                   meta,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: tokens.textMuted,
                     fontSize: 9.5,

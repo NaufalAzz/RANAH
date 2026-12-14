@@ -50,7 +50,8 @@ class ComplaintRepository {
 
   Future<ComplaintReceipt> submit({
     required String reporterName,
-    required String phoneNumber,
+    String? phoneNumber,
+    String? reporterEmail,
     required String category,
     required String location,
     required String description,
@@ -79,6 +80,7 @@ class ComplaintRepository {
       jsonEncode([
         reporterName,
         phoneNumber,
+        reporterEmail,
         category,
         location,
         description,
@@ -92,7 +94,8 @@ class ComplaintRepository {
         'pengaduan',
         fields: {
           'nama_pelapor': reporterName,
-          'nomor_telepon': phoneNumber,
+          'nomor_telepon': ?phoneNumber,
+          'email_pelapor': ?reporterEmail,
           'kategori': category,
           'lokasi_kejadian': location,
           'deskripsi': description,
@@ -135,9 +138,15 @@ class ComplaintRepository {
       );
     }
     if (response.statusCode == 429) {
-      throw const ComplaintSubmissionException(
-        'Pengiriman terlalu sering. Tunggu sebentar sebelum mencoba lagi.',
+      throw ComplaintSubmissionException(
+        ComplaintValidation.rateLimitMessage(response.headers['retry-after']),
         statusCode: 429,
+      );
+    }
+    if (response.statusCode == 503 && body?['code'] == 'pengaduan_ditutup') {
+      throw const ComplaintSubmissionException(
+        'Pengaduan aplikasi belum dibuka. Isian tetap di formulir.',
+        statusCode: 503,
       );
     }
     if (response.statusCode != 201) {

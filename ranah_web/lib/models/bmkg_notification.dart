@@ -201,7 +201,7 @@ class BmkgWeatherInterval {
   final double? windSpeed;
 
   factory BmkgWeatherInterval.fromJson(Map<String, dynamic> json) {
-    final localTime = _date(json['waktu_lokal']);
+    final localTime = _wallTime(json['waktu_lokal']);
     final utcTime = _date(json['waktu_utc']);
     final condition = _string(json['kondisi']);
     if (localTime == null || utcTime == null || condition == null) {
@@ -309,6 +309,15 @@ String? _string(dynamic value) {
 
 DateTime? _date(dynamic value) =>
     value is String ? DateTime.tryParse(value) : null;
+
+/// Keeps the forecast area's wall clock so day grouping ignores device timezone.
+DateTime? _wallTime(dynamic value) {
+  final raw = _string(value);
+  if (raw == null) return null;
+  return DateTime.tryParse(
+    raw.replaceFirst(RegExp(r'(?:Z|[+-]\d{2}:\d{2})$'), ''),
+  );
+}
 
 int _integer(dynamic value, {required int fallback}) =>
     _nullableInteger(value) ?? fallback;

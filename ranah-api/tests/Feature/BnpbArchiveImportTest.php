@@ -12,17 +12,17 @@ class BnpbArchiveImportTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_archive_is_served_even_if_old_media_settings_remain_enabled(): void
+    public function test_published_archive_is_served_even_if_old_media_settings_remain_enabled(): void
     {
         config(['services.media_news.enabled' => true, 'services.media_news.previews' => true]);
         Http::preventStrayRequests();
-        $this->artisan('ranah:import-bnpb-archive')->assertSuccessful();
+        $this->artisan('ranah:import-bnpb-archive', ['--publish' => true])->assertSuccessful();
         $this->getJson('/api/berita')->assertOk()->assertJsonCount(10, 'data')
             ->assertJsonPath('data.0.sumber', fn ($source) => str_contains($source, 'BNPB'));
         Http::assertNothingSent();
     }
 
-    public function test_curated_bnpb_csv_imports_once_and_publishes_records_to_the_normal_api(): void
+    public function test_curated_bnpb_csv_imports_as_draft_and_publishes_only_on_request(): void
     {
         Berita::query()->create([
             'judul' => '[DEMO] Informasi Mitigasi Bencana',
@@ -33,19 +33,19 @@ class BnpbArchiveImportTest extends TestCase
 
         $this->assertSame(0, Artisan::call('ranah:import-bnpb-archive'));
         $this->assertDatabaseCount('berita', 11);
-        $this->assertSame(0, Artisan::call('ranah:import-bnpb-archive'));
-        $this->assertDatabaseCount('berita', 11);
+        $this->assertSame(10, Berita::query()
+            ->where('status_publikasi', 'draft')
+            ->where('sumber', 'like', 'BNPB%')
+            ->count());
+        $this->getJson('/api/berita')->assertOk()->assertJsonCount(0, 'data');
 
+        $this->assertSame(0, Artisan::call('ranah:import-bnpb-archive', ['--publish' => true]));
+        $this->assertDatabaseCount('berita', 11);
         $this->assertSame(10, Berita::query()
             ->where('status_publikasi', 'published')
             ->where('jenis_konten', 'kejadian')
             ->where('sumber', 'like', 'BNPB%')
             ->count());
-        $this->assertSame(0, Berita::query()
-            ->where('status_publikasi', 'draft')
-            ->where('sumber', 'like', 'BNPB%')
-            ->count());
-
         $this->getJson('/api/berita')
             ->assertOk()
             ->assertJsonCount(10, 'data')
@@ -56,7 +56,10 @@ class BnpbArchiveImportTest extends TestCase
             ->firstOrFail();
 
         $this->assertSame('published', $item->status_publikasi);
-        $this->assertNotNull($item->waktu_publikasi);
+        $this->assertSame('2026-05-05 00:00:00', $item->waktu_publikasi?->toDateTimeString());
+        $publishedAt = $item->waktu_publikasi;
+        $this->assertSame(0, Artisan::call('ranah:import-bnpb-archive', ['--publish' => true]));
+        $this->assertTrue($publishedAt->equalTo($item->fresh()->waktu_publikasi));
         $this->assertNull($item->waktu_kejadian);
         $this->assertNull($item->sumber_id);
         $this->assertNull($item->url_sumber);

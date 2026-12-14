@@ -160,26 +160,30 @@ class BrandHeader extends StatelessWidget {
           const RanahTextSizeButton(),
           const RanahThemeToggle(compact: true),
           RanahTooltip(
-            message: 'Buka notifikasi gempa terbaru',
+            message: (notificationCount ?? 0) > 0
+                ? '$notificationCount gempa tercatat di Info BMKG'
+                : 'Buka Info BMKG Sumatera Barat',
             child: IconButton(
               onPressed:
                   onOpenNotifications ??
                   () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Notifikasi belum tersedia.')),
+                    const SnackBar(content: Text('Info BMKG belum tersedia.')),
                   ),
               icon: Stack(
                 clipBehavior: Clip.none,
                 children: [
                   const Icon(
                     Icons.notifications_none_rounded,
-                    semanticLabel: 'Notifikasi',
+                    semanticLabel: 'Info BMKG',
                     size: AppSizes.iconMedium,
                   ),
                   if (notificationCount != null && notificationCount! > 0)
                     Positioned(
                       right: -4,
                       top: -4,
-                      child: _NotificationBadge(count: notificationCount),
+                      child: ExcludeSemantics(
+                        child: _NotificationBadge(count: notificationCount),
+                      ),
                     ),
                 ],
               ),

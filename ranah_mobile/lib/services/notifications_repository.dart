@@ -13,6 +13,7 @@ class NotificationFeedSnapshot {
     required this.isFromCache,
     this.lastSyncedAt,
     this.sourceUpdatedAt,
+    this.sourceStatuses = const <String, NotificationSourceState>{},
     this.error,
   });
 
@@ -20,6 +21,7 @@ class NotificationFeedSnapshot {
   final bool isFromCache;
   final DateTime? lastSyncedAt;
   final DateTime? sourceUpdatedAt;
+  final Map<String, NotificationSourceState> sourceStatuses;
   final Object? error;
 }
 
@@ -90,6 +92,7 @@ class NotificationsRepository {
         isFromCache: false,
         lastSyncedAt: checkedAt,
         sourceUpdatedAt: response.sourceUpdatedAt,
+        sourceStatuses: response.sourceStatuses,
       );
     } catch (error) {
       try {

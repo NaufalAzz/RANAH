@@ -41,7 +41,7 @@ void main() {
   test('description boundaries include trimmed input and Unicode', () {
     expect(
       ComplaintValidation.description(' '),
-      'Deskripsi kejadian wajib diisi.',
+      'Deskripsi masalah wajib diisi.',
     );
     expect(
       ComplaintValidation.description(' 123456789 '),

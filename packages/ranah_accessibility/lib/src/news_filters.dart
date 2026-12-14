@@ -3,6 +3,61 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'ranah_theme_system.dart';
 
+enum NewsEdition {
+  latest('Terbaru', 'Belum ada berita terbaru.'),
+  archive('Arsip', 'Belum ada berita arsip.'),
+  warnings('Peringatan', 'Belum ada peringatan dalam daftar berita.');
+
+  const NewsEdition(this.label, this.emptyMessage);
+
+  final String label;
+  final String emptyMessage;
+}
+
+NewsEdition newsEdition({
+  required Object? edition,
+  required String? contentType,
+  required String? source,
+  required String body,
+}) {
+  if (contentType == 'peringatan') return NewsEdition.warnings;
+  if (edition == 'arsip' ||
+      ((source?.toUpperCase().startsWith('BNPB') ?? false) &&
+          body.toLowerCase().contains('id kurasi internal:'))) {
+    return NewsEdition.archive;
+  }
+  return NewsEdition.latest;
+}
+
+class NewsEditionPicker extends StatelessWidget {
+  const NewsEditionPicker({
+    required this.selected,
+    required this.showWarnings,
+    required this.onChanged,
+    super.key,
+  });
+
+  final NewsEdition selected;
+  final bool showWarnings;
+  final ValueChanged<NewsEdition> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    children: [
+      for (final edition in NewsEdition.values)
+        if (edition != NewsEdition.warnings || showWarnings)
+          ChoiceChip(
+            label: Text(edition.label),
+            selected: edition == selected,
+            onSelected: (selected) {
+              if (selected) onChanged(edition);
+            },
+          ),
+    ],
+  );
+}
+
 // Categories used by the BNPB archive importer. Preserve additional editorial categories.
 List<String> newsCategories(Iterable<String> available, String selected) =>
     {

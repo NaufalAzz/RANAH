@@ -87,10 +87,9 @@ const _nationalContacts = <EmergencyContact>[
 ];
 
 const complaintCategories = <String>[
-  'Erupsi gunung api',
-  'Gempa bumi',
-  'Banjir',
-  'Tsunami',
+  'Masalah aplikasi',
+  'Data tidak akurat',
+  'Saran fitur',
   'Lainnya',
 ];
 

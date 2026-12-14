@@ -121,27 +121,43 @@ class GunungLocalStore implements NotificationCacheStore {
 
   Future<Map<String, dynamic>?> readDetail(int id) async {
     final db = await _db;
-    final volcanoRows = await db.query(
-      'gunung',
-      columns: ['payload'],
-      where: 'id = ?',
-      whereArgs: [id],
-      limit: 1,
-    );
-    if (volcanoRows.isEmpty) return null;
-    final reportRows = await db.query(
-      'laporan_gunung',
-      columns: ['payload'],
-      where: 'gunung_id = ?',
-      whereArgs: [id],
-      orderBy: 'waktu_publikasi DESC, id DESC',
-    );
-    return {
-      'gunung': _decode(volcanoRows.first['payload'] as String),
-      'laporan': reportRows
-          .map((row) => _decode(row['payload'] as String))
-          .toList(),
-    };
+    return db.transaction<Map<String, dynamic>?>((transaction) async {
+      final volcanoRows = await transaction.query(
+        'gunung',
+        columns: ['payload'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (volcanoRows.isEmpty) return null;
+      final gunung = _decode(volcanoRows.first['payload'] as String);
+      final compact = await transaction.query(
+        'metadata',
+        columns: ['value'],
+        where: 'key = ?',
+        whereArgs: ['gunung_compact_reports_$id'],
+      );
+      if (compact.isNotEmpty) {
+        return {
+          'gunung': gunung,
+          'laporan': jsonDecode(compact.single['value'] as String),
+          'laporan_lengkap': false,
+        };
+      }
+      final reportRows = await transaction.query(
+        'laporan_gunung',
+        columns: ['payload'],
+        where: 'gunung_id = ?',
+        whereArgs: [id],
+        orderBy: 'waktu_publikasi DESC, id DESC',
+      );
+      return {
+        'gunung': gunung,
+        'laporan': reportRows
+            .map((row) => _decode(row['payload'] as String))
+            .toList(),
+      };
+    });
   }
 
   Future<void> saveDetail(
@@ -157,6 +173,11 @@ class GunungLocalStore implements NotificationCacheStore {
     }
     final gunung = Map<String, dynamic>.from(volcano);
     final id = _requiredId(gunung['id'], 'gunung');
+    final reportsComplete = detail['laporan_lengkap'];
+    if (detail.containsKey('laporan_lengkap') && reportsComplete is! bool) {
+      throw const FormatException('Status kelengkapan laporan tidak valid.');
+    }
+    final compact = reportsComplete == false;
     final db = await _db;
     await db.transaction((transaction) async {
       await transaction.insert('gunung', {
@@ -172,24 +193,43 @@ class GunungLocalStore implements NotificationCacheStore {
         where: 'id = ?',
         whereArgs: [id],
       );
-      // Detail API returns the complete report collection for this volcano.
-      await transaction.delete(
-        'laporan_gunung',
-        where: 'gunung_id = ?',
-        whereArgs: [id],
-      );
+      final compactKey = 'gunung_compact_reports_$id';
+      if (compact) {
+        // A partial response cannot replace previously downloaded history.
+        await transaction.insert('metadata', {
+          'key': compactKey,
+          'value': jsonEncode(reports),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      } else {
+        await transaction.delete(
+          'metadata',
+          where: 'key = ?',
+          whereArgs: [compactKey],
+        );
+        await transaction.delete(
+          'laporan_gunung',
+          where: 'gunung_id = ?',
+          whereArgs: [id],
+        );
+      }
+      final reportIds = <int>{};
       for (final rawReport in reports) {
         final report = Map<String, dynamic>.from(rawReport as Map);
         final reportId = _requiredId(report['id'], 'laporan');
         if (_requiredId(report['gunung_id'], 'laporan.gunung_id') != id) {
           throw const FormatException('Relasi laporan gunung tidak sesuai.');
         }
-        await transaction.insert('laporan_gunung', {
-          'id': reportId,
-          'gunung_id': id,
-          'waktu_publikasi': report['waktu_publikasi']?.toString(),
-          'payload': jsonEncode(report),
-        });
+        if (!reportIds.add(reportId)) {
+          throw const FormatException('ID laporan gunung duplikat.');
+        }
+        if (!compact) {
+          await transaction.insert('laporan_gunung', {
+            'id': reportId,
+            'gunung_id': id,
+            'waktu_publikasi': report['waktu_publikasi']?.toString(),
+            'payload': jsonEncode(report),
+          });
+        }
       }
       await _writeMetadata(transaction, 'gunung_detail_$id', checkedAt);
     });
@@ -215,6 +255,36 @@ class GunungLocalStore implements NotificationCacheStore {
       orderBy: 'server_order ASC',
     );
     return rows.map((row) => _decode(row['payload'] as String)).toList();
+  }
+
+  Future<Map<String, dynamic>?> readNewsDetail(String id) async {
+    final rows = await (await _db).query(
+      'news_cache',
+      columns: ['payload'],
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : _decode(rows.single['payload'] as String);
+  }
+
+  Future<List<Map<String, dynamic>>?> readNewsPreview() async {
+    final rows = await (await _db).query(
+      'metadata',
+      columns: ['value'],
+      where: 'key = ?',
+      whereArgs: ['news_home_preview'],
+    );
+    if (rows.isEmpty) return null;
+    return (jsonDecode(rows.single['value'] as String) as List)
+        .cast<Map<String, dynamic>>();
+  }
+
+  Future<void> saveNewsPreview(List<Map<String, dynamic>> items) async {
+    await (await _db).insert('metadata', {
+      'key': 'news_home_preview',
+      'value': jsonEncode(items),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> saveNews(

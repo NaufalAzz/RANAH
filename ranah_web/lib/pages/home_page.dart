@@ -6,6 +6,7 @@ import '../services/notifications_repository.dart';
 import '../data/emergency_contacts.dart';
 import '../data/home_stories.dart';
 import '../models/gunung_data.dart';
+import '../widgets/home_story_image.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -56,7 +57,11 @@ class _HomePageState extends State<HomePage> {
     if (areas.isEmpty) {
       return const HomeForecast.notice('Belum ada wilayah prakiraan BMKG.');
     }
-    final area = areas.first;
+    final savedArea = await readSelectedWeatherArea();
+    final area = areas.firstWhere(
+      (value) => value.adm4 == savedArea,
+      orElse: () => areas.first,
+    );
     final forecast = await repository.loadWeatherForecast(area.adm4);
     if (forecast.area.adm4.isNotEmpty && forecast.area.adm4 != area.adm4) {
       throw const FormatException('Kode wilayah prakiraan tidak cocok.');
@@ -76,7 +81,6 @@ class _HomePageState extends State<HomePage> {
     }
     final interval = intervals.first;
     final next = intervals.skip(1).firstOrNull;
-    final nowDay = DateTime(now.year, now.month, now.day);
     final periods = <HomeForecastPeriod>[
       for (final value in intervals)
         (
@@ -97,15 +101,7 @@ class _HomePageState extends State<HomePage> {
       nextTemperature: next?.temperature,
       updatedAt: forecast.analysisAt,
       isStale: forecast.isStale,
-      days: homeForecastDays(
-        periods.where(
-          (period) => !DateTime(
-            period.time.year,
-            period.time.month,
-            period.time.day,
-          ).isBefore(nowDay),
-        ),
-      ),
+      days: homeForecastDays(periods),
       periods: periods,
     );
   }
@@ -275,10 +271,10 @@ class _MapTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const _SectionLabel('PETA EVAKUASI'),
+                  const _SectionLabel('PETA RISIKO'),
                   const SizedBox(height: 6),
                   Text(
-                    'Peta Evakuasi & Jalur Aman',
+                    'Peta Risiko & Simulasi Rute',
                     style: TextStyle(
                       color: tokens.textPrimary,
                       fontSize: 19,
@@ -289,7 +285,7 @@ class _MapTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Rute penyelamatan, titik pengungsian, dan zona bahaya.',
+                    'Zona bahaya, titik kumpul, dan simulasi rute.',
                     style: TextStyle(
                       color: tokens.textSecondary,
                       fontSize: 12.5,
@@ -312,7 +308,7 @@ class _MapTile extends StatelessWidget {
                     child: FilledButton.icon(
                       onPressed: onMap,
                       icon: const Icon(Icons.arrow_outward_rounded, size: 15),
-                      label: const Text('Akses Peta Evakuasi'),
+                      label: const Text('Buka peta'),
                       style: FilledButton.styleFrom(
                         backgroundColor: tokens.accent,
                         foregroundColor: tokens.onAccent,
@@ -556,8 +552,6 @@ class _ContactsLink extends StatelessWidget {
               Flexible(
                 child: Text(
                   'Daftar Kontak Lengkap',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: tokens.accent,
                     fontSize: 10.5,
@@ -757,7 +751,10 @@ class _NewsPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.ranah;
-    final preview = stories.take(3).toList();
+    final preview = stories
+        .where((story) => story.edition == NewsEdition.latest)
+        .take(3)
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -767,7 +764,7 @@ class _NewsPreview extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              'Berita Utama',
+              'Berita terbaru',
               style: TextStyle(
                 color: tokens.textPrimary,
                 fontSize: 24,
@@ -798,7 +795,7 @@ class _NewsPreview extends StatelessWidget {
           const LoadingSkeleton()
         else if (preview.isEmpty)
           Text(
-            'Belum ada berita utama.',
+            'Belum ada berita terbaru.',
             style: TextStyle(color: tokens.textSecondary, fontSize: 14),
           )
         else
@@ -866,8 +863,6 @@ class _NewsBentoCard extends StatelessWidget {
               children: [
                 Text(
                   story.category.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: tokens.accentWarm,
                     fontSize: 10.5,
@@ -893,7 +888,7 @@ class _NewsBentoCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        story.date,
+                        story.dateLabel,
                         style: TextStyle(
                           color: tokens.textMuted,
                           fontSize: 11.5,
@@ -923,23 +918,17 @@ class _NewsArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.ranah;
     final url = story.imageUrl?.trim() ?? '';
     final asset = story.heroImage ?? story.image;
     if (url.isEmpty && asset.trim().isEmpty) return const SizedBox.shrink();
-    return Image(
-      image: url.isNotEmpty ? NetworkImage(url) : AssetImage(asset),
-      fit: BoxFit.cover,
-      excludeFromSemantics: true,
-      width: double.infinity,
-      height: 150,
-      frameBuilder: (context, child, frame, sync) => frame == null
-          ? SizedBox(
-              height: 150,
-              child: ColoredBox(color: tokens.surfaceRaised),
-            )
-          : child,
-      errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+    return ExcludeSemantics(
+      child: HomeStoryImage(
+        story: story,
+        assetPath: asset,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: 150,
+      ),
     );
   }
 }

@@ -36,7 +36,7 @@ class ContactComplaintPage extends StatefulWidget {
 class _ContactComplaintPageState extends State<ContactComplaintPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
   final _locationController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _phoneDialer = PhoneDialer();
@@ -63,7 +63,7 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
   @override
   void dispose() {
     _nameController.dispose();
-    _phoneController.dispose();
+    _emailController.dispose();
     _locationController.dispose();
     _descriptionController.dispose();
     super.dispose();
@@ -140,7 +140,7 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
     try {
       final receipt = await _complaintApi.submitComplaint(
         reporterName: _nameController.text.trim(),
-        phoneNumber: _phoneController.text.trim(),
+        reporterEmail: _emailController.text.trim(),
         category: _selectedCategory!,
         location: _locationController.text.trim(),
         description: _descriptionController.text.trim(),
@@ -153,7 +153,7 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
       setState(() {
         _submissionCount++;
         _nameController.clear();
-        _phoneController.clear();
+        _emailController.clear();
         _locationController.clear();
         _descriptionController.clear();
         _attachments = [];
@@ -277,73 +277,66 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
     final tokens = context.ranah;
     return DecoratedBox(
       decoration: AppBackground.of(context),
-      child: Stack(
+      child: Column(
         children: [
-          const Positioned(
-            right: -130,
-            bottom: 18,
-            child: _ContactBackgroundRing(),
+          const _ContactBanner(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: widget.onBack,
+                icon: const Icon(Icons.arrow_back_rounded, size: 17),
+                label: const Text('Kembali ke Menu'),
+                style: TextButton.styleFrom(
+                  foregroundColor: tokens.textPrimary,
+                  minimumSize: const Size(0, AppSizes.minimumTapTarget),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+              ),
+            ),
           ),
-          Column(
-            children: [
-              const _ContactBanner(),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: widget.onBack,
-                    icon: const Icon(Icons.arrow_back_rounded, size: 17),
-                    label: const Text('Kembali ke Menu'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: tokens.textPrimary,
-                      minimumSize: const Size(0, AppSizes.minimumTapTarget),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
+          if (ranahComplaintsEnabled)
+            _ContactTabs(
+              selectedIndex: _selectedTab,
+              onSelected: (index) => setState(() => _selectedTab = index),
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          Expanded(
+            child: RanahTabStack(
+              index: _selectedTab,
+              children: [
+                _EmergencyContactList(
+                  onContactTap: _handleContactTap,
+                  onOpenPrivacy: widget.onOpenPrivacy,
+                ),
+                if (ranahComplaintsEnabled)
+                  _ComplaintForm(
+                    formKey: _formKey,
+                    nameController: _nameController,
+                    emailController: _emailController,
+                    locationController: _locationController,
+                    descriptionController: _descriptionController,
+                    attachments: _attachments,
+                    onPickAttachments: _pickAttachments,
+                    onRemoveAttachment: _removeAttachment,
+                    isPickingMedia: _isPickingMedia,
+                    selectedCategory: _selectedCategory,
+                    onCategoryChanged: (category) =>
+                        setState(() => _selectedCategory = category),
+                    consented: _consented,
+                    onConsentChanged: (value) => setState(() {
+                      _consented = value;
+                      _consentError = false;
+                    }),
+                    submissionCount: _submissionCount,
+                    isSubmitting: _isSubmitting,
+                    onSubmit: _submitComplaint,
+                    fieldErrors: _fieldErrors,
+                    consentError: _consentError,
                   ),
-                ),
-              ),
-              _ContactTabs(
-                selectedIndex: _selectedTab,
-                onSelected: (index) => setState(() => _selectedTab = index),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Expanded(
-                child: RanahTabStack(
-                  index: _selectedTab,
-                  children: [
-                    _EmergencyContactList(
-                      onContactTap: _handleContactTap,
-                      onOpenPrivacy: widget.onOpenPrivacy,
-                    ),
-                    _ComplaintForm(
-                      formKey: _formKey,
-                      nameController: _nameController,
-                      phoneController: _phoneController,
-                      locationController: _locationController,
-                      descriptionController: _descriptionController,
-                      attachments: _attachments,
-                      onPickAttachments: _pickAttachments,
-                      onRemoveAttachment: _removeAttachment,
-                      isPickingMedia: _isPickingMedia,
-                      selectedCategory: _selectedCategory,
-                      onCategoryChanged: (category) =>
-                          setState(() => _selectedCategory = category),
-                      consented: _consented,
-                      onConsentChanged: (value) => setState(() {
-                        _consented = value;
-                        _consentError = false;
-                      }),
-                      submissionCount: _submissionCount,
-                      isSubmitting: _isSubmitting,
-                      onSubmit: _submitComplaint,
-                      fieldErrors: _fieldErrors,
-                      consentError: _consentError,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -359,8 +352,10 @@ class _ContactBanner extends StatelessWidget {
     showContours: false,
     icon: Icons.phone_in_talk_rounded,
     eyebrow: 'LAYANAN RANAH',
-    title: 'Kontak & Pengaduan',
-    subtitle: 'Hubungi kami atau kirim laporan',
+    title: ranahComplaintsEnabled ? 'Kontak & Pengaduan' : 'Kontak Darurat',
+    subtitle: ranahComplaintsEnabled
+        ? 'Hubungi layanan resmi atau laporkan masalah aplikasi'
+        : 'Hubungi layanan darurat resmi',
     minHeight: 76,
     padding: const EdgeInsets.symmetric(
       horizontal: AppSpacing.lg,
@@ -572,7 +567,7 @@ class _EmergencyContactCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 textStyle: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               child: Text(contact.displayNumber),
@@ -588,7 +583,7 @@ class _ComplaintForm extends StatelessWidget {
   const _ComplaintForm({
     required this.formKey,
     required this.nameController,
-    required this.phoneController,
+    required this.emailController,
     required this.locationController,
     required this.descriptionController,
     required this.attachments,
@@ -608,7 +603,7 @@ class _ComplaintForm extends StatelessWidget {
 
   final GlobalKey<FormState> formKey;
   final TextEditingController nameController;
-  final TextEditingController phoneController;
+  final TextEditingController emailController;
   final TextEditingController locationController;
   final TextEditingController descriptionController;
   final List<XFile> attachments;
@@ -643,6 +638,15 @@ class _ComplaintForm extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
+            const SizedBox(height: 6),
+            Text(
+              'Laporkan masalah aplikasi, data yang keliru, atau saran ke tim RANAH. Untuk keadaan darurat, gunakan tab Kontak Darurat.',
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontSize: 12,
+                height: 1.35,
+              ),
+            ),
             const SizedBox(height: 13),
             _FormLabel(label: 'Nama Pelapor'),
             _TextInput(
@@ -654,15 +658,15 @@ class _ComplaintForm extends StatelessWidget {
               validator: ComplaintValidation.name,
             ),
             const SizedBox(height: 12),
-            _FormLabel(label: 'Nomor Telepon'),
+            _FormLabel(label: 'Email pelapor'),
             _TextInput(
-              controller: phoneController,
+              controller: emailController,
               enabled: !isSubmitting,
-              errorText: fieldErrors['nomor_telepon'],
-              label: 'Nomor telepon',
-              hint: 'Masukkan nomor telepon',
-              keyboardType: TextInputType.phone,
-              validator: ComplaintValidation.phone,
+              errorText: fieldErrors['email_pelapor'],
+              label: 'Email pelapor',
+              hint: 'nama@contoh.id',
+              keyboardType: TextInputType.emailAddress,
+              validator: ComplaintValidation.email,
             ),
             const SizedBox(height: 12),
             const _FormLabel(label: 'Pilih Kategori'),
@@ -702,17 +706,17 @@ class _ComplaintForm extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            _FormLabel(label: 'Lokasi Kejadian'),
+            _FormLabel(label: 'Halaman atau fitur'),
             _TextInput(
               controller: locationController,
               enabled: !isSubmitting,
               errorText: fieldErrors['lokasi_kejadian'],
-              label: 'Lokasi kejadian',
-              hint: 'Masukkan lokasi kejadian',
+              label: 'Halaman atau fitur',
+              hint: 'Contoh: Peta atau Beranda',
               validator: ComplaintValidation.location,
             ),
             const SizedBox(height: 12),
-            const _FormLabel(label: 'Foto Kejadian'),
+            const _FormLabel(label: 'Tangkapan layar (opsional)'),
             OutlinedButton.icon(
               onPressed: isPickingMedia || isSubmitting
                   ? null
@@ -767,13 +771,13 @@ class _ComplaintForm extends StatelessWidget {
                 ),
             ],
             const SizedBox(height: 12),
-            const _FormLabel(label: 'Deskripsi Kejadian'),
+            const _FormLabel(label: 'Deskripsi masalah'),
             _TextInput(
               controller: descriptionController,
               enabled: !isSubmitting,
               errorText: fieldErrors['deskripsi'],
-              label: 'Deskripsi kejadian',
-              hint: 'Masukkan deskripsi kejadian dengan lengkap',
+              label: 'Deskripsi masalah',
+              hint: 'Jelaskan apa yang terjadi atau apa yang perlu diperbaiki',
               maxLines: 5,
               validator: ComplaintValidation.description,
             ),
@@ -793,8 +797,8 @@ class _ComplaintForm extends StatelessWidget {
               activeColor: tokens.accent,
               checkColor: tokens.onAccent,
               title: Text(
-                'Saya setuju data pengaduan dan foto terpilih dikirim ke server '
-                'RANAH untuk pencatatan laporan.',
+                'Saya setuju tim RANAH menerima laporan, email, dan lampiran '
+                'untuk menindaklanjuti masukan.',
                 style: TextStyle(
                   color: tokens.textPrimary,
                   fontSize: 13,
@@ -893,13 +897,13 @@ class _TextInput extends StatelessWidget {
         labelText: label,
         errorText: errorText,
         errorMaxLines: 3,
-        suffixIcon: keyboardType == TextInputType.phone
+        suffixIcon: keyboardType == TextInputType.emailAddress
             ? const RanahTooltip(
-                message: 'Gunakan minimal 8 digit. Awali dengan + untuk kode negara; maksimal 30 karakter.',
+                message: 'Tim RANAH bisa membalas ke alamat ini.',
               )
             : maxLines > 1
             ? const RanahTooltip(
-                message: 'Jelaskan kejadian dalam 10 sampai 10.000 karakter. Hindari menyertakan data pribadi orang lain.',
+                message: 'Jelaskan masalah atau saran dalam 10 sampai 10.000 karakter. Hindari menyertakan data pribadi orang lain.',
               )
             : null,
       ),
@@ -930,22 +934,4 @@ InputDecoration _inputDecoration(BuildContext context, String hint) {
     ),
     errorStyle: TextStyle(color: tokens.eruptionText, fontSize: 13),
   );
-}
-
-class _ContactBackgroundRing extends StatelessWidget {
-  const _ContactBackgroundRing();
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: 280,
-        height: 280,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: context.ranah.contourColor, width: 25),
-        ),
-      ),
-    );
-  }
 }

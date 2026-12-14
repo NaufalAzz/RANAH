@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart' show NewsEdition;
 import 'package:ranah_mobile/services/news_api.dart';
 import 'package:ranah_mobile/services/news_repository.dart';
 import 'package:ranah_mobile/services/gunung_local_store.dart';
@@ -72,6 +73,61 @@ void main() {
     expect((await repository.load()).hasUpdates, isTrue);
     expect((await repository.load()).hasUpdates, isFalse);
   });
+
+  test('home summaries preserve the full offline catalog', () async {
+    final article = _articleFixture(id: 41);
+    final older = _articleFixture(id: 42);
+    await store.saveNews([article, older], checkedAt: DateTime.now());
+    final api = _FakePreviewApi(article);
+    final repository = NewsRepository(api: api, localStore: store);
+
+    final preview = await repository.loadPreview();
+    expect(preview.items.single.summary, 'Ringkasan Beranda.');
+    expect(preview.items.single.body, isEmpty);
+    expect(await store.readNews(), hasLength(2));
+    expect((await repository.loadDetail('41'))?.body, article['isi']);
+
+    api.offline = true;
+    expect((await repository.loadPreview()).isFromCache, isTrue);
+    expect((await repository.loadDetail('41'))?.body, article['isi']);
+    api.offline = false;
+    api.detail = null;
+    expect(await repository.loadDetail('41'), isNull);
+  });
+
+  test(
+    'keeps the first article per record and source identity offline too',
+    () async {
+      final first = _articleFixture(id: 41)..['sumber_id'] = 'kurasi:original';
+      final duplicates = [
+        first,
+        _articleFixture(id: 42)..['sumber_id'] = 'kurasi:original',
+        _articleFixture(id: 41),
+        _articleFixture(id: 43),
+      ];
+      final live = await NewsRepository(
+        api: _FakeNewsApi(duplicates),
+        localStore: store,
+      ).load();
+
+      expect(live.cacheWriteFailed, isFalse);
+      expect(live.items.map((item) => item.id), ['41', '43']);
+
+      // Older caches may already contain duplicate source identities.
+      await store.saveNews([
+        first,
+        duplicates[1],
+        duplicates.last,
+      ], checkedAt: DateTime.now());
+      final offline = await NewsRepository(
+        api: _FakeNewsApi.failure(StateError('offline')),
+        localStore: store,
+      ).load();
+
+      expect(offline.isFromCache, isTrue);
+      expect(offline.items.map((item) => item.id), ['41', '43']);
+    },
+  );
 
   test('parses imported archive rows from the normal published feed', () async {
     final result = await NewsRepository(
@@ -239,6 +295,72 @@ void main() {
     expect(result.items, isEmpty);
     expect(result.error, isA<FormatException>());
   });
+
+  test('pages server results and labels the offline fallback', () async {
+    final api = _FakePageApi([_articleFixture(id: 51, region: 'Kota Padang')]);
+    final repository = NewsRepository(api: api, localStore: store);
+
+    final page = await repository.loadPage((
+      edition: NewsEdition.latest,
+      query: ' banjir ',
+      category: 'Semua',
+      region: 'Kota Padang',
+      range: null,
+    ));
+    expect(page.items.single.id, '51');
+    expect(page.hasMore, isTrue);
+    expect(page.isFromCache, isFalse);
+    expect(api.lastQuery, 'banjir');
+    expect(api.lastCategory, '');
+    expect(api.lastEdition, 'terbaru');
+
+    // Offline: fall back to the stored full catalog, filtered locally.
+    await store.saveNews([_articleFixture(id: 51)], checkedAt: DateTime.now());
+    api.offline = true;
+    final offline = await repository.loadPage(defaultNewsQuery);
+    expect(offline.items.single.id, '51');
+    expect(offline.isFromCache, isTrue);
+    expect(offline.hasMore, isFalse);
+  });
+}
+
+class _FakePageApi implements NewsPageApi {
+  _FakePageApi(this._items);
+
+  final List<Map<String, dynamic>> _items;
+  bool offline = false;
+  String? lastEdition;
+  String? lastQuery;
+  String? lastCategory;
+
+  @override
+  Future<List<dynamic>> getBerita() async => throw StateError('Catalog');
+
+  @override
+  Future<List<dynamic>> getBeritaPreview() async => throw StateError('Preview');
+
+  @override
+  Future<Map<String, dynamic>?> getBeritaDetail(String id) async => null;
+
+  @override
+  Future<NewsApiPage> getBeritaPage({
+    required String edition,
+    String query = '',
+    String category = '',
+    String region = '',
+    DateTime? start,
+    DateTime? end,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    if (offline) {
+      throw StateError('Offline');
+    }
+    lastEdition = edition;
+    lastQuery = query;
+    lastCategory = category;
+    return NewsApiPage(items: _items, hasMore: true);
+  }
 }
 
 class _FakeNewsApi implements NewsApi {
@@ -253,6 +375,33 @@ class _FakeNewsApi implements NewsApi {
   Future<List<dynamic>> getBerita() async {
     if (error case final value?) throw value;
     return items;
+  }
+}
+
+class _FakePreviewApi implements NewsPreviewApi {
+  _FakePreviewApi(Map<String, dynamic> article)
+    : detail = article,
+      summary = Map<String, dynamic>.of(article)
+        ..remove('isi')
+        ..addAll({'ringkasan': 'Ringkasan Beranda.', 'edisi': 'terbaru'});
+
+  final Map<String, dynamic> summary;
+  Map<String, dynamic>? detail;
+  bool offline = false;
+
+  @override
+  Future<List<dynamic>> getBerita() async => throw StateError('Catalog loaded');
+
+  @override
+  Future<List<dynamic>> getBeritaPreview() async {
+    if (offline) throw StateError('Offline');
+    return [summary];
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getBeritaDetail(String id) async {
+    if (offline) throw StateError('Offline');
+    return detail;
   }
 }
 

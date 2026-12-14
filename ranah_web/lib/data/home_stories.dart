@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' show DateTimeRange;
+import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 class HomeStory {
   const HomeStory({
@@ -19,6 +20,7 @@ class HomeStory {
     this.region,
     this.sourceId,
     this.contentType,
+    this.edition = NewsEdition.latest,
     this.publishedAt,
     this.eventAt,
     this.bulletinDays,
@@ -46,6 +48,7 @@ class HomeStory {
   final String? region;
   final String? sourceId;
   final String? contentType;
+  final NewsEdition edition;
   final DateTime? publishedAt;
   final DateTime? eventAt;
   final DateTimeRange? bulletinDays;
@@ -54,6 +57,11 @@ class HomeStory {
   final String? importance;
   final String? publicationStatus;
   final bool isApiRecord;
+
+  String get dateLabel {
+    if (!isApiRecord) return date;
+    return bulletinDays == null ? 'Diterbitkan: $date' : 'Kejadian: $date';
+  }
 }
 
 /// Local demonstration content shared by Home, News, and News Detail.

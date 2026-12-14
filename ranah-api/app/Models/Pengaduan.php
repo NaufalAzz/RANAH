@@ -10,6 +10,7 @@ class Pengaduan extends Model
 
     protected $fillable = [
         'nama_pelapor',
+        'email_pelapor',
         'nomor_telepon',
         'kategori',
         'lokasi_kejadian',
@@ -24,6 +25,7 @@ class Pengaduan extends Model
 
     protected $hidden = [
         'nama_pelapor',
+        'email_pelapor',
         'nomor_telepon',
         'lokasi_kejadian',
         'latitude',

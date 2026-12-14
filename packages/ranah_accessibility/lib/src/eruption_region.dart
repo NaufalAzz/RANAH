@@ -238,7 +238,7 @@ class _VolcanoNewsPickerState extends State<VolcanoNewsPicker> {
 }
 
 String readableNewsBody(String title, String body) {
-  final clean = body
+  var clean = body
       .split(
         RegExp(
           r'\n\n(?:Pratinjau judul|Pratinjau dari penerbit|Ringkasan dari RSS|Pratinjau dari indeks)',
@@ -246,6 +246,16 @@ String readableNewsBody(String title, String body) {
       )
       .first
       .trim();
+  final reference = RegExp(
+    r'(\n\nRujukan: Buletin Info Bencana BNPB, [^\n]+?) ID kurasi internal: [^\n]+?(?= Tanggal publikasi sumber tidak tercantum\.|$)',
+  ).firstMatch(clean);
+  if (reference != null) {
+    final beforeReference = clean.substring(0, reference.start);
+    final evidence = beforeReference.lastIndexOf('\n\nCatatan bukti:');
+    clean =
+        '${evidence == -1 ? beforeReference : beforeReference.substring(0, evidence)}'
+        '${reference[1]}${clean.substring(reference.end)}';
+  }
   return clean == title.trim() || clean.isEmpty
       ? 'Penjelasan artikel belum berhasil diambil.'
       : clean;

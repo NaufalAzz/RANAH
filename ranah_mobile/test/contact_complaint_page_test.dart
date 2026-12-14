@@ -151,10 +151,10 @@ void main() {
       expect(find.text('Form Pengaduan'), findsOneWidget);
       await _scrollTap(tester, find.text('KIRIM LAPORAN'));
       expect(find.text('Nama pelapor wajib diisi.'), findsOneWidget);
-      expect(find.text('Masukkan nomor telepon yang valid.'), findsOneWidget);
+      expect(find.text('nama@contoh.id yang valid.'), findsOneWidget);
       expect(find.text('Pilih kategori pengaduan.'), findsOneWidget);
-      expect(find.text('Lokasi kejadian wajib diisi.'), findsOneWidget);
-      expect(find.text('Deskripsi kejadian wajib diisi.'), findsOneWidget);
+      expect(find.text('Halaman atau fitur wajib diisi.'), findsOneWidget);
+      expect(find.text('Deskripsi masalah wajib diisi.'), findsOneWidget);
 
       await _enterVisible(
         tester,
@@ -164,14 +164,14 @@ void main() {
       await _enterVisible(
         tester,
         find.byType(TextFormField).at(1),
-        '081234567890',
+        'pelapor@example.com',
       );
       final categoryField = find.byType(DropdownButtonFormField<String>);
       await tester.ensureVisible(categoryField);
       await tester.pumpAndSettle();
       await tester.tap(categoryField);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Erupsi gunung api').last);
+      await tester.tap(find.text('Masalah aplikasi').last);
       await tester.pumpAndSettle();
       await _enterVisible(
         tester,
@@ -190,7 +190,10 @@ void main() {
       expect(find.text('Berhasil dikirim dari sesi ini: 1'), findsOneWidget);
       expect(find.text('Pengaduan Berhasil Dikirim'), findsOneWidget);
       expect(complaintApi.lastSubmission?['reporterName'], 'Pelapor Contoh');
-      expect(complaintApi.lastSubmission?['phoneNumber'], '081234567890');
+      expect(
+        complaintApi.lastSubmission?['reporterEmail'],
+        'pelapor@example.com',
+      );
       expect(complaintApi.lastSubmission?['consented'], isTrue);
       expect(complaintApi.lastSubmission?['attachmentCount'], 1);
       expect(tester.takeException(), isNull);
@@ -242,7 +245,7 @@ void main() {
     await _enterVisible(
       tester,
       find.byType(TextFormField).at(1),
-      '081234567890',
+      'pelapor@example.com',
     );
     final categoryField = find.byType(DropdownButtonFormField<String>);
     await tester.ensureVisible(categoryField);
@@ -286,7 +289,8 @@ class _FakeComplaintApi implements ComplaintApi {
   @override
   Future<ComplaintSubmissionReceipt> submitComplaint({
     required String reporterName,
-    required String phoneNumber,
+    String? phoneNumber,
+    String? reporterEmail,
     required String category,
     required String location,
     required String description,
@@ -300,7 +304,7 @@ class _FakeComplaintApi implements ComplaintApi {
     }
     lastSubmission = {
       'reporterName': reporterName,
-      'phoneNumber': phoneNumber,
+      'reporterEmail': reporterEmail,
       'category': category,
       'location': location,
       'description': description,

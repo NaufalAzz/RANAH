@@ -525,8 +525,8 @@ class _NotificationButton extends StatelessWidget {
     final tokens = context.ranah;
     return RanahTooltip(
       message: count == 0
-          ? 'Notifikasi gempa'
-          : '$count informasi gempa terbaru',
+          ? 'Info BMKG'
+          : '$count gempa tercatat di Info BMKG',
       child: IconButton(
         onPressed: onPressed,
         isSelected: selected,
@@ -541,8 +541,8 @@ class _NotificationButton extends StatelessWidget {
             Icon(
               Icons.notifications_none_rounded,
               semanticLabel: count == 0
-                  ? 'Notifikasi gempa'
-                  : '$count informasi gempa terbaru',
+                  ? 'Info BMKG'
+                  : '$count gempa tercatat di Info BMKG',
             ),
             if (count > 0)
               Positioned(

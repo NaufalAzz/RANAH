@@ -31,7 +31,19 @@ flutter:
     - assets/volcano-atlas-3.webp
     - assets/volcano-atlas-4.webp
     - assets/volcano-atlas-5.webp
+    - assets/fonts/OFL.txt
   fonts:
-    - family: Newsreader
+    - family: PlusJakartaSans
       fonts:
-        - asset: assets/Newsreader.ttf
+        - asset: assets/fonts/PlusJakartaSans-Light.ttf
+          weight: 300
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
+          weight: 800

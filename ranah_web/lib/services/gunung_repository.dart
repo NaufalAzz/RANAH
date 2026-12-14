@@ -35,7 +35,10 @@ class GunungRepository implements GunungDataRepository {
 
   @override
   Future<GunungDetailRecord> loadDetail(int id) async {
-    final response = await _client.getJson('gunung/$id');
+    final response = await _client.getJson(
+      'gunung/$id',
+      queryParameters: {'laporan': 'ringkas'},
+    );
     if (response['success'] != true || response['data'] is! Map) {
       throw const RanahApiException('Format detail gunung dari API tidak sesuai.');
     }

@@ -5,8 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RANAH Design System Preview — Dark & Light</title>
   <style>
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('../../packages/ranah_accessibility/assets/fonts/PlusJakartaSans-Regular.ttf') format('truetype');
+      font-weight: 400;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('../../packages/ranah_accessibility/assets/fonts/PlusJakartaSans-SemiBold.ttf') format('truetype');
+      font-weight: 600;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('../../packages/ranah_accessibility/assets/fonts/PlusJakartaSans-Bold.ttf') format('truetype');
+      font-weight: 700;
+    }
     :root {
-      --font: 'Roboto', system-ui, -apple-system, sans-serif;
+      --font: 'Plus Jakarta Sans', sans-serif;
       --radius-sm: 8px;
       --radius-md: 12px;
       --radius-lg: 16px;
@@ -51,6 +66,7 @@
       --shadow: 0 2px 10px rgba(15,30,46,0.06);
     }
     * { box-sizing: border-box; }
+    button { font-family: inherit; }
     body {
       margin: 0;
       font-family: var(--font);

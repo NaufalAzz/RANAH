@@ -154,7 +154,7 @@ class _VolcanicActivityPageState extends State<VolcanicActivityPage> {
                   _MetaLine(
                     icon: Icons.schedule_rounded,
                     text:
-                        'Terakhir diambil server: '
+                        'Data terakhir diambil: '
                         '${_formatDateTime(retrievedAt)} '
                         '(bukan waktu publikasi laporan)',
                   ),
@@ -969,7 +969,7 @@ class _ActivityVolcanoRow extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       'Sumber: ${_sourceName(gunung.sumberData)} · '
-                      'Diambil server: ${_formatDateTime(gunung.waktuPengambilan)}',
+                      'Data diambil: ${_formatDateTime(gunung.waktuPengambilan)}',
                       style: TextStyle(
                         fontSize: 14,
                         height: 1.4,

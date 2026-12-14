@@ -141,7 +141,45 @@ class GunungApiTest extends TestCase
             ->assertJsonPath('data.laporan.0.sumber', 'Laporan terbaru')
             ->assertJsonPath('data.laporan.1.sumber', 'Laporan seri kedua')
             ->assertJsonPath('data.laporan.2.sumber', 'Laporan seri pertama')
-            ->assertJsonPath('data.laporan.3.sumber', 'Laporan lama');
+            ->assertJsonPath('data.laporan.3.sumber', 'Laporan lama')
+            ->assertJsonMissingPath('data.laporan_lengkap');
+    }
+
+    public function test_compact_detail_keeps_latest_report_and_latest_official_report(): void
+    {
+        $gunung = $this->createGunung();
+        $this->createLaporan($gunung, [
+            'sumber' => 'MAGMA Indonesia',
+            'waktu_publikasi' => '2026-10-20 09:00:00',
+        ]);
+        $official = $this->createLaporan($gunung, [
+            'sumber' => '  Magma Indonesia  ',
+            'waktu_publikasi' => '2026-10-21 09:00:00',
+        ]);
+        $latest = $this->createLaporan($gunung, [
+            'sumber' => 'Sumber lain',
+            'waktu_publikasi' => '2026-10-22 09:00:00',
+        ]);
+
+        $url = "/api/gunung/{$gunung->id}?laporan=ringkas";
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('data.laporan_lengkap', false)
+            ->assertJsonCount(2, 'data.laporan')
+            ->assertJsonPath('data.laporan.0.id', $latest->id)
+            ->assertJsonPath('data.laporan.1.id', $official->id);
+
+        $latest->update(['sumber' => 'MAGMA Indonesia']);
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonCount(1, 'data.laporan')
+            ->assertJsonPath('data.laporan.0.id', $latest->id);
+
+        $gunung->laporan()->delete();
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('data.laporan_lengkap', false)
+            ->assertJsonPath('data.laporan', []);
     }
 
     public function test_detail_without_reports_and_with_nullable_gunung_fields_is_valid(): void

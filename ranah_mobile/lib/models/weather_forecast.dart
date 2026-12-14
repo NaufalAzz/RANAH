@@ -48,6 +48,7 @@ class WeatherArea {
 class WeatherInterval {
   const WeatherInterval({
     required this.localTime,
+    required this.utcTime,
     required this.condition,
     this.temperature,
     this.humidity,
@@ -55,15 +56,25 @@ class WeatherInterval {
   });
 
   final DateTime localTime;
+  final DateTime utcTime;
   final String condition;
   final double? temperature;
   final int? humidity;
   final double? windSpeed;
 
   factory WeatherInterval.fromJson(Map<String, dynamic> json) {
-    final time = DateTime.tryParse(json['waktu_lokal']?.toString() ?? '');
+    // BMKG sends the forecast's own wall clock with an offset. Drop the offset
+    // so grouping follows the area's calendar, not the device timezone.
+    final rawTime = json['waktu_lokal']?.toString().trim() ?? '';
+    final time = DateTime.tryParse(
+      rawTime.replaceFirst(RegExp(r'(?:Z|[+-]\d{2}:\d{2})$'), ''),
+    );
+    final utcTime = DateTime.tryParse(json['waktu_utc']?.toString() ?? '');
     final condition = json['kondisi']?.toString().trim();
-    if (time == null || condition == null || condition.isEmpty) {
+    if (time == null ||
+        utcTime == null ||
+        condition == null ||
+        condition.isEmpty) {
       throw const FormatException('Waktu atau kondisi prakiraan tidak valid.');
     }
     double? number(String key) {
@@ -82,6 +93,7 @@ class WeatherInterval {
 
     return WeatherInterval(
       localTime: time,
+      utcTime: utcTime,
       condition: condition,
       temperature: number('suhu_c'),
       humidity: integer('kelembapan_persen'),

@@ -9,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 part 'ranah_theme_transition_host.dart';
 
+const ranahFontFamily = 'packages/ranah_accessibility/PlusJakartaSans';
+
 /// Persists and broadcasts the user's light/dark/system theme preference.
 class RanahThemeController extends ChangeNotifier {
   static const _storageKey = 'ranah.theme_mode';

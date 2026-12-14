@@ -132,10 +132,7 @@ void main() {
         find.textContaining('Waktu publikasi sumber: 24/10/2026'),
         findsOneWidget,
       );
-      expect(
-        find.textContaining('Waktu pengambilan server: 25/10/2026'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Data diambil: 25/10/2026'), findsOneWidget);
       expect(find.textContaining('Gunung Api - DATA CONTOH'), findsNothing);
 
       await tester.tap(find.byTooltip('Kembali'));

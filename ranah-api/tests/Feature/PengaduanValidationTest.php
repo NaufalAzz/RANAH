@@ -69,7 +69,7 @@ class PengaduanValidationTest extends TestCase
         $this->postJson('/api/pengaduan', [])
             ->assertUnprocessable()
             ->assertJsonPath('errors.nama_pelapor.0', 'Nama pelapor wajib diisi.')
-            ->assertJsonPath('errors.deskripsi.0', 'Deskripsi kejadian wajib diisi.');
+            ->assertJsonPath('errors.deskripsi.0', 'Deskripsi masalah wajib diisi.');
     }
 
     public function test_retry_returns_the_same_receipt_without_duplicating_private_photos(): void

@@ -18,6 +18,7 @@ import '../pages/news_detail_page.dart';
 import '../pages/news_page.dart';
 import '../pages/notifications_page.dart';
 import '../services/notifications_repository.dart';
+import '../services/web_history.dart';
 import '../pages/home_page.dart';
 import '../pages/emergency_contacts_page.dart';
 import '../pages/admin_login_page.dart';
@@ -92,11 +93,27 @@ class _RanahShellState extends State<RanahShell> {
   bool _mapEverOpened = false;
   GunungRecord? _selectedVolcano;
   HomeStory? _selectedStory;
+  String? _pendingStoryId;
+  int? _pendingVolcanoId;
+  StreamSubscription<void>? _webHistorySubscription;
   late final NewsRepository _newsRepository;
   late final GunungDataRepository _gunungRepository;
   List<HomeStory> _newsStories = const [];
+  List<HomeStory> _homeStories = const [];
+  bool _homeNewsLoading = false;
+  bool _homeNewsLoaded = false;
+  String? _homeNewsError;
+  bool _newsLoaded = false;
+  NewsQuery _newsQuery = defaultNewsQuery;
+  int _newsPage = 1;
+  bool _newsHasMore = false;
+  bool _newsLoadingMore = false;
+  int _newsRequest = 0;
+  Timer? _newsDebounce;
+  bool _storyError = false;
+  int _storyRequest = 0;
   List<GunungRecord> _gunung = const [];
-  bool _newsLoading = true;
+  bool _newsLoading = false;
   bool _gunungLoading = false;
   bool _gunungLoaded = false;
   String? _newsError;
@@ -114,26 +131,167 @@ class _RanahShellState extends State<RanahShell> {
     return false;
   }
 
+  String _pathForPage(_Page page) => switch (page) {
+    _Page.home => '/',
+    _Page.map => '/peta',
+    _Page.evacuationRoute => '/simulasi-rute',
+    _Page.activity => '/aktivitas',
+    _Page.volcanoReport =>
+      '/gunung/${_selectedVolcano?.id ?? _pendingVolcanoId ?? ''}',
+    _Page.news => '/berita',
+    _Page.story =>
+      '/berita/${Uri.encodeComponent(_selectedStory?.id ?? _pendingStoryId ?? '')}',
+    _Page.contact => '/kontak',
+    _Page.mitigation => '/panduan',
+    _Page.menu => '/menu',
+    _Page.weather => '/cuaca',
+    _Page.notifications => '/info-bmkg',
+    _Page.adminLogin || _Page.adminPreview => '/admin',
+  };
+
+  _Page _pageForPath(String path) {
+    final segments = path.split('/').where((part) => part.isNotEmpty).toList();
+    if (segments.isEmpty) return _Page.home;
+    switch (segments.first) {
+      case 'admin':
+        return _Page.adminLogin;
+      case 'peta':
+        _mapEverOpened = true;
+        return _Page.map;
+      case 'simulasi-rute':
+        _mapEverOpened = true;
+        return _Page.evacuationRoute;
+      case 'aktivitas':
+        return _Page.activity;
+      case 'gunung':
+        final id = segments.length > 1 ? int.tryParse(segments[1]) : null;
+        if (id == null) return _Page.activity;
+        _pendingVolcanoId = id;
+        _reportReturnPage = _Page.activity;
+        return _Page.volcanoReport;
+      case 'berita':
+        if (segments.length == 1) return _Page.news;
+        final rawId = segments.length > 2 && segments[1] == 'id'
+            ? segments[2]
+            : segments[1];
+        final String id;
+        try {
+          id = Uri.decodeComponent(rawId);
+        } on ArgumentError {
+          return _Page.news;
+        } on FormatException {
+          return _Page.news;
+        }
+        if (id.isEmpty) return _Page.news;
+        _pendingStoryId = id;
+        _storyReturnPage = _Page.news;
+        return _Page.story;
+      case 'kontak':
+        return _Page.contact;
+      case 'panduan':
+        return _Page.mitigation;
+      case 'menu':
+        return _Page.menu;
+      case 'cuaca':
+        return _Page.weather;
+      case 'info-bmkg':
+        return _Page.notifications;
+      default:
+        return _Page.home;
+    }
+  }
+
+  void _applyBrowserPath() {
+    setState(() {
+      _homeHeaderSolid = false;
+      _selectedStory = null;
+      _selectedVolcano = null;
+      _pendingStoryId = null;
+      _storyRequest++;
+      _storyError = false;
+      _pendingVolcanoId = null;
+      _page = _pageForPath(readWebPath());
+    });
+    if ((_page == _Page.activity ||
+            _page == _Page.map ||
+            _page == _Page.volcanoReport) &&
+        !_gunungLoaded &&
+        !_gunungLoading) {
+      _loadGunung();
+    }
+    _resolvePendingVolcano();
+    _loadNewsForPage();
+  }
+
+  void _resolvePendingVolcano() {
+    final id = _pendingVolcanoId;
+    if (_page != _Page.volcanoReport || id == null || !_gunungLoaded) return;
+    final volcano = _gunung.where((item) => item.id == id).firstOrNull;
+    if (volcano == null) {
+      setState(() {
+        _pendingVolcanoId = null;
+        _reportReturnPage = _Page.activity;
+        _page = _Page.activity;
+      });
+      replaceWebPath(_pathForPage(_Page.activity));
+      return;
+    }
+    setState(() {
+      _selectedVolcano = volcano;
+      _pendingVolcanoId = null;
+      _reportReturnPage = _Page.activity;
+      _page = _Page.volcanoReport;
+    });
+  }
+
+  Future<void> _resolvePendingStory() async {
+    final id = _pendingStoryId;
+    if (_page != _Page.story || id == null) return;
+    final request = ++_storyRequest;
+    if (_storyError) setState(() => _storyError = false);
+    try {
+      final story = int.tryParse(id) != null
+          ? await _newsRepository.loadDetail(id)
+          : (await _newsRepository.load())
+                .where((item) => item.id == id || item.sourceId == id)
+                .firstOrNull;
+      if (!mounted || request != _storyRequest || _page != _Page.story) return;
+      setState(() {
+        _selectedStory = story;
+        _pendingStoryId = null;
+      });
+      if (story == null) _back(_Page.news);
+    } catch (_) {
+      if (!mounted || request != _storyRequest || _page != _Page.story) return;
+      setState(() => _storyError = true);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _newsRepository = widget.newsRepository ?? NewsRepository();
     _gunungRepository = widget.gunungRepository ?? GunungRepository();
     _notificationRepository = NotificationsRepository();
-    _page = Uri.base.path == '/admin' || Uri.base.path.startsWith('/admin/')
-        ? _Page.adminLogin
-        : _Page.home;
-    _loadNews();
+    _page = _pageForPath(readWebPath());
+    _webHistorySubscription = listenWebHistory(() {
+      if (mounted) _applyBrowserPath();
+    });
+    _loadNewsForPage();
     if (_page == _Page.home) _loadGunung();
+    if (_page == _Page.activity || _page == _Page.volcanoReport) _loadGunung();
     _loadEarthquakeCount();
     _notificationTimer = Timer.periodic(
       const Duration(minutes: 5),
       (_) => _loadEarthquakeCount(),
     );
-    _newsTimer = Timer.periodic(
-      const Duration(minutes: 15),
-      (_) => _loadNews(),
-    );
+    _newsTimer = Timer.periodic(const Duration(minutes: 15), (_) {
+      if (_page == _Page.home) _loadHomeNews();
+      // Keep later pages in place while someone reads them.
+      if (_page == _Page.news && _newsPage == 1 && !_newsLoadingMore) {
+        _loadNews();
+      }
+    });
   }
 
   Future<void> _loadEarthquakeCount() async {
@@ -148,28 +306,94 @@ class _RanahShellState extends State<RanahShell> {
     }
   }
 
-  Future<void> _loadNews() async {
-    if (!_newsLoading) {
+  void _loadNewsForPage() {
+    if (_page == _Page.home && !_homeNewsLoaded) _loadHomeNews();
+    if (_page == _Page.news && !_newsLoaded) _loadNews();
+    if (_page == _Page.story) _resolvePendingStory();
+  }
+
+  Future<void> _loadHomeNews() async {
+    if (_homeNewsLoading) return;
+    setState(() {
+      _homeNewsLoading = true;
+      _homeNewsError = null;
+    });
+    try {
+      final items = await _newsRepository.load(preview: true);
+      if (!mounted) return;
       setState(() {
+        _homeStories = items;
+        _homeNewsLoading = false;
+        _homeNewsLoaded = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _homeNewsLoading = false;
+        _homeNewsError = 'Berita belum dapat dimuat.';
+      });
+    }
+  }
+
+  Future<void> _loadNews({bool more = false}) async {
+    // shortcut: concurrent full reloads are harmless; the request token below
+    // keeps only the newest filter result.
+    if (more && _newsLoadingMore) return;
+    final page = more ? _newsPage + 1 : 1;
+    final request = ++_newsRequest;
+    setState(() {
+      if (more) {
+        _newsLoadingMore = true;
+      } else {
         _newsLoading = true;
         _newsError = null;
-      });
-    }
+      }
+    });
     try {
-      final items = await _newsRepository.load();
-      if (!mounted) return;
+      final result = await _newsRepository.loadPage(_newsQuery, page: page);
+      if (!mounted || request != _newsRequest) return;
       setState(() {
-        _newsStories = items;
+        _newsStories = more
+            ? List.unmodifiable([..._newsStories, ...result.items])
+            : result.items;
+        _newsPage = page;
+        _newsHasMore = result.hasMore;
         _newsLoading = false;
+        _newsLoadingMore = false;
+        _newsLoaded = true;
         _newsError = null;
       });
-    } catch (error) {
-      if (!mounted) return;
+    } catch (_) {
+      if (!mounted || request != _newsRequest) return;
       setState(() {
         _newsLoading = false;
-        _newsError = error.toString();
+        _newsLoadingMore = false;
+        // Keep the pages already shown when only "load more" failed.
+        if (!more) _newsError = 'Berita belum dapat dimuat.';
       });
     }
+  }
+
+  void _onNewsFiltersChanged(NewsQuery query) {
+    if (query == _newsQuery) return;
+    setState(() {
+      _newsQuery = query;
+      _newsLoaded = false;
+      // Old filter results would not match the new filter.
+      _newsStories = const [];
+      _newsHasMore = false;
+      _newsPage = 1;
+      _newsLoading = true;
+      _newsLoadingMore = false;
+      _newsError = null;
+      // Invalidate any in-flight response for the previous filters.
+      _newsRequest++;
+    });
+    // Coalesce typing; chips and dates also land here.
+    _newsDebounce?.cancel();
+    _newsDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted && _page == _Page.news) _loadNews();
+    });
   }
 
   Future<void> _loadGunung() async {
@@ -187,11 +411,12 @@ class _RanahShellState extends State<RanahShell> {
         _gunungLoaded = true;
         _gunungError = null;
       });
-    } catch (error) {
+      _resolvePendingVolcano();
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _gunungLoading = false;
-        _gunungError = error.toString();
+        _gunungError = 'Daftar gunung belum dapat dimuat.';
       });
     }
   }
@@ -199,7 +424,9 @@ class _RanahShellState extends State<RanahShell> {
   @override
   void dispose() {
     _newsTimer?.cancel();
+    _newsDebounce?.cancel();
     _notificationTimer?.cancel();
+    _webHistorySubscription?.cancel();
     _newsRepository.close();
     if (_gunungRepository case final GunungRepository repository) {
       repository.close();
@@ -212,7 +439,19 @@ class _RanahShellState extends State<RanahShell> {
       _voiceHistory.add(_page);
       _homeHeaderSolid = false;
     }
+    if (next != _Page.story) _pendingStoryId = null;
+    if (next != _Page.volcanoReport) _pendingVolcanoId = null;
     _page = next;
+  }
+
+  void _back(_Page page) {
+    setState(() {
+      _homeHeaderSolid = false;
+      if (_page == _Page.story && page != _Page.story) _storyRequest++;
+      _page = page;
+    });
+    replaceWebPath(_pathForPage(page));
+    _loadNewsForPage();
   }
 
   void _voiceGoBack() {
@@ -222,8 +461,11 @@ class _RanahShellState extends State<RanahShell> {
           ? _Page.home
           : _voiceHistory.removeLast();
       if (_page != page) _homeHeaderSolid = false;
+      if (_page == _Page.story && page != _Page.story) _storyRequest++;
       _page = page;
     });
+    replaceWebPath(_pathForPage(_page));
+    _loadNewsForPage();
   }
 
   void _navigate(_Page page) {
@@ -231,22 +473,31 @@ class _RanahShellState extends State<RanahShell> {
       if (page == _Page.map) _mapEverOpened = true;
       _setPage(page);
     });
+    pushWebPath(_pathForPage(page));
+    _loadNewsForPage();
   }
 
   void _openVolcanoReport(GunungRecord volcano, _Page returnPage) {
     setState(() {
       _selectedVolcano = volcano;
+      _pendingVolcanoId = null;
       _reportReturnPage = returnPage;
       _setPage(_Page.volcanoReport);
     });
+    pushWebPath(_pathForPage(_Page.volcanoReport));
   }
 
   void _openStory(HomeStory story, _Page returnPage) {
     setState(() {
-      _selectedStory = story;
+      _storyRequest++;
+      _storyError = false;
+      _selectedStory = story.content.isEmpty ? null : story;
+      _pendingStoryId = _selectedStory == null ? story.id : null;
       _storyReturnPage = returnPage;
       _setPage(_Page.story);
     });
+    pushWebPath(_pathForPage(_Page.story));
+    _resolvePendingStory();
   }
 
   void _openMitigationGuide() {
@@ -254,6 +505,7 @@ class _RanahShellState extends State<RanahShell> {
       _mitigationReturnPage = _page;
       _setPage(_Page.mitigation);
     });
+    pushWebPath(_pathForPage(_Page.mitigation));
   }
 
   bool _openWeatherTab = false;
@@ -267,6 +519,7 @@ class _RanahShellState extends State<RanahShell> {
       _openWeatherTab = weather;
       _setPage(_Page.notifications);
     });
+    pushWebPath(_pathForPage(_Page.notifications));
   }
 
   void _openActivity(_Page returnPage) {
@@ -275,6 +528,7 @@ class _RanahShellState extends State<RanahShell> {
       _activityReturnPage = returnPage;
       _setPage(_Page.activity);
     });
+    pushWebPath(_pathForPage(_Page.activity));
   }
 
   void _openContacts() {
@@ -282,6 +536,7 @@ class _RanahShellState extends State<RanahShell> {
       _contactsReturnPage = _page;
       _setPage(_Page.contact);
     });
+    pushWebPath(_pathForPage(_Page.contact));
   }
 
   void _onMapAreaChanged(BrowserAdministrativeArea? area) {
@@ -360,19 +615,19 @@ class _RanahShellState extends State<RanahShell> {
     if (_page == _Page.adminLogin) {
       return RanahPageReveal(
         child: AdminLoginPage(
-          onBack: () => _navigate(_Page.home),
+          onBack: () => _back(_Page.home),
           onPreview: () => _navigate(_Page.adminPreview),
         ),
       );
     }
     if (_page == _Page.adminPreview) {
       return RanahPageReveal(
-        child: AdminPanelPage(onExit: () => _navigate(_Page.adminLogin)),
+        child: AdminPanelPage(onExit: () => _back(_Page.adminLogin)),
       );
     }
     if (_page == _Page.weather) {
       return WeatherPage(
-        onBack: () => _navigate(_Page.home),
+        onBack: () => _back(_Page.home),
         repository: _notificationRepository,
       );
     }
@@ -508,7 +763,12 @@ class _RanahShellState extends State<RanahShell> {
     stories: _newsStories,
     isLoading: _newsLoading,
     error: _newsError,
-    onRetry: _loadNews,
+    onRetry: () => _loadNews(),
+    filters: _newsQuery,
+    hasMore: _newsHasMore,
+    isLoadingMore: _newsLoadingMore,
+    onFiltersChanged: _onNewsFiltersChanged,
+    onLoadMore: () => _loadNews(more: true),
     onStoryTap: (story) => _openStory(story, _Page.news),
   );
 
@@ -531,22 +791,22 @@ class _RanahShellState extends State<RanahShell> {
                 : RanahHeader.wideHeight) +
             MediaQuery.paddingOf(context).top +
             8,
-        stories: _newsStories,
-        isLoading: _newsLoading,
-        error: _newsError,
-        onRetry: _loadNews,
+        stories: _homeStories,
+        isLoading: _homeNewsLoading,
+        error: _homeNewsError,
+        onRetry: _loadHomeNews,
         onStoryTap: (story) => _openStory(story, _Page.home),
       );
     }
     if (_page == _Page.evacuationRoute) {
       return EvacuationRoutePage(
-        onBack: () => _navigate(_routeReturnPage),
+        onBack: () => _back(_routeReturnPage),
         currentLocation: _mapLocation,
       );
     }
     if (_page == _Page.activity) {
       return VolcanicActivityPage(
-        onBack: () => _navigate(_activityReturnPage),
+        onBack: () => _back(_activityReturnPage),
         gunung: _gunung,
         isLoading: _gunungLoading,
         error: _gunungError,
@@ -556,24 +816,48 @@ class _RanahShellState extends State<RanahShell> {
       );
     }
     if (_page == _Page.volcanoReport) {
+      final volcano = _selectedVolcano;
+      final gunungId = volcano?.id ?? _pendingVolcanoId;
+      if (gunungId == null) {
+        return const Center(child: CircularProgressIndicator());
+      }
       return VolcanoReportPage(
-        gunungId: _selectedVolcano!.id,
-        namaGunung: _selectedVolcano!.nama,
+        gunungId: gunungId,
+        namaGunung: volcano?.nama,
         repository: _gunungRepository,
         tilesEnabled: widget.volcanoMapTilesEnabled,
-        onBack: () => _navigate(_reportReturnPage),
+        onBack: () => _back(_reportReturnPage),
       );
     }
-    if (_page == _Page.story && _selectedStory != null) {
+    if (_page == _Page.story) {
+      if (_selectedStory == null) {
+        if (_storyError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Berita belum dapat dimuat.'),
+                TextButton(
+                  onPressed: _resolvePendingStory,
+                  child: const Text('Coba lagi'),
+                ),
+                TextButton(
+                  onPressed: () => _back(_Page.news),
+                  child: const Text('Kembali ke berita'),
+                ),
+              ],
+            ),
+          );
+        }
+        return const Center(child: CircularProgressIndicator());
+      }
       return NewsDetailPage(
         story: _selectedStory!,
-        onBack: () => _navigate(_storyReturnPage),
+        onBack: () => _back(_storyReturnPage),
       );
     }
     if (_page == _Page.mitigation) {
-      return MitigationGuidePage(
-        onBack: () => _navigate(_mitigationReturnPage),
-      );
+      return MitigationGuidePage(onBack: () => _back(_mitigationReturnPage));
     }
     if (_page == _Page.menu) {
       return MenuPage(
@@ -587,15 +871,13 @@ class _RanahShellState extends State<RanahShell> {
     if (_page == _Page.notifications) {
       return NotificationsPage(
         initialWeather: _openWeatherTab,
-        onBack: () => _navigate(_notificationsReturnPage),
+        onBack: () => _back(_notificationsReturnPage),
       );
     }
     if (_page == _Page.contact) {
-      return EmergencyContactsPage(
-        onBack: () => _navigate(_contactsReturnPage),
-      );
+      return EmergencyContactsPage(onBack: () => _back(_contactsReturnPage));
     }
-    return _PlaceholderPage(page: _page, onBack: () => _navigate(_Page.home));
+    return _PlaceholderPage(page: _page, onBack: () => _back(_Page.home));
   }
 }
 

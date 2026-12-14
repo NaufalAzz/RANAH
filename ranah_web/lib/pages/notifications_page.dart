@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 
@@ -31,7 +33,8 @@ class NotificationsPage extends StatefulWidget {
   State<NotificationsPage> createState() => _NotificationsPageState();
 }
 
-class _NotificationsPageState extends State<NotificationsPage> {
+class _NotificationsPageState extends State<NotificationsPage>
+    with WidgetsBindingObserver {
   late final BmkgNotificationRepository _repository;
   BmkgForecastRepository? _forecastRepository;
   BmkgNotificationFeed? _feed;
@@ -49,10 +52,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
   String? _weatherLocationError;
   int _feedRequestId = 0;
   int _forecastRequestId = 0;
+  Timer? _expiryTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final repository = widget.repository ?? NotificationsRepository();
     _repository = repository;
     _forecastRepository = widget.forecastRepository;
@@ -72,6 +77,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     try {
       final feed = await _repository.load(page: page, kind: _kindForCategory());
       if (mounted && requestId == _feedRequestId) setState(() => _feed = feed);
+      if (mounted && requestId == _feedRequestId) _scheduleExpiryCheck();
     } catch (error) {
       if (mounted && requestId == _feedRequestId) {
         setState(() => _error = error);
@@ -89,13 +95,53 @@ class _NotificationsPageState extends State<NotificationsPage> {
     _ => null,
   };
 
+  @override
+  void dispose() {
+    _expiryTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      setState(() {});
+      _scheduleExpiryCheck();
+    }
+  }
+
+  /// Rebuild when the nearest active warning ends so "Aktif" cannot outlive it.
+  void _scheduleExpiryCheck() {
+    _expiryTimer?.cancel();
+    final now = DateTime.now();
+    DateTime? next;
+    for (final item in _feed?.items ?? const <BmkgNotification>[]) {
+      final expires = item.expiresAt;
+      if (item.kind != 'peringatan' ||
+          expires == null ||
+          !expires.isAfter(now)) {
+        continue;
+      }
+      if (next == null || expires.isBefore(next)) next = expires;
+    }
+    if (next == null) return;
+    _expiryTimer = Timer(next.difference(now) + const Duration(seconds: 1), () {
+      if (!mounted) return;
+      setState(() {});
+      _scheduleExpiryCheck();
+    });
+  }
+
+  bool _isExpired(BmkgNotification item) =>
+      item.expiresAt != null && !item.expiresAt!.isAfter(DateTime.now());
+
   void _selectCategory(String category) {
     if (_category == category) return;
     setState(() => _category = category);
     if (category != 'Cuaca') {
       _load(page: 1);
     } else if (!_weatherAreasLoading && _weatherAreas.isNotEmpty) {
-      _resolveCurrentWeather();
+      _openWeather();
     }
   }
 
@@ -116,11 +162,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
         _weatherAreas = areas;
         _selectedWeatherArea = selected.isEmpty ? null : selected.first;
       });
-      if (_category == 'Cuaca' && areas.isNotEmpty) _resolveCurrentWeather();
+      if (_category == 'Cuaca' && areas.isNotEmpty) _openWeather();
     } catch (error) {
       if (mounted) setState(() => _weatherAreaError = error);
     } finally {
       if (mounted) setState(() => _weatherAreasLoading = false);
+    }
+  }
+
+  Future<void> _openWeather() async {
+    final saved = await readSelectedWeatherArea();
+    if (!mounted || _category != 'Cuaca' || _weatherLocationLoading) return;
+    final selected = _weatherAreas
+        .where((area) => area.adm4 == saved)
+        .firstOrNull;
+    if (selected != null) {
+      setState(() => _selectedWeatherArea = selected);
+      await _loadWeatherForecast(selected);
+    } else {
+      await _resolveCurrentWeather();
     }
   }
 
@@ -129,8 +189,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
     setState(() {
       _weatherLocationLoading = true;
       _weatherLocationError = null;
-      _selectedWeatherArea = null;
-      _forecast = null;
     });
     try {
       final fix = await widget.locationReader();
@@ -173,12 +231,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Future<void> _selectWeatherArea(BmkgWeatherArea? area) async {
+    if (area == null) return;
     setState(() {
       _selectedWeatherArea = area;
       _forecast = null;
       _forecastError = null;
+      _weatherLocationError = null;
     });
-    if (area != null) await _loadWeatherForecast(area);
+    final forecast = _loadWeatherForecast(area);
+    await saveSelectedWeatherArea(area.adm4);
+    await forecast;
   }
 
   Future<void> _loadWeatherForecast(BmkgWeatherArea area) async {
@@ -236,9 +298,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
           .where(
             (item) => switch (_category) {
               'Gempa' => item.kind == 'kejadian',
-              'Peringatan' => item.kind == 'peringatan',
+              'Peringatan' => item.kind == 'peringatan' && !_isExpired(item),
               'Cuaca' => false,
-              _ => true,
+              _ => item.kind != 'peringatan' || !_isExpired(item),
             },
           )
           .toList(growable: false);
@@ -247,7 +309,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
         title: _NotificationsBanner(
           maxContentWidth: width,
           onRefresh: _category == 'Cuaca'
-              ? (_weatherLocationLoading ? null : _resolveCurrentWeather)
+              ? (_weatherLocationLoading ||
+                        _weatherAreasLoading ||
+                        _weatherAreas.isEmpty
+                    ? null
+                    : _openWeather)
               : (_loading ? null : () => _load(page: feed?.currentPage ?? 1)),
         ),
         content: Column(
@@ -265,22 +331,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 child: RanahBackButton(onPressed: widget.onBack),
               ),
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                horizontal,
-                RanahSpacing.md,
-                horizontal,
-                0,
-              ),
-              child: Text(
-                'Notifikasi BMKG · Sumatera Barat',
-                style: TextStyle(
-                  color: context.ranah.textPrimary,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
             if (feed != null)
               Padding(
                 padding: EdgeInsets.fromLTRB(
@@ -293,7 +343,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   earthquakes: feed.items
                       .where((item) => item.kind == 'kejadian')
                       .length,
-                  warnings: feed.items.where((item) => item.isWarning).length,
+                  warnings: feed.items
+                      .where((item) => item.isWarning && !_isExpired(item))
+                      .length,
                   updatedLabel: 'Data BMKG yang tampil pada halaman ini',
                 ),
               ),
@@ -362,9 +414,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   horizontal,
                   0,
                 ),
-                child: _FeedError(
-                  onRetry: () => _load(page: 1),
-                ),
+                child: _FeedError(onRetry: () => _load(page: 1)),
               )
             else ...[
               if (_error != null && _category != 'Cuaca')
@@ -375,9 +425,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     horizontal,
                     0,
                   ),
-                  child: const _FeedMessage(
+                  child: _FeedMessage(
                     text: 'Pembaruan gagal. Menampilkan hasil permintaan terakhir yang berhasil.',
-                    color: Color(0xFFFFE0A6),
+                    color: context.ranah.warningText,
                   ),
                 ),
               if (_loading && _category != 'Cuaca')
@@ -403,6 +453,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     forecastError: _forecastError,
                     locationLoading: _weatherLocationLoading,
                     locationError: _weatherLocationError,
+                    onAreaChanged: _selectWeatherArea,
                     onRetryLocation: _resolveCurrentWeather,
                     onRetryAreas: _loadWeatherAreas,
                     onRetryForecast: _selectedWeatherArea == null
@@ -431,7 +482,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   child: _FeedMessage(
                     text:
                         '${feed.total} informasi · halaman ${feed.currentPage} dari ${feed.lastPage}',
-                    color: const Color(0xFFD7E0EA),
+                    color: context.ranah.textSecondary,
                   ),
                 ),
                 for (var index = 0; index < visibleItems.length; index++)
@@ -529,22 +580,13 @@ class _NotificationsBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Siaga bencana',
-                    maxLines: 1,
-                    style: RanahPageHeaderStyle.kicker.copyWith(
-                      color: tokens.accent,
-                    ),
-                  ),
-                  Text(
-                    'Notifikasi',
-                    maxLines: 1,
+                    'Info BMKG · Sumatera Barat',
                     style: RanahPageHeaderStyle.title.copyWith(
                       color: tokens.textPrimary,
                     ),
                   ),
                   Text(
-                    'Peringatan dan informasi terkini',
-                    maxLines: 1,
+                    'Gempa dan peringatan cuaca terkini',
                     style: RanahPageHeaderStyle.subtitle.copyWith(
                       color: tokens.textSecondary,
                     ),
@@ -554,7 +596,7 @@ class _NotificationsBanner extends StatelessWidget {
             ),
             IconButton(
               onPressed: onRefresh,
-              tooltip: 'Muat ulang notifikasi',
+              tooltip: 'Muat ulang info BMKG',
               color: tokens.textPrimary,
               constraints: const BoxConstraints.tightFor(width: 48, height: 48),
               padding: EdgeInsets.zero,
@@ -627,9 +669,7 @@ class _NotificationCard extends StatelessWidget {
                     runSpacing: RanahSpacing.xs,
                     children: [
                       Text(
-                        danger
-                            ? 'Peringatan aktif'
-                            : notification.category,
+                        danger ? 'Peringatan aktif' : notification.category,
                         style: TextStyle(
                           color: accent,
                           fontSize: 12,
@@ -644,10 +684,7 @@ class _NotificationCard extends StatelessWidget {
                                   : notification.eventAt == null
                                   ? 'Terbit'
                                   : 'Kejadian'} ${_formatTime(itemTime)}',
-                        style: TextStyle(
-                          color: tokens.textMuted,
-                          fontSize: 12,
-                        ),
+                        style: TextStyle(color: tokens.textMuted, fontSize: 12),
                       ),
                     ],
                   ),
@@ -760,7 +797,7 @@ class _SourceStatusPanel extends StatelessWidget {
 
 String _statusSummary(BmkgSyncState? state) {
   if (state == null || state.status == 'belum_diperiksa') {
-    return 'belum pernah diperiksa oleh server.';
+    return 'belum pernah diperiksa.';
   }
   if (state.status == 'wilayah_belum_dikonfigurasi') {
     return 'belum tersedia karena kode ADM4 terverifikasi belum dikonfigurasi.';
@@ -792,6 +829,7 @@ class _WeatherForecastPanel extends StatelessWidget {
     required this.forecastError,
     required this.locationLoading,
     required this.locationError,
+    required this.onAreaChanged,
     required this.onRetryLocation,
     required this.onRetryAreas,
     required this.onRetryForecast,
@@ -806,6 +844,7 @@ class _WeatherForecastPanel extends StatelessWidget {
   final Object? forecastError;
   final bool locationLoading;
   final String? locationError;
+  final ValueChanged<BmkgWeatherArea?> onAreaChanged;
   final VoidCallback onRetryLocation;
   final VoidCallback onRetryAreas;
   final VoidCallback? onRetryForecast;
@@ -814,6 +853,13 @@ class _WeatherForecastPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.ranah;
     final forecastData = forecast;
+    final now = DateTime.now();
+    final intervals =
+        forecastData?.intervals
+            .where((item) => item.utcTime.isAfter(now))
+            .take(8)
+            .toList() ??
+        const [];
     return Material(
       color: Colors.transparent,
       child: Container(
@@ -858,25 +904,46 @@ class _WeatherForecastPanel extends StatelessWidget {
                 text: 'Prakiraan belum tersedia. Server belum memiliki wilayah BMKG terverifikasi.',
                 color: tokens.warningText,
               )
-            else if (locationError != null)
-              _InlineRetry(message: locationError!, onPressed: onRetryLocation)
-            else if (selectedArea == null)
-              _FeedMessage(
-                text: 'Mencari prakiraan untuk lokasi Anda…',
-                color: tokens.textSecondary,
+            else ...[
+              DropdownButton<BmkgWeatherArea>(
+                isExpanded: true,
+                value: areas.contains(selectedArea) ? selectedArea : null,
+                hint: const Text('Pilih wilayah prakiraan'),
+                items: [
+                  for (final area in areas)
+                    DropdownMenuItem(
+                      value: area,
+                      child: Text(
+                        '${area.village}, ${area.district}, ${area.city}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: onAreaChanged,
               ),
+              if (locationError != null)
+                _InlineRetry(
+                  message: locationError!,
+                  onPressed: onRetryLocation,
+                )
+              else
+                TextButton(
+                  onPressed: onRetryLocation,
+                  child: const Text('Gunakan lokasi saya'),
+                ),
+            ],
             if (selectedArea != null) ...[
               const SizedBox(height: 12),
               if (forecastLoading)
                 const Center(child: LoadingSkeleton())
               else if (forecastError != null)
                 _InlineRetry(
-                  message: 'Prakiraan belum dapat dimuat dari cache server.',
+                  message: 'Prakiraan belum dapat dimuat. Coba lagi.',
                   onPressed: onRetryForecast,
                 )
               else if (forecastData == null)
                 _FeedMessage(
-                  text: 'Prakiraan belum tersedia. Data akan tampil setelah sinkronisasi server berhasil.',
+                  text: 'Prakiraan belum tersedia. Coba muat ulang beberapa saat lagi.',
                   color: tokens.textSecondary,
                 )
               else if (forecastData.status == 'belum_tersedia')
@@ -890,21 +957,18 @@ class _WeatherForecastPanel extends StatelessWidget {
                     text: 'Data prakiraan terakhir sudah lama. Periksa waktu pembaruan sebelum menggunakannya.',
                     color: tokens.warningText,
                   ),
-                if (forecastData.intervals.isEmpty)
+                if (intervals.isEmpty)
                   _FeedMessage(
                     text: 'Tidak ada waktu prakiraan mendatang pada data tersimpan.',
                     color: tokens.textSecondary,
                   )
                 else ...[
-                  for (final interval in forecastData.intervals.take(8))
+                  for (final interval in intervals)
                     _WeatherIntervalCard(interval: interval),
                   if (forecastData.analysisAt != null)
                     Text(
                       'Data dibuat ${_formatTime(forecastData.analysisAt!)} · Sumber: BMKG',
-                      style: TextStyle(
-                        color: tokens.textMuted,
-                        fontSize: 11,
-                      ),
+                      style: TextStyle(color: tokens.textMuted, fontSize: 11),
                     ),
                 ],
               ],
@@ -964,10 +1028,7 @@ class _WeatherIntervalCard extends StatelessWidget {
                 if (facts.isNotEmpty)
                   Text(
                     facts.join(' · '),
-                    style: TextStyle(
-                      color: tokens.textMuted,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 12),
                   ),
               ],
             ),
@@ -1032,7 +1093,7 @@ class _FeedError extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Notifikasi BMKG belum dapat dimuat.',
+            'Info BMKG belum dapat dimuat.',
             style: TextStyle(
               color: tokens.textPrimary,
               fontWeight: FontWeight.w600,

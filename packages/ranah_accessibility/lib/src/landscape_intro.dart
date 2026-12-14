@@ -146,8 +146,6 @@ class LandscapeIntro extends StatelessWidget {
               Text(
                 'Satu layar untuk\nkesiapsiagaan bencana.',
                 style: TextStyle(
-                  fontFamily: 'Newsreader',
-                  package: 'ranah_accessibility',
                   color: ink,
                   fontSize: narrow ? 44 : 78,
                   height: 1.08,

@@ -39,7 +39,7 @@
 
 ## 2. Typography & Scale
 
-- **Font:** `Roboto` (already bundled locally in `ranah_web` and system default on Android)
+- **Font:** `Plus Jakarta Sans` across Web and Android, bundled in `packages/ranah_accessibility/assets/fonts/`.
 - **Weights:** `w400` body, `w500` UI labels/subtitles, `w600` headings & titles (no `w800`/`w900` shouty headers)
 - **Scale:** Display/Page title `24–28px`, Section title `18–20px`, Body `14–16px`, Meta `12–13px`
 - **Accessibility:** Supports dynamic text scaling, `tabular-nums` for coordinates/timestamps/magnitudes, minimum `48×48` interactive tap targets.

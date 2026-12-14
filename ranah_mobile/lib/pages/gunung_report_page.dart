@@ -160,13 +160,22 @@ class _GunungReportPageState extends State<GunungReportPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
         children: [
-          const _ReportHeading(),
+          _ReportHeading(
+            nama: _text(gunung['nama'], widget.namaGunung ?? 'Gunung api'),
+          ),
           const SizedBox(height: 10),
           GunungFreshnessNotice(
             isFromCache: _isFromCache,
             lastCheckedAt: _lastCheckedAt,
             sourceRetrievedAt: gunungTime(_data),
             hasError: _syncError != null,
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: _StatusBadge(
+              status: _text(gunung['status_aktivitas'], 'Belum diverifikasi'),
+            ),
           ),
           const SizedBox(height: 10),
           VolcanoInteractiveMap(
@@ -177,10 +186,6 @@ class _GunungReportPageState extends State<GunungReportPage> {
           ),
           OfficialKrbMapButton(
             name: gunung['nama']?.toString() ?? 'Gunung api',
-          ),
-          const SizedBox(height: 10),
-          _StatusBadge(
-            status: _text(gunung['status_aktivitas'], 'Belum diverifikasi'),
           ),
           const SizedBox(height: 12),
           if (laporan == null)
@@ -260,7 +265,7 @@ class _GunungReportPageState extends State<GunungReportPage> {
                   _publicationDate(reportData['waktu_publikasi']),
                 ),
                 (
-                  'Data diambil server',
+                  'Data diambil',
                   _text(
                     reportData['waktu_pengambilan'] ??
                         gunung['waktu_pengambilan'],
@@ -283,7 +288,7 @@ class _GunungReportPageState extends State<GunungReportPage> {
           _EstimatedZone(radius: gunung['radius_perkiraan_km']),
           const SizedBox(height: 12),
           Text(
-            'Data ditampilkan sesuai respons API RANAH. Status dan rekomendasi '
+            'Data ditampilkan sesuai data server RANAH. Status dan rekomendasi '
             'perlu merujuk sumber resmi. Zona perkiraan bukan batas KRB resmi. '
             'RANAH bukan pengganti arahan PVMBG dan BPBD.',
             style: TextStyle(
@@ -426,14 +431,16 @@ class _GunungReportPageState extends State<GunungReportPage> {
 }
 
 class _ReportHeading extends StatelessWidget {
-  const _ReportHeading();
+  const _ReportHeading({required this.nama});
+
+  final String nama;
 
   @override
   Widget build(BuildContext context) => AppPageBanner(
     icon: Icons.landscape_outlined,
-    eyebrow: 'INFORMASI RANAH',
-    title: 'Aktivitas Gunung Api',
-    subtitle: 'Laporan dan informasi yang tersedia',
+    eyebrow: 'AKTIVITAS GUNUNG API',
+    title: nama,
+    subtitle: 'Status, laporan, dan rekomendasi tercatat',
     minHeight: 0,
     padding: const EdgeInsets.symmetric(
       horizontal: AppSpacing.md,
@@ -500,7 +507,7 @@ class _ReportCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Laporan Gunung Api',
+            'Laporan terbaru',
             style: TextStyle(
               color: tokens.accent,
               fontSize: 13,

@@ -15,7 +15,7 @@ import 'mobile_map_api.dart';
 class ApiService
     implements
         GunungApi,
-        NewsApi,
+        NewsPageApi,
         NotificationApi,
         WeatherForecastApi,
         ComplaintApi,
@@ -226,7 +226,7 @@ class ApiService
   /// Mengambil detail gunung dan laporan pengamatannya.
   @override
   Future<Map<String, dynamic>> getDetailGunung(int id) async {
-    final response = await _get(_endpoint('gunung/$id'));
+    final response = await _get(_endpoint('gunung/$id?laporan=ringkas'));
 
     dynamic hasil;
 
@@ -260,8 +260,51 @@ class ApiService
   }
 
   @override
-  Future<List<dynamic>> getBerita() async {
-    final response = await _get(_endpoint('berita'));
+  Future<List<dynamic>> getBerita() => _getBeritaList('berita');
+
+  @override
+  Future<List<dynamic>> getBeritaPreview() =>
+      _getBeritaList('berita?edisi=terbaru&per_page=3');
+
+  @override
+  Future<NewsApiPage> getBeritaPage({
+    required String edition,
+    String query = '',
+    String category = '',
+    String region = '',
+    DateTime? start,
+    DateTime? end,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    String day(DateTime value) =>
+        '${value.year.toString().padLeft(4, '0')}-'
+        '${value.month.toString().padLeft(2, '0')}-'
+        '${value.day.toString().padLeft(2, '0')}';
+    final params = <String, String>{
+      'edisi': edition,
+      'per_page': '$perPage',
+      'page': '$page',
+      if (query.trim().isNotEmpty) 'q': query.trim(),
+      if (category.isNotEmpty) 'kategori': category,
+      if (region.trim().isNotEmpty) 'wilayah': region.trim(),
+      if (start != null) 'mulai': day(start),
+      if (end != null) 'selesai': day(end),
+    };
+    final path = Uri(path: 'berita', queryParameters: params).toString();
+    final result = await _getMap(path);
+    if (result['success'] != true || result['data'] is! List) {
+      throw const FormatException('Format daftar berita tidak sesuai.');
+    }
+    final meta = result['meta'];
+    return NewsApiPage(
+      items: result['data'] as List<dynamic>,
+      hasMore: meta is Map && meta['has_more'] == true,
+    );
+  }
+
+  Future<List<dynamic>> _getBeritaList(String path) async {
+    final response = await _get(_endpoint(path));
     if (response.statusCode != 200) {
       throw Exception('Gagal mengambil daftar berita: ${response.statusCode}');
     }
@@ -284,20 +327,26 @@ class ApiService
   }
 
   @override
+  Future<Map<String, dynamic>?> getBeritaDetail(String id) async {
+    final response = await _get(_endpoint('berita/${Uri.encodeComponent(id)}'));
+    if (response.statusCode == 404) return null;
+    final result = _decodeMapResponse(
+      response,
+      'Detail berita belum dapat dimuat',
+    );
+    final data = result['data'];
+    if (result['success'] != true ||
+        data is! Map<String, dynamic> ||
+        data['id']?.toString() != id) {
+      throw const FormatException('Identitas detail berita tidak sesuai.');
+    }
+    return data;
+  }
+
+  @override
   Future<NotificationApiFeed> getNotifications() async {
-    final response = await _get(_endpoint('notifikasi?per_page=100'));
-    if (response.statusCode != 200) {
-      throw Exception('Gagal mengambil notifikasi: ${response.statusCode}');
-    }
-    dynamic result;
-    try {
-      result = jsonDecode(response.body);
-    } on FormatException {
-      throw Exception('Respons API notifikasi tidak valid.');
-    }
-    if (result is! Map<String, dynamic> ||
-        result['success'] != true ||
-        result['data'] is! List) {
+    final result = await _getMap('notifikasi?per_page=100');
+    if (result['success'] != true || result['data'] is! List) {
       throw Exception('Format API notifikasi tidak sesuai.');
     }
     final meta = result['meta'];
@@ -306,9 +355,58 @@ class ApiService
             meta['waktu_pembaruan_terakhir_bmkg']?.toString() ?? '',
           )
         : null;
+    final sourceStatuses = <String, NotificationSourceState>{};
+    if (meta is Map<String, dynamic> && meta['status_sumber'] is Map) {
+      for (final entry in (meta['status_sumber'] as Map).entries) {
+        final value = entry.value;
+        if (value is! Map) continue;
+        sourceStatuses[entry.key.toString()] = NotificationSourceState(
+          status: value['status']?.toString() ?? 'belum_diperiksa',
+          lastSuccessAt: DateTime.tryParse(
+            value['last_success_at']?.toString() ?? '',
+          ),
+        );
+      }
+    }
+    final items = result['data'] as List<dynamic>;
+    if (meta is Map && meta['last_page'] is int && meta['last_page'] > 1) {
+      // A full page of recent quakes must not hide active weather alerts.
+      final warnings = <dynamic>[];
+      var page = 1;
+      while (true) {
+        final result = await _getMap(
+          'notifikasi?jenis_konten=peringatan&per_page=100&page=$page',
+        );
+        final data = result['data'];
+        final pageMeta = result['meta'];
+        if (result['success'] != true ||
+            data is! List ||
+            pageMeta is! Map ||
+            pageMeta['last_page'] is! int ||
+            pageMeta['current_page'] != page) {
+          throw const FormatException('Halaman peringatan BMKG tidak valid.');
+        }
+        warnings.addAll(data);
+        if (page >= (pageMeta['last_page'] as int)) break;
+        page++;
+      }
+      items.removeWhere(
+        (item) => item is Map && item['jenis_konten'] == 'peringatan',
+      );
+      final seen = <Object>{};
+      items.addAll(
+        warnings.where(
+          (item) =>
+              item is! Map ||
+              item['id'] == null ||
+              seen.add(item['id'] as Object),
+        ),
+      );
+    }
     return NotificationApiFeed(
-      items: result['data'] as List<dynamic>,
+      items: items,
       sourceUpdatedAt: sourceUpdatedAt,
+      sourceStatuses: sourceStatuses,
     );
   }
 
@@ -328,7 +426,8 @@ class ApiService
   @override
   Future<ComplaintSubmissionReceipt> submitComplaint({
     required String reporterName,
-    required String phoneNumber,
+    String? phoneNumber,
+    String? reporterEmail,
     required String category,
     required String location,
     required String description,
@@ -337,7 +436,8 @@ class ApiService
   }) async {
     final response = await _postComplaint(_endpoint('pengaduan'), {
       'nama_pelapor': reporterName,
-      'nomor_telepon': phoneNumber,
+      'nomor_telepon': ?phoneNumber,
+      'email_pelapor': ?reporterEmail,
       'kategori': category,
       'lokasi_kejadian': location,
       'deskripsi': description,
@@ -346,6 +446,7 @@ class ApiService
         jsonEncode([
           reporterName,
           phoneNumber,
+          reporterEmail,
           category,
           location,
           description,
@@ -378,8 +479,13 @@ class ApiService
       );
     }
     if (response.statusCode == 429) {
+      throw ComplaintApiException(
+        ComplaintValidation.rateLimitMessage(response.headers['retry-after']),
+      );
+    }
+    if (response.statusCode == 503) {
       throw const ComplaintApiException(
-        'Pengiriman terlalu sering. Tunggu sebentar lalu coba lagi.',
+        'Pengaduan aplikasi sedang tidak tersedia. Isian tetap di formulir.',
       );
     }
     if (response.statusCode != 201) {

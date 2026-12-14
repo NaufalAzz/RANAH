@@ -30,7 +30,7 @@ class _GunungApiPageState extends State<GunungApiPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Uji API RANAH'),
+        title: const Text('Uji Data Gunung'),
         actions: [
           IconButton(
             onPressed: _muatUlang,
@@ -53,15 +53,25 @@ class _GunungApiPageState extends State<GunungApiPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.cloud_off, size: 48, color: Colors.redAccent),
+                    const Icon(
+                      Icons.cloud_off,
+                      size: 48,
+                      color: Colors.redAccent,
+                    ),
                     const SizedBox(height: 16),
                     const Text(
-                      'Gagal mengambil data API',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      'Gagal mengambil data gunung',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 8),
-                    Text('${snapshot.error}', textAlign: TextAlign.center),
+                    const Text(
+                      'Periksa koneksi lalu coba lagi.',
+                      textAlign: TextAlign.center,
+                    ),
                     const SizedBox(height: 16),
                     FilledButton.icon(
                       onPressed: _muatUlang,
@@ -97,12 +107,16 @@ class _GunungApiPageState extends State<GunungApiPage> {
                 final status = gunung['status_aktivitas'] ?? 'Belum tersedia';
 
                 return Card(
-                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
                   child: ListTile(
                     contentPadding: const EdgeInsets.all(12),
                     leading: CircleAvatar(
-                      backgroundColor:
-                          Theme.of(context).colorScheme.primaryContainer,
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer,
                       child: const Icon(Icons.landscape),
                     ),
                     title: Text(
@@ -111,7 +125,9 @@ class _GunungApiPageState extends State<GunungApiPage> {
                     ),
                     subtitle: Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: Text('$kabupaten, $provinsi\nStatus data: $status'),
+                      child: Text(
+                        '$kabupaten, $provinsi\nStatus data: $status',
+                      ),
                     ),
                     isThreeLine: true,
                   ),

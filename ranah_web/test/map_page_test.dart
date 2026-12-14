@@ -369,7 +369,9 @@ void main() {
       final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
       expect(map.options.initialCenter, const LatLng(-0.91, 100.46));
       final polygons = map.children.whereType<PolygonLayer>().single;
-      final markers = tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers;
+      final markers = tester
+          .widget<MarkerLayer>(find.byType(MarkerLayer))
+          .markers;
       expect(polygons.polygons, isEmpty);
       expect(markers, hasLength(70));
       expect(
@@ -1387,7 +1389,7 @@ void main() {
       await _tapLocationButton(tester);
       expect(find.text('Analisis belum dapat dimuat.'), findsOneWidget);
       expect(
-        find.textContaining('Server API merespons HTTP 503.'),
+        find.textContaining('Analisis potensi bencana belum dapat dimuat.'),
         findsOneWidget,
       );
       expect(
@@ -1403,7 +1405,7 @@ void main() {
       await tester.tap(retry);
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Server API merespons HTTP 503.'),
+        find.textContaining('Analisis potensi bencana belum dapat dimuat.'),
         findsOneWidget,
       );
       expect(

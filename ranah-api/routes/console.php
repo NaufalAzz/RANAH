@@ -21,7 +21,8 @@ Schedule::command('ranah:sync-bmkg --feed=forecasts')
     ->onOneServer();
 
 Schedule::command('ranah:sync-magma')
-    ->everySixHours()
+    // Cooldown MAGMA dihitung setelah sinkronisasi selesai, bukan saat cron mulai.
+    ->cron('0 */8 * * *')
     ->withoutOverlapping();
 
 Artisan::command('inspire', function () {

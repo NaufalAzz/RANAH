@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -101,6 +104,26 @@ class BmkgForecastService
         return is_array($data) ? $data : null;
     }
 
+    /** @return array{data:array<string,mixed>,status:string,stale:bool}|null */
+    public function currentForecast(string $adm4): ?array
+    {
+        $data = $this->cachedForecast($adm4);
+        if ($data === null) {
+            return null;
+        }
+
+        $now = CarbonImmutable::now();
+        $data['prakiraan'] = array_values(array_filter(
+            $data['prakiraan'] ?? [],
+            static fn (array $item): bool => CarbonImmutable::parse($item['waktu_utc'])->greaterThan($now),
+        ));
+        $createdAt = isset($data['waktu_data_dibuat']) ? CarbonImmutable::parse($data['waktu_data_dibuat']) : null;
+        $stale = $createdAt === null || $createdAt->lessThan($now->subHours(max(1, (int) config('bmkg.forecast_stale_hours', 18))));
+        $status = $data['prakiraan'] === [] ? 'prakiraan_kedaluwarsa' : ($stale ? 'data_lama' : 'tersedia');
+
+        return compact('data', 'status', 'stale');
+    }
+
     /** @param array{adm4:string, desa:string, kecamatan:string, kotkab:string, provinsi:string, sumber_kode:string} $area
      * @return array<string, mixed>
      */
@@ -146,11 +169,11 @@ class BmkgForecastService
                         continue;
                     }
                     try {
-                        $local = \Illuminate\Support\Carbon::parse(
+                        $local = Carbon::parse(
                             $localDateTime,
                             (string) config('bmkg.schedules.forecast_timezone', 'Asia/Jakarta'),
                         );
-                        $utc = \Illuminate\Support\Carbon::parse($utcDateTime, 'UTC');
+                        $utc = Carbon::parse($utcDateTime, 'UTC');
                     } catch (\Throwable) {
                         continue;
                     }
@@ -160,7 +183,7 @@ class BmkgForecastService
                     $analysisValue = $interval['analysis_date'] ?? null;
                     if (is_string($analysisValue) && trim($analysisValue) !== '') {
                         try {
-                            $parsedAnalysis = \Illuminate\Support\Carbon::parse($analysisValue);
+                            $parsedAnalysis = Carbon::parse($analysisValue);
                             if ($analysisAt === null || $parsedAnalysis->greaterThan($analysisAt)) {
                                 $analysisAt = $parsedAnalysis;
                             }
@@ -219,7 +242,7 @@ class BmkgForecastService
     private function failureCategory(\Throwable $exception): string
     {
         return match (true) {
-            $exception instanceof \Illuminate\Http\Client\RequestException => 'http_status_failure',
+            $exception instanceof RequestException => 'http_status_failure',
             $exception instanceof ConnectionException && preg_match('/timed?\s*out|timeout/i', $exception->getMessage()) === 1 => 'timeout',
             $exception instanceof ConnectionException => 'connection_failure',
             $exception instanceof UnexpectedValueException => 'feed_parse_or_validation',

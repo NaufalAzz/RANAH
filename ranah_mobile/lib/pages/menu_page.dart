@@ -147,8 +147,12 @@ class _ServiceBento extends StatelessWidget {
     );
     final contacts = _BentoTile(
       index: '03',
-      title: 'Kontak Darurat & Pengaduan',
-      description: 'Daftar kontak dan formulir laporan kejadian.',
+      title: ranahComplaintsEnabled
+          ? 'Kontak Darurat & Pengaduan'
+          : 'Kontak Darurat',
+      description: ranahComplaintsEnabled
+          ? 'Kontak resmi dan formulir masalah aplikasi.'
+          : 'Daftar kontak layanan darurat resmi.',
       icon: Icons.phone_in_talk_rounded,
       accent: tokens.accent,
       onTap: () => onOpen(_MenuSection.contacts),

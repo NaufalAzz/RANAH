@@ -96,6 +96,8 @@ class _AppCardSurfaceState extends State<AppCardSurface> {
       ),
     );
 
+    if (widget.variant == AppCardVariant.contact) return card;
+
     final lit = RanahGlassEdge(
       radius: style.radius,
       lit: _isPressed,
@@ -130,9 +132,9 @@ class _AppCardSurfaceState extends State<AppCardSurface> {
       borderColor: tokens.line,
     ),
     AppCardVariant.contact => _AppCardStyle(
-      background: tokens.eruptionBg,
-      radius: 2,
-      borderColor: tokens.eruptionBorder,
+      background: tokens.surface,
+      radius: 12,
+      borderColor: tokens.line,
     ),
     AppCardVariant.mitigationStep => _AppCardStyle(
       background: (accent ?? tokens.accent).withValues(alpha: 0.12),

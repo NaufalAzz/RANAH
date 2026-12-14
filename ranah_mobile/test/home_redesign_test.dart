@@ -67,12 +67,12 @@ void main() {
     expect(find.text('Satu layar untuk kesiapsiagaan bencana.'), findsNothing);
     expect(find.text('25°C Berawan'), findsOneWidget);
     expect(find.textContaining('Kelembapan 91%'), findsOneWidget);
-    expect(find.text('Peta Evakuasi & Jalur Aman'), findsOneWidget);
+    expect(find.text('Peta Risiko & Simulasi Rute'), findsOneWidget);
     expect(find.text('Aktivitas Gunung Api'), findsOneWidget);
     expect(find.text('Kontak Darurat'), findsOneWidget);
     expect(find.text('PVMBG'), findsOneWidget);
     expect(find.text('Semua'), findsOneWidget);
-    expect(find.text('Berita Utama'), findsOneWidget);
+    expect(find.text('Berita terbaru'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
   });
@@ -105,10 +105,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
-        _home(
-          items: [_news(1)],
-          textScaler: TextScaler.linear(scale),
-        ),
+        _home(items: [_news(1)], textScaler: TextScaler.linear(scale)),
       );
       await tester.pumpAndSettle();
       await tester.drag(find.byType(ListView).first, const Offset(0, -500));
@@ -130,7 +127,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('25°C Berawan'), findsOneWidget);
-    expect(find.text('Peta Evakuasi & Jalur Aman'), findsOneWidget);
+    expect(find.text('Peta Risiko & Simulasi Rute'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

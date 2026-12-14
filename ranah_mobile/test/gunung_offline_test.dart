@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranah_mobile/models/gunung_snapshot.dart';
@@ -115,6 +117,59 @@ void main() {
     expect(cached?.data['laporan'], hasLength(1));
   });
 
+  test(
+    'compact details preserve history without showing removed reports',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('ranah-gunung-');
+      addTearDown(() => directory.delete(recursive: true));
+      final path = '${directory.path}/ranah.db';
+      final cache = GunungLocalStore(
+        factory: databaseFactoryFfi,
+        databasePath: path,
+      );
+      addTearDown(cache.close);
+      final api = FakeGunungApi(detail: sampleDetail());
+      final repository = GunungRepository(api: api, localStore: cache);
+      await repository.syncDetail(11);
+
+      final official = {
+        'id': 102,
+        'gunung_id': 11,
+        'sumber': 'MAGMA Indonesia',
+      };
+      api.detail = {
+        ...sampleDetail(reports: [official]),
+        'laporan_lengkap': false,
+      };
+      expect((await repository.syncDetail(11)).data['laporan'], [official]);
+      expect((await repository.readDetailCache(11))?.data['laporan'], [
+        official,
+      ]);
+
+      api.detail = {...sampleDetail(reports: []), 'laporan_lengkap': false};
+      await repository.syncDetail(11);
+      await cache.close();
+
+      final database = await databaseFactoryFfi.openDatabase(path);
+      final history = await database.query('laporan_gunung', columns: ['id']);
+      await database.close();
+      expect(history, [
+        {'id': 101},
+      ]);
+      expect((await repository.readDetailCache(11))?.data['laporan'], isEmpty);
+
+      api.detail = sampleDetail(reports: [official]);
+      await repository.syncDetail(11);
+      expect((await repository.readDetailCache(11))?.data['laporan'], [
+        official,
+      ]);
+      expect(
+        (await repository.readDetailCache(11))?.data,
+        isNot(contains('laporan_lengkap')),
+      );
+    },
+  );
+
   test('detail without reports and nullable values remain valid', () async {
     final detail = sampleDetail(reports: [], status: null);
     detail['gunung']['latitude'] = null;
@@ -149,7 +204,7 @@ void main() {
       );
       await _pumpOfflinePage(tester);
       expect(
-        find.textContaining('Pemeriksaan API belum berhasil diperbarui'),
+        find.textContaining('Pemeriksaan data belum berhasil diperbarui'),
         findsOneWidget,
       );
       expect(
@@ -199,7 +254,7 @@ void main() {
     await _pumpOfflinePage(tester);
 
     expect(
-      find.textContaining('Pemeriksaan API belum berhasil diperbarui'),
+      find.textContaining('Pemeriksaan data belum berhasil diperbarui'),
       findsOneWidget,
     );
     expect(

@@ -1,4 +1,5 @@
 import 'package:ranah_accessibility/ranah_accessibility.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -27,13 +28,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final title = tester.getRect(find.text('Notifikasi'));
+        final heading = find.text('Info BMKG · Sumatera Barat');
+        expect(heading, findsOneWidget);
+        expect(find.text('Info BMKG'), findsNothing);
+        final title = tester.getRect(heading);
         final back = tester.getRect(find.byTooltip('Kembali'));
-        final contentHeading = tester.getRect(
-          find.text('Notifikasi BMKG · Sumatera Barat'),
-        );
         expect(back.top, greaterThan(title.bottom));
-        expect(contentHeading.top, greaterThan(back.bottom));
         expect(back.left, greaterThan(0));
         await tester.tap(find.byTooltip('Kembali'));
         expect(didGoBack, isTrue);
@@ -43,6 +43,41 @@ void main() {
       tester.view.resetDevicePixelRatio();
     },
   );
+
+  testWidgets('expired warnings do not count in the overview', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NotificationsPage(
+          onBack: () {},
+          repository: _FakeRepository(
+            (_) async => _feed(
+              items: [
+                BmkgNotification(
+                  id: '2',
+                  title: 'Peringatan lama',
+                  category: 'Cuaca',
+                  summary: 'Ringkasan BMKG.',
+                  kind: 'peringatan',
+                  status: 'aktif',
+                  expiresAt: DateTime.now().subtract(
+                    const Duration(minutes: 1),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Peringatan lama'), findsNothing);
+    expect(
+      tester
+          .widget<NotificationOverview>(find.byType(NotificationOverview))
+          .warnings,
+      0,
+    );
+  });
 
   testWidgets('shows loading then live API fields and source sync time', (
     tester,
@@ -95,7 +130,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Notifikasi BMKG belum dapat dimuat.'), findsOneWidget);
+    expect(find.text('Info BMKG belum dapat dimuat.'), findsOneWidget);
     expect(find.textContaining('Contoh'), findsNothing);
 
     final retry = find.text('Coba lagi');
@@ -123,7 +158,7 @@ void main() {
     expect(repository.requestedKinds.last, 'peringatan');
   });
 
-  testWidgets('weather uses the current verified area without a dropdown', (
+  testWidgets('weather uses the current verified area with a manual choice', (
     tester,
   ) async {
     final forecasts = _FakeForecastRepository();
@@ -151,7 +186,7 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Cuaca'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+    expect(find.byType(DropdownButton<BmkgWeatherArea>), findsOneWidget);
     expect(forecasts.forecastRequests, ['13.71.09.1001']);
     expect(
       find.text('Prakiraan Cuaca — Pasar Ambacang, Kuranji, Kota Padang'),
@@ -197,6 +232,7 @@ class _FakeForecastRepository implements BmkgForecastRepository {
   @override
   Future<BmkgWeatherForecast> loadWeatherForecast(String adm4) async {
     forecastRequests.add(adm4);
+    final utc = DateTime.now().toUtc().add(const Duration(hours: 1));
     return BmkgWeatherForecast(
       area: const BmkgWeatherArea(
         adm4: '13.71.09.1001',
@@ -207,8 +243,8 @@ class _FakeForecastRepository implements BmkgForecastRepository {
       ),
       intervals: [
         BmkgWeatherInterval(
-          localTime: DateTime(2026, 10, 30, 12),
-          utcTime: DateTime.utc(2026, 10, 30, 5),
+          localTime: utc.add(const Duration(hours: 7)),
+          utcTime: utc,
           condition: 'Hujan Ringan',
           temperature: 24,
           humidity: 92,

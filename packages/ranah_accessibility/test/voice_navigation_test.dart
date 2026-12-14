@@ -33,37 +33,40 @@ class FakeVoiceEngine implements VoiceEngine {
 }
 
 void main() {
-  test('specific feature names are unique but shared keywords yield several results', () {
-    expect(resolveVoiceCommand('Tolong buka panduan!'), [
-      VoiceDestination.guide,
-    ]);
-    expect(resolveVoiceCommand('menu'), [VoiceDestination.menu]);
-    expect(resolveVoiceCommand('Buka menu kontak darurat'), [
-      VoiceDestination.contacts,
-    ]);
-    expect(
-      resolveVoiceCommand('gunung'),
-      unorderedEquals([
-        VoiceDestination.activity,
-        VoiceDestination.map,
+  test(
+    'specific feature names are unique but shared keywords yield several results',
+    () {
+      expect(resolveVoiceCommand('Tolong buka panduan!'), [
         VoiceDestination.guide,
-        VoiceDestination.news,
-      ]),
-    );
-    expect(resolveVoiceCommand('gunung api'), hasLength(4));
-    expect(
-      resolveVoiceCommand('EVAKUASI'),
-      unorderedEquals([VoiceDestination.guide, VoiceDestination.map]),
-    );
-    expect(resolveVoiceCommand('jangan buka peta'), isEmpty);
-    expect(
-      resolveVoiceCommand('peta panduan'),
-      unorderedEquals([VoiceDestination.map, VoiceDestination.guide]),
-    );
-    expect(resolveVoiceCommand('petani'), isEmpty);
-    expect(resolveVoiceCommand(''), isEmpty);
-    expect(resolveVoiceCommand('telepon 117'), [VoiceDestination.contacts]);
-  });
+      ]);
+      expect(resolveVoiceCommand('menu'), [VoiceDestination.menu]);
+      expect(resolveVoiceCommand('Buka menu kontak darurat'), [
+        VoiceDestination.contacts,
+      ]);
+      expect(
+        resolveVoiceCommand('gunung'),
+        unorderedEquals([
+          VoiceDestination.activity,
+          VoiceDestination.map,
+          VoiceDestination.guide,
+          VoiceDestination.news,
+        ]),
+      );
+      expect(resolveVoiceCommand('gunung api'), hasLength(4));
+      expect(
+        resolveVoiceCommand('EVAKUASI'),
+        unorderedEquals([VoiceDestination.guide, VoiceDestination.map]),
+      );
+      expect(resolveVoiceCommand('jangan buka peta'), isEmpty);
+      expect(
+        resolveVoiceCommand('peta panduan'),
+        unorderedEquals([VoiceDestination.map, VoiceDestination.guide]),
+      );
+      expect(resolveVoiceCommand('petani'), isEmpty);
+      expect(resolveVoiceCommand(''), isEmpty);
+      expect(resolveVoiceCommand('telepon 117'), [VoiceDestination.contacts]);
+    },
+  );
 
   test(
     'long sentences collect whole keywords without duplicate destinations',

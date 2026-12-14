@@ -198,8 +198,12 @@ class _ServiceBento extends StatelessWidget {
     index: '03',
     icon: Icons.phone_in_talk_outlined,
     accent: context.ranah.accent,
-    title: 'Kontak Darurat & Pengaduan',
-    description: 'Daftar kontak resmi dan formulir laporan kejadian.',
+    title: ranahComplaintsEnabled
+        ? 'Kontak Darurat & Pengaduan'
+        : 'Kontak Darurat',
+    description: ranahComplaintsEnabled
+        ? 'Kontak resmi dan formulir masalah aplikasi.'
+        : 'Daftar kontak layanan darurat resmi.',
     action: 'Buka kontak',
     onTap: onContacts,
   );
@@ -387,7 +391,7 @@ class _VoicePrivacyPanel extends StatelessWidget {
           _heading(tokens, 'Privasi kontak'),
           _body(
             tokens,
-            'Kontak pribadi dan bantuan daerah tambahan hanya tersimpan pada perangkat atau profil browser ini. RANAH tidak mengirim atau menyinkronkan kontak tersebut melalui API.',
+            'Kontak pribadi dan bantuan daerah tambahan hanya tersimpan pada perangkat atau profil browser ini. RANAH tidak mengirim atau menyinkronkan kontak tersebut ke server.',
           ),
           const SizedBox(height: 8),
           _body(

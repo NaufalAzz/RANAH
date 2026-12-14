@@ -26,6 +26,8 @@ void main() {
           requests++;
           final body = latin1.decode((request).bodyBytes);
           expect(body, contains('name="persetujuan"'));
+          expect(body, contains('name="email_pelapor"'));
+          expect(body, contains('pelapor@example.com'));
           expect(body, contains('\r\n\r\ntrue\r\n'));
           return response.future;
         }),
@@ -64,7 +66,9 @@ void main() {
     await tester.pump();
     expect(requests, 1);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    final categoryFocus = Focus.of(tester.element(find.text('Banjir').first));
+    final categoryFocus = Focus.of(
+      tester.element(find.text('Data tidak akurat').first),
+    );
     categoryFocus.requestFocus();
     await tester.pump();
     expect(categoryFocus.hasFocus, isFalse);
@@ -165,13 +169,13 @@ Future<void> _openComplaintForm(WidgetTester tester) async {
 Future<void> _fillValidForm(WidgetTester tester) async {
   final fields = find.byType(TextFormField);
   await tester.enterText(fields.at(0), 'Pelapor Uji');
-  await tester.enterText(fields.at(1), '081234567890');
+  await tester.enterText(fields.at(1), 'pelapor@example.com');
   await tester.enterText(fields.at(2), 'Padang, Sumatera Barat');
   await tester.enterText(fields.at(3), 'Kondisi banjir perlu dilaporkan.');
   final category = find.byKey(const ValueKey('complaint-category'));
   await tester.ensureVisible(category);
   await tester.tap(category);
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Banjir').last);
+  await tester.tap(find.text('Data tidak akurat').last);
   await tester.pumpAndSettle();
 }

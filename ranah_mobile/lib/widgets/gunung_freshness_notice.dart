@@ -20,8 +20,8 @@ class GunungFreshnessNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final source = hasError || isFromCache || apiReturnedEmpty
-        ? 'Pemeriksaan API belum berhasil diperbarui'
-        : 'Pemeriksaan API selesai';
+        ? 'Pemeriksaan data belum berhasil diperbarui'
+        : 'Pemeriksaan data selesai';
     final checkedAt = lastCheckedAt == null
         ? 'Waktu pemeriksaan perangkat: belum tersedia'
         : 'Waktu pemeriksaan perangkat: ${_formatDate(lastCheckedAt!)}';

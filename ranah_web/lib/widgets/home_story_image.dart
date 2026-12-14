@@ -29,6 +29,7 @@ class HomeStoryImage extends StatelessWidget {
         fit: fit,
         width: width,
         height: height,
+        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
         errorBuilder: (_, error, _) {
           debugPrint('Gambar berita ${story.id} gagal dimuat: $error');
           return _placeholder();

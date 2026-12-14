@@ -6,7 +6,10 @@ use App\Models\Pengaduan;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Throwable;
@@ -15,11 +18,20 @@ class PengaduanController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
+        if (! config('mail.complaints_enabled')) {
+            return response()->json([
+                'success' => false,
+                'code' => 'pengaduan_ditutup',
+                'message' => 'Pengaduan aplikasi belum dibuka.',
+            ], 503);
+        }
+
         $validated = $request->validate([
             'nama_pelapor' => ['required', 'string', 'max:150'],
+            'email_pelapor' => ['nullable', 'required_without:nomor_telepon', 'string', 'max:254', 'not_regex:/[\x00-\x1f\x7f]/', 'email:rfc'],
             'nomor_telepon' => [
                 'bail',
-                'required',
+                'nullable',
                 'string',
                 'max:30',
                 'regex:/^\+?[0-9][0-9\s().-]*$/',
@@ -37,6 +49,9 @@ class PengaduanController extends Controller
                     'Gempa bumi',
                     'Banjir',
                     'Tsunami',
+                    'Masalah aplikasi',
+                    'Data tidak akurat',
+                    'Saran fitur',
                     'Lainnya',
                 ]),
             ],
@@ -51,6 +66,9 @@ class PengaduanController extends Controller
         ], [
             'required' => ':attribute wajib diisi.',
             'required_with' => ':attribute wajib diisi bersama koordinat pasangannya.',
+            'email_pelapor.required_without' => 'Email pelapor wajib diisi.',
+            'email_pelapor.email' => 'Masukkan alamat email yang valid.',
+            'email_pelapor.not_regex' => 'Masukkan alamat email yang valid.',
             'string' => ':attribute harus berupa teks.',
             'max.string' => ':attribute maksimal :max karakter.',
             'min.string' => ':attribute minimal :min karakter.',
@@ -67,9 +85,10 @@ class PengaduanController extends Controller
             'array' => 'Lampiran harus berupa daftar foto.',
         ], [
             'nama_pelapor' => 'Nama pelapor',
+            'email_pelapor' => 'Email pelapor',
             'nomor_telepon' => 'Nomor telepon',
-            'lokasi_kejadian' => 'Lokasi kejadian',
-            'deskripsi' => 'Deskripsi kejadian',
+            'lokasi_kejadian' => 'Halaman atau fitur',
+            'deskripsi' => 'Deskripsi masalah',
             'kategori' => 'Kategori',
             'latitude' => 'Lintang',
             'longitude' => 'Bujur',
@@ -81,6 +100,9 @@ class PengaduanController extends Controller
         $fingerprint = $validated;
         $fingerprint['persetujuan'] = true;
         unset($fingerprint['submission_key'], $fingerprint['media']);
+        if (($fingerprint['email_pelapor'] ?? null) === null) {
+            unset($fingerprint['email_pelapor']);
+        }
         $fingerprint['media'] = array_map(
             fn ($file): string => hash_file('sha256', $file->getRealPath()),
             $request->file('media', []),
@@ -108,7 +130,8 @@ class PengaduanController extends Controller
 
             $pengaduan = DB::transaction(fn () => Pengaduan::query()->create([
                 'nama_pelapor' => $validated['nama_pelapor'],
-                'nomor_telepon' => $validated['nomor_telepon'],
+                'email_pelapor' => $validated['email_pelapor'] ?? null,
+                'nomor_telepon' => $validated['nomor_telepon'] ?? null,
                 'kategori' => $validated['kategori'],
                 'lokasi_kejadian' => $validated['lokasi_kejadian'],
                 'latitude' => $validated['latitude'] ?? null,
@@ -131,7 +154,69 @@ class PengaduanController extends Controller
             throw $exception;
         }
 
+        $this->notifyComplaint($pengaduan);
+
         return $this->receipt($pengaduan);
+    }
+
+    private function notifyComplaint(Pengaduan $pengaduan): void
+    {
+        $recipient = trim((string) config('mail.complaint_to', ''));
+        if ($recipient === '') {
+            return;
+        }
+
+        try {
+            Mail::raw(
+                $this->complaintText($pengaduan),
+                function (Message $message) use ($pengaduan, $recipient): void {
+                    $message->to($recipient)
+                        ->subject("Pengaduan RANAH #{$pengaduan->id} - {$pengaduan->kategori}");
+                    if ($pengaduan->email_pelapor !== null) {
+                        $message->replyTo($pengaduan->email_pelapor);
+                    }
+                },
+            );
+        } catch (Throwable $exception) {
+            Log::error('Email pengaduan gagal dikirim.', [
+                'pengaduan_id' => $pengaduan->id,
+                'exception' => $exception::class,
+            ]);
+        }
+    }
+
+    private function complaintText(Pengaduan $pengaduan): string
+    {
+        $media = $pengaduan->media ?? [];
+        $lines = [
+            "Pengaduan RANAH #{$pengaduan->id}",
+            'Diterima: '.$pengaduan->waktu_pengaduan?->toIso8601String(),
+            "Kategori: {$pengaduan->kategori}",
+            "Halaman, fitur, atau lokasi: {$pengaduan->lokasi_kejadian}",
+        ];
+
+        if ($pengaduan->latitude !== null && $pengaduan->longitude !== null) {
+            $lines[] = "Koordinat: {$pengaduan->latitude}, {$pengaduan->longitude}";
+        }
+
+        $lines[] = '';
+        $lines[] = 'Deskripsi:';
+        $lines[] = $pengaduan->deskripsi;
+        $lines[] = '';
+        $lines[] = "Pelapor: {$pengaduan->nama_pelapor}";
+        if ($pengaduan->email_pelapor !== null) {
+            $lines[] = "Email pelapor (belum diverifikasi): {$pengaduan->email_pelapor}";
+        }
+        if ($pengaduan->nomor_telepon !== null) {
+            $lines[] = "Telepon: {$pengaduan->nomor_telepon}";
+        }
+        $lines[] = '';
+        $lines[] = 'Lampiran privat: '.count($media).' foto (tidak dilampirkan di email).';
+        foreach ($media as $item) {
+            $lines[] = '- '.($item['nama'] ?? 'tanpa nama');
+        }
+
+        return implode(PHP_EOL, $lines);
     }
 
     private function replay(Pengaduan $pengaduan, string $hash): JsonResponse

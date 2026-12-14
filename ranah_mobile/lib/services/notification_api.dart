@@ -8,8 +8,20 @@ abstract interface class WeatherForecastApi {
 }
 
 class NotificationApiFeed {
-  const NotificationApiFeed({required this.items, this.sourceUpdatedAt});
+  const NotificationApiFeed({
+    required this.items,
+    this.sourceUpdatedAt,
+    this.sourceStatuses = const <String, NotificationSourceState>{},
+  });
 
   final List<dynamic> items;
   final DateTime? sourceUpdatedAt;
+  final Map<String, NotificationSourceState> sourceStatuses;
+}
+
+class NotificationSourceState {
+  const NotificationSourceState({required this.status, this.lastSuccessAt});
+
+  final String status;
+  final DateTime? lastSuccessAt;
 }

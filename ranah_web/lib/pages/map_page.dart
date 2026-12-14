@@ -12,7 +12,6 @@ import '../services/browser_geolocation.dart';
 import '../services/hazard_analysis_repository.dart';
 import '../services/osm_assembly_point_repository.dart';
 import '../services/route_simulation_repository.dart';
-import '../services/ranah_api_client.dart';
 import '../theme/ranah_theme.dart';
 import '../widgets/ranah_full_width_title_background.dart';
 import '../widgets/ranah_header.dart';
@@ -424,13 +423,9 @@ class _MapPageState extends State<MapPage> {
           _sameCoordinates(origin, _pendingLocationUpdate)) &&
       _selectedOsmFeature?.id == destinationId;
 
-  String _routeErrorText(Object error) {
-    if (error is RanahApiException) return error.message;
-    if (error is FormatException) {
-      return 'Respons routing tidak dapat divalidasi.';
-    }
-    return 'Rute sementara tidak dapat dimuat. Tidak ada garis rute yang ditampilkan.';
-  }
+  String _routeErrorText(Object error) => error is FormatException
+      ? 'Respons routing tidak dapat divalidasi.'
+      : 'Rute sementara tidak dapat dimuat. Tidak ada garis rute yang ditampilkan.';
 
   // ignore: unused_element
   void _closeRoute() {
@@ -484,7 +479,7 @@ class _MapPageState extends State<MapPage> {
     } catch (_) {
       if (!mounted) return null;
       setState(() {
-        _osmError = 'Referensi OSM tidak dapat dimuat dari API RANAH.';
+        _osmError = 'Referensi peta pendukung belum dapat dimuat.';
         _osmLoading = false;
         _osmLoadFuture = null;
       });
@@ -518,7 +513,7 @@ class _MapPageState extends State<MapPage> {
       if (!_isCurrentRequest(location, generation)) return;
       setState(() {
         _analysisLoading = false;
-        _analysisError = error.toString();
+        _analysisError = 'Analisis potensi bencana belum dapat dimuat.';
       });
     }
   }
@@ -1007,8 +1002,8 @@ class _MapPageState extends State<MapPage> {
             const SizedBox(height: RanahSpacing.lg),
             const _SectionHeading(
               icon: Icons.alt_route_rounded,
-              title: 'Jalur Evakuasi',
-              subtitle: 'Referensi OSM pada peta utama',
+              title: 'Simulasi Rute',
+              subtitle: 'Bukan jalur evakuasi resmi',
             ),
             const SizedBox(height: RanahSpacing.sm),
             _UnavailableCard(
@@ -1626,7 +1621,9 @@ class _RouteSimulationPanel extends StatelessWidget {
                   key: const ValueKey('calculate-selected-route'),
                   onPressed: loading ? null : onShowRoute,
                   icon: const Icon(Icons.alt_route_rounded),
-                  label: Text(loading ? 'Menghitung...' : 'Tampilkan Jalur'),
+                  label: Text(
+                    loading ? 'Menghitung...' : 'Tampilkan simulasi rute',
+                  ),
                 ),
                 if (route != null || error != null)
                   TextButton.icon(
@@ -2161,8 +2158,8 @@ class _NearbyVolcanoList extends StatelessWidget {
     if (items.isEmpty) {
       return _UnavailableCard(
         icon: Icons.search_off,
-        title: 'Tidak ada gunung pada data API untuk $province.',
-        description: 'Ini hanya mencerminkan respons Laravel dan kecocokan nama wilayah yang tersedia; bukan pernyataan bahwa wilayah bebas bahaya.',
+        title: 'Belum ada data gunung untuk $province.',
+        description: 'Data ini mengikuti kecocokan nama wilayah yang tersedia; bukan pernyataan bahwa wilayah bebas bahaya.',
         action: error == null
             ? null
             : TextButton.icon(
@@ -2269,7 +2266,7 @@ class _NearbyVolcanoCard extends StatelessWidget {
                 ),
               if (record.statusAktivitas?.trim().isNotEmpty == true)
                 Text(
-                  'Status dari API: ${record.statusAktivitas}',
+                  'Status tercatat: ${record.statusAktivitas}',
                   style: TextStyle(
                     color: context.ranah.textPrimary,
                     fontSize: 14,
@@ -2278,7 +2275,7 @@ class _NearbyVolcanoCard extends StatelessWidget {
                 ),
               if (record.waktuPengambilan != null)
                 Text(
-                  'Diambil server: ${_formatDate(record.waktuPengambilan!)}',
+                  'Data diambil: ${_formatDate(record.waktuPengambilan!)}',
                   style: TextStyle(
                     color: context.ranah.textMuted,
                     fontSize: 13,
@@ -2359,8 +2356,8 @@ class _OsmMapStatus extends StatelessWidget {
       padding: const EdgeInsets.only(top: 5),
       child: Text(
         featureCount == 0
-            ? 'API RANAH belum menyediakan fitur OSM untuk ditampilkan.'
-            : '$featureCount fitur referensi OSM ditampilkan; bukan daftar fasilitas evakuasi terverifikasi.',
+            ? 'Belum ada fitur peta pendukung untuk ditampilkan.'
+            : '$featureCount titik referensi peta ditampilkan; bukan daftar fasilitas evakuasi terverifikasi.',
         style: TextStyle(fontSize: 11, color: context.ranah.textSecondary),
       ),
     );

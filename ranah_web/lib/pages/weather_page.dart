@@ -30,6 +30,7 @@ class _WeatherPageState extends State<WeatherPage> {
   }
 
   Future<void> _load([String? adm4]) async {
+    if (_loading && _areas.isNotEmpty) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -41,12 +42,29 @@ class _WeatherPageState extends State<WeatherPage> {
       if (areas.isEmpty) {
         throw const FormatException('Wilayah prakiraan belum tersedia.');
       }
-      final target = adm4 ?? _areaId ?? areas.first.adm4;
-      final forecast = await _repository.loadWeatherForecast(target);
+      final savedArea = adm4 == null && _areaId == null
+          ? await readSelectedWeatherArea()
+          : null;
+      final requested = adm4 ?? _areaId ?? savedArea;
+      final target = areas
+          .firstWhere(
+            (area) => area.adm4 == requested,
+            orElse: () => areas.first,
+          )
+          .adm4;
       if (!mounted) return;
       setState(() {
         _areas = areas;
         _areaId = target;
+      });
+      final forecast = await _repository.loadWeatherForecast(target);
+      if (forecast.area.adm4.isNotEmpty && forecast.area.adm4 != target) {
+        throw const FormatException('Kode wilayah prakiraan tidak cocok.');
+      }
+      if (!mounted) return;
+      await saveSelectedWeatherArea(target);
+      if (!mounted) return;
+      setState(() {
         _forecast = forecast;
         _loading = false;
       });
@@ -63,16 +81,20 @@ class _WeatherPageState extends State<WeatherPage> {
   Widget build(BuildContext context) {
     final tokens = context.ranah;
     final forecast = _forecast;
-    final periods = forecast == null
-        ? const <HomeForecastPeriod>[]
-        : [
-            for (final interval in forecast.intervals)
-              (
-                time: interval.localTime,
-                condition: interval.condition,
-                temperature: interval.temperature,
-              ),
-          ];
+    final now = DateTime.now();
+    final intervals =
+        (forecast?.intervals ?? const <BmkgWeatherInterval>[])
+            .where((interval) => interval.utcTime.isAfter(now))
+            .toList()
+          ..sort((a, b) => a.utcTime.compareTo(b.utcTime));
+    final periods = <HomeForecastPeriod>[
+      for (final interval in intervals)
+        (
+          time: interval.localTime,
+          condition: interval.condition,
+          temperature: interval.temperature,
+        ),
+    ];
     final days = homeForecastDays(periods);
     return Scaffold(
       backgroundColor: tokens.pageBg,
@@ -81,7 +103,9 @@ class _WeatherPageState extends State<WeatherPage> {
         children: [
           IgnorePointer(
             child: RanahLivingWeatherSky(
-              condition: forecast?.intervals.firstOrNull?.condition,
+              condition: _loading || _error != null
+                  ? null
+                  : intervals.firstOrNull?.condition,
               intensity: RanahSkyIntensity.fullScreen,
             ),
           ),
@@ -116,7 +140,13 @@ class _WeatherPageState extends State<WeatherPage> {
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 1240),
-                        child: _body(context, forecast, periods, days),
+                        child: _body(
+                          context,
+                          forecast,
+                          intervals,
+                          periods,
+                          days,
+                        ),
                       ),
                     ),
                   ),
@@ -132,11 +162,15 @@ class _WeatherPageState extends State<WeatherPage> {
   Widget _body(
     BuildContext context,
     BmkgWeatherForecast? forecast,
+    List<BmkgWeatherInterval> intervals,
     List<HomeForecastPeriod> periods,
     List<HomeForecastDay> days,
   ) {
     final tokens = context.ranah;
-    if (_error != null) {
+    if (_error != null || (!_loading && intervals.isEmpty)) {
+      final expired =
+          forecast?.status == 'prakiraan_kedaluwarsa' ||
+          (forecast?.intervals.isNotEmpty ?? false);
       return RanahGlassBentoCard(
         translucent: true,
         radius: 22,
@@ -147,7 +181,11 @@ class _WeatherPageState extends State<WeatherPage> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Prakiraan cuaca belum dapat dimuat.',
+                _error != null
+                    ? 'Prakiraan cuaca belum dapat dimuat.'
+                    : expired
+                    ? 'Prakiraan BMKG kedaluwarsa. Belum ada pembaruan untuk wilayah ini.'
+                    : 'Prakiraan BMKG belum tersedia untuk wilayah ini.',
                 style: TextStyle(color: tokens.textSecondary, fontSize: 14),
               ),
             ),
@@ -175,29 +213,25 @@ class _WeatherPageState extends State<WeatherPage> {
               ),
             ),
             const SizedBox(width: 12),
-            Text(
-              'Memuat prakiraan BMKG…',
-              style: TextStyle(color: tokens.textSecondary, fontSize: 14),
+            Expanded(
+              child: Text(
+                'Memuat prakiraan BMKG…',
+                style: TextStyle(color: tokens.textSecondary, fontSize: 14),
+              ),
             ),
           ],
         ),
       );
     }
-    final hero = _HeroBlock(forecast: forecast, days: days);
-    final telemetry = _TelemetryGrid(forecast: forecast);
-    final hourly = _HourlyCard(
-      periods: forecast.intervals
-          .map(
-            (interval) => (
-              time: interval.localTime,
-              condition: interval.condition,
-              temperature: interval.temperature,
-            ),
-          )
-          .toList(),
+    final primary = intervals.first;
+    final hero = _HeroBlock(area: forecast.area, primary: primary, days: days);
+    final telemetry = _TelemetryGrid(
+      interval: primary,
+      analysisAt: forecast.analysisAt,
     );
+    final hourly = _HourlyCard(periods: periods);
     final daily = _DailyCard(days: days);
-    return LayoutBuilder(
+    final dashboard = LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < 900) {
           return Column(
@@ -234,6 +268,20 @@ class _WeatherPageState extends State<WeatherPage> {
           ],
         );
       },
+    );
+    if (!forecast.isStale) return dashboard;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            'Menampilkan prakiraan BMKG yang tersimpan; data mungkin belum terbaru.',
+            style: TextStyle(color: tokens.warningText),
+          ),
+        ),
+        dashboard,
+      ],
     );
   }
 }
@@ -346,16 +394,20 @@ class _Header extends StatelessWidget {
 }
 
 class _HeroBlock extends StatelessWidget {
-  const _HeroBlock({required this.forecast, required this.days});
+  const _HeroBlock({
+    required this.area,
+    required this.primary,
+    required this.days,
+  });
 
-  final BmkgWeatherForecast forecast;
+  final BmkgWeatherArea area;
+  final BmkgWeatherInterval primary;
   final List<HomeForecastDay> days;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.ranah;
-    final primary = forecast.intervals.firstOrNull;
-    final today = days.isEmpty ? null : days.first;
+    final firstDay = days.firstOrNull;
     return RanahGlassBentoCard(
       translucent: true,
       radius: 22,
@@ -364,7 +416,7 @@ class _HeroBlock extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            forecast.area.label,
+            area.label,
             style: TextStyle(
               color: tokens.textPrimary,
               fontSize: 15,
@@ -380,7 +432,9 @@ class _HeroBlock extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${_degrees(primary?.temperature)}C',
+                      primary.temperature == null
+                          ? '—'
+                          : '${_degrees(primary.temperature)}°C',
                       style: TextStyle(
                         color: tokens.textPrimary,
                         fontSize: 76,
@@ -392,17 +446,17 @@ class _HeroBlock extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      _conditionLabel(primary?.condition, primary?.temperature),
+                      _conditionLabel(primary.condition, primary.temperature),
                       style: TextStyle(
                         color: tokens.textPrimary,
                         fontSize: 17,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (today != null) ...[
+                    if (firstDay != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        'Maks ${_degrees(today.high)}° · Min ${_degrees(today.low)}°',
+                        'Interval tersisa · Maks ${_degrees(firstDay.high)}° · Min ${_degrees(firstDay.low)}°',
                         style: TextStyle(
                           color: tokens.textSecondary,
                           fontSize: 12.5,
@@ -411,16 +465,16 @@ class _HeroBlock extends StatelessWidget {
                     ],
                     const SizedBox(height: 4),
                     Text(
-                      'Prakiraan ${primary == null ? '—' : homeForecastTime(primary.localTime)}',
+                      'Prakiraan ${homeForecastTime(primary.localTime)} WIB',
                       style: TextStyle(color: tokens.textMuted, fontSize: 11.5),
                     ),
                   ],
                 ),
               ),
               RanahWeatherIcon(
-                condition: primary?.condition ?? '',
+                condition: primary.condition,
                 size: 84,
-                semanticLabel: primary?.condition,
+                semanticLabel: primary.condition,
               ),
             ],
           ),
@@ -431,22 +485,16 @@ class _HeroBlock extends StatelessWidget {
 }
 
 class _TelemetryGrid extends StatelessWidget {
-  const _TelemetryGrid({required this.forecast});
+  const _TelemetryGrid({required this.interval, required this.analysisAt});
 
-  final BmkgWeatherForecast forecast;
+  final BmkgWeatherInterval interval;
+  final DateTime? analysisAt;
 
   @override
   Widget build(BuildContext context) {
-    final interval = forecast.intervals.firstOrNull;
-    final analysisAt = forecast.analysisAt;
-    final humidity = forecast.intervals
-        .map((item) => item.humidity)
-        .whereType<int>()
-        .firstOrNull;
-    final wind = forecast.intervals
-        .map((item) => item.windSpeed)
-        .whereType<double>()
-        .firstOrNull;
+    final analysisAt = this.analysisAt;
+    final humidity = interval.humidity;
+    final wind = interval.windSpeed;
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 460;
@@ -464,9 +512,7 @@ class _TelemetryGrid extends StatelessWidget {
           _TelemetryCard(
             icon: Icons.schedule_rounded,
             label: 'Prakiraan',
-            value: interval == null
-                ? '—'
-                : homeForecastTime(interval.localTime),
+            value: '${homeForecastTime(interval.localTime)} WIB',
           ),
           _TelemetryCard(
             icon: Icons.verified_outlined,
@@ -476,22 +522,17 @@ class _TelemetryGrid extends StatelessWidget {
                 : 'BMKG · ${homeForecastTime(analysisAt)}',
           ),
         ];
-        return Column(
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
           children: [
-            for (var index = 0; index < cards.length; index += 2) ...[
-              if (index > 0) const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: cards[index]),
-                  const SizedBox(width: 12),
-                  if (wide && index + 1 < cards.length)
-                    Expanded(child: cards[index + 1])
-                  else
-                    const Spacer(),
-                ],
+            for (final card in cards)
+              SizedBox(
+                width: wide
+                    ? (constraints.maxWidth - 12) / 2
+                    : constraints.maxWidth,
+                child: card,
               ),
-            ],
           ],
         );
       },

@@ -1,8 +1,35 @@
 import 'package:ranah_accessibility/ranah_accessibility.dart'
-    show bnpbBulletinDays, newsDayRangeLabel;
+    show bnpbBulletinDays, newsDayRangeLabel, newsEdition, NewsEdition;
+
+import 'package:flutter/material.dart' show DateTimeRange;
 
 import '../data/home_stories.dart';
 import 'ranah_api_client.dart';
+
+/// Filters the Berita catalog applies on the server, so pagination never
+/// hides a match that was not loaded yet.
+typedef NewsQuery = ({
+  NewsEdition edition,
+  String query,
+  String category,
+  String region,
+  DateTimeRange? range,
+});
+
+const NewsQuery defaultNewsQuery = (
+  edition: NewsEdition.latest,
+  query: '',
+  category: 'Semua',
+  region: '',
+  range: null,
+);
+
+class NewsPageResult {
+  const NewsPageResult({required this.items, required this.hasMore});
+
+  final List<HomeStory> items;
+  final bool hasMore;
+}
 
 class NewsRepository {
   NewsRepository({RanahApiClient? client})
@@ -10,48 +37,130 @@ class NewsRepository {
 
   final RanahApiClient _client;
 
-  Future<List<HomeStory>> load() async {
-    final response = await _client.getJson('berita');
+  Future<NewsPageResult> loadPage(
+    NewsQuery filters, {
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    final range = filters.range;
+    String day(DateTime value) =>
+        '${value.year.toString().padLeft(4, '0')}-'
+        '${value.month.toString().padLeft(2, '0')}-'
+        '${value.day.toString().padLeft(2, '0')}';
+    final response = await _client.getJson(
+      'berita',
+      queryParameters: {
+        'edisi': switch (filters.edition) {
+          NewsEdition.latest => 'terbaru',
+          NewsEdition.archive => 'arsip',
+          NewsEdition.warnings => 'peringatan',
+        },
+        'per_page': '$perPage',
+        'page': '$page',
+        if (filters.query.trim().isNotEmpty) 'q': filters.query.trim(),
+        if (filters.category != 'Semua') 'kategori': filters.category,
+        if (filters.region.trim().isNotEmpty) 'wilayah': filters.region.trim(),
+        if (range != null) 'mulai': day(range.start),
+        if (range != null) 'selesai': day(range.end),
+      },
+    );
     if (response['success'] != true || response['data'] is! List) {
       throw const RanahApiException(
         'Format daftar berita dari API tidak sesuai.',
       );
     }
 
-    // Laravel orders by publication time. Keep the first record for an ID if
-    // a malformed upstream result contains duplicates.
-    final byId = <String, HomeStory>{};
+    final ids = <String>{};
+    final sourceIds = <String>{};
+    final stories = <HomeStory>[];
     for (final raw in response['data'] as List) {
       if (raw is! Map) {
         throw const FormatException('Item berita dari API bukan objek JSON.');
       }
-      final story = _mapStory(Map<String, dynamic>.from(raw));
-      final deduplicationKey = story.sourceId == null
-          ? 'id:${story.id}'
-          : 'source:${story.sourceId}';
-      byId.putIfAbsent(deduplicationKey, () => story);
+      final story = _mapStory(Map<String, dynamic>.from(raw), preview: true);
+      final sourceId = story.sourceId;
+      if (ids.contains(story.id) ||
+          (sourceId != null && !sourceIds.add(sourceId))) {
+        continue;
+      }
+      ids.add(story.id);
+      stories.add(story);
     }
-    final stories = byId.values.toList()
-      ..sort(
-        (a, b) => (b.publishedAt ?? DateTime(0)).compareTo(
-          a.publishedAt ?? DateTime(0),
-        ),
+    final meta = response['meta'];
+    return NewsPageResult(
+      items: List.unmodifiable(stories),
+      hasMore: meta is Map && meta['has_more'] == true,
+    );
+  }
+
+  Future<List<HomeStory>> load({bool preview = false}) async {
+    final response = await _client.getJson(
+      'berita',
+      queryParameters: preview
+          ? const {'edisi': 'terbaru', 'per_page': '3'}
+          : null,
+    );
+    if (response['success'] != true || response['data'] is! List) {
+      throw const RanahApiException(
+        'Format daftar berita dari API tidak sesuai.',
       );
+    }
+
+    final ids = <String>{};
+    final sourceIds = <String>{};
+    final stories = <HomeStory>[];
+    for (final raw in response['data'] as List) {
+      if (raw is! Map) {
+        throw const FormatException('Item berita dari API bukan objek JSON.');
+      }
+      final story = _mapStory(Map<String, dynamic>.from(raw), preview: preview);
+      final sourceId = story.sourceId;
+      if (ids.contains(story.id) ||
+          (sourceId != null && !sourceIds.add(sourceId))) {
+        continue;
+      }
+      ids.add(story.id);
+      stories.add(story);
+    }
+    stories.sort(
+      (a, b) => (b.publishedAt ?? DateTime(0)).compareTo(
+        a.publishedAt ?? DateTime(0),
+      ),
+    );
     return List.unmodifiable(stories);
+  }
+
+  Future<HomeStory?> loadDetail(String id) async {
+    try {
+      final response = await _client.getJson(
+        'berita/${Uri.encodeComponent(id)}',
+      );
+      final data = response['data'];
+      if (response['success'] != true ||
+          data is! Map<String, dynamic> ||
+          _text(data['id']) != id) {
+        throw const FormatException('Identitas detail berita tidak sesuai.');
+      }
+      return _mapStory(data);
+    } on RanahApiException catch (error) {
+      if (error.statusCode == 404) return null;
+      rethrow;
+    }
   }
 
   void close() => _client.close();
 
-  HomeStory _mapStory(Map<String, dynamic> json) {
+  HomeStory _mapStory(Map<String, dynamic> json, {bool preview = false}) {
     final id = _text(json['id']);
     final title = _text(json['judul']);
     final category = _text(json['kategori']);
     final body = _text(json['isi']);
+    final excerpt = body ?? (preview ? _text(json['ringkasan']) : null);
     final publishedAt = DateTime.tryParse(_text(json['waktu_publikasi']) ?? '');
     if (id == null ||
         title == null ||
         category == null ||
-        body == null ||
+        excerpt == null ||
         publishedAt == null) {
       throw const FormatException('Field wajib berita dari API tidak valid.');
     }
@@ -65,9 +174,9 @@ class NewsRepository {
         : categoryKey.contains('imbauan') || categoryKey.contains('bantuan')
         ? 0xFF087F83
         : 0xFFB7791F;
-    final summary = body.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final summary = excerpt.replaceAll(RegExp(r'\s+'), ' ').trim();
     final source = _text(json['sumber']);
-    final bulletinDays = bnpbBulletinDays(source, body);
+    final bulletinDays = bnpbBulletinDays(source, body ?? '');
     return HomeStory(
       id: id,
       category: category,
@@ -80,12 +189,18 @@ class NewsRepository {
       summary: summary.length <= 180
           ? summary
           : '${summary.substring(0, 177)}\u2026',
-      content: body,
+      content: body ?? '',
       source: source,
       imageCaption: _text(json['gambar_keterangan']),
       author: _text(json['penulis']),
       imageUrl: _safeUrl(json['gambar'], requireHttps: false),
       sourceUrl: _safeUrl(json['url_sumber'], requireHttps: true),
+      edition: newsEdition(
+        edition: json['edisi'],
+        contentType: _text(json['jenis_konten']),
+        source: source,
+        body: body ?? '',
+      ),
       region: _text(json['wilayah']),
       sourceId: _text(json['sumber_id']),
       contentType: _text(json['jenis_konten']),

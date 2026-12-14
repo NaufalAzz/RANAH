@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Services\BmkgForecastService;
 use App\Services\BmkgSyncStatus;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -43,8 +42,8 @@ class BmkgForecastController extends Controller
             ], 404);
         }
 
-        $cached = $forecasts->cachedForecast($adm4);
-        if ($cached === null) {
+        $forecast = $forecasts->currentForecast($adm4);
+        if ($forecast === null) {
             return response()->json([
                 'success' => true,
                 'message' => 'Prakiraan belum tersedia; sinkronisasi terjadwal belum berhasil untuk wilayah ini.',
@@ -56,17 +55,7 @@ class BmkgForecastController extends Controller
             ]);
         }
 
-        $now = now();
-        $cached['prakiraan'] = array_values(array_filter(
-            $cached['prakiraan'] ?? [],
-            static fn (array $item): bool => CarbonImmutable::parse($item['waktu_utc'])->greaterThan($now),
-        ));
-        $createdAt = isset($cached['waktu_data_dibuat'])
-            ? CarbonImmutable::parse($cached['waktu_data_dibuat'])
-            : null;
-        $staleHours = max(1, (int) config('bmkg.forecast_stale_hours', 18));
-        $isStale = $createdAt === null || $createdAt->lessThan($now->copy()->subHours($staleHours));
-        $status = $cached['prakiraan'] === [] ? 'prakiraan_kedaluwarsa' : ($isStale ? 'data_lama' : 'tersedia');
+        $status = $forecast['status'];
 
         return response()->json([
             'success' => true,
@@ -75,10 +64,10 @@ class BmkgForecastController extends Controller
                 : ($status === 'data_lama'
                     ? 'Data terakhir masih ditampilkan dengan penanda waktu lama.'
                     : 'Tidak ada interval prakiraan mendatang pada data tersimpan.'),
-            'data' => $cached,
+            'data' => $forecast['data'],
             'meta' => [
                 'status' => $status,
-                'data_stale' => $isStale,
+                'data_stale' => $forecast['stale'],
                 'status_sinkronisasi' => $statuses->get('forecasts'),
             ],
         ]);

@@ -219,6 +219,9 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Berita'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Peringatan'));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Peringatan'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Peringatan fixture BMKG'),
         160,

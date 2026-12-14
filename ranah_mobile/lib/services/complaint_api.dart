@@ -13,7 +13,8 @@ class ComplaintSubmissionReceipt {
 abstract interface class ComplaintApi {
   Future<ComplaintSubmissionReceipt> submitComplaint({
     required String reporterName,
-    required String phoneNumber,
+    String? phoneNumber,
+    String? reporterEmail,
     required String category,
     required String location,
     required String description,

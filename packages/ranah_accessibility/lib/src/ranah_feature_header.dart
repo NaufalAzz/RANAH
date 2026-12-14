@@ -126,7 +126,7 @@ class RanahFeatureHeader extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         title,
-                        maxLines: compact ? 2 : 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style:
                             titleStyle ??

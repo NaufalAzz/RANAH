@@ -23,9 +23,8 @@ class SectionHeading extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(color: tokens.textPrimary),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(color: tokens.textPrimary),
           ),
         ),
         if (actionLabel != null)

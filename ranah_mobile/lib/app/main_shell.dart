@@ -26,7 +26,6 @@ import '../services/notifications_repository.dart';
 import '../services/complaint_api.dart';
 import '../services/complaint_media_picker.dart';
 import '../services/internet_status_monitor.dart';
-import '../widgets/news_feed_notice.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/page_motion.dart';
@@ -65,6 +64,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _earthquakeCount = 0;
   late final NotificationsRepository _notificationsRepository;
   int _selectedIndex = 0;
+  final Set<int> _visitedTabs = {0};
   static const int _tabCount = 4;
   bool _showingNotifications = false;
   String? _notificationNewsId;
@@ -75,7 +75,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _newsUsingFallback = false;
   bool _newsFromCache = false;
   bool _newsLoading = true;
+  bool _newsLoaded = false;
   Object? _newsError;
+  NewsQuery _newsQuery = defaultNewsQuery;
+  int _newsPage = 1;
+  bool _newsHasMore = false;
+  bool _newsLoadingMore = false;
+  bool _newsFromStored = false;
+  int _newsRequest = 0;
+  bool _offlineCatalogRequested = false;
+  Timer? _newsDebounce;
+  NewsFeedSnapshot? _homeNews;
+  bool _homeNewsFetching = false;
   late Future<HomeForecast> _homeForecast;
 
   @override
@@ -89,25 +100,25 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         widget.internetStatusMonitor ?? InternetStatusMonitor();
     _internetStatusMonitor.start();
     _homeForecast = loadHomeForecast(_notificationsRepository);
-    _loadNews();
+    _loadHomeNews();
     _loadEarthquakeCount();
     _notificationTimer = Timer.periodic(
       const Duration(minutes: 5),
       (_) => _loadEarthquakeCount(),
     );
-    _newsTimer = Timer.periodic(
-      const Duration(minutes: 15),
-      (_) => _loadNews(),
-    );
+    _newsTimer = Timer.periodic(const Duration(minutes: 15), (_) {
+      if (_showingNotifications) return;
+      if (_selectedIndex == 0) _loadHomeNews();
+      if (_selectedIndex == 2 && _newsPage == 1 && !_newsLoadingMore) {
+        _loadNews();
+      }
+    });
   }
 
   Future<void> _loadEarthquakeCount() async {
     final feed = await _notificationsRepository.load();
     if (!mounted) return;
-    if (feed.error != null) {
-      setState(() => _earthquakeCount = 0);
-      return;
-    }
+    if (feed.error != null && feed.items.isEmpty) return;
     setState(
       () => _earthquakeCount = feed.items
           .where((item) => item.kind == NotificationKind.earthquake)
@@ -115,25 +126,81 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _loadNews() async {
-    final result = await _newsRepository.load();
+  Future<void> _loadHomeNews() async {
+    if (!_newsRepository.hasPreviewApi) return _loadNews();
+    if (_homeNewsFetching) return;
+    _homeNewsFetching = true;
+    final result = await _newsRepository.loadPreview();
     if (!mounted) return;
     setState(() {
-      _newsItems = result.items;
-      _newsUsingFallback = result.isUsingFallback;
-      _newsFromCache = result.isFromCache;
-      _newsError = result.error;
-      _newsLoading = false;
+      _homeNews = result;
+      _homeNewsFetching = false;
     });
-    if (result.hasUpdates) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final messenger = ScaffoldMessenger.of(context);
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(NewsFeedNotice.updated());
-      });
+  }
+
+  Future<void> _loadNews({bool more = false}) async {
+    if (more && _newsLoadingMore) return;
+    final page = more ? _newsPage + 1 : 1;
+    final request = ++_newsRequest;
+    setState(() {
+      if (more) {
+        _newsLoadingMore = true;
+      } else {
+        _newsLoading = true;
+        _newsError = null;
+      }
+    });
+    final result = await _newsRepository.loadPage(_newsQuery, page: page);
+    if (!mounted || request != _newsRequest) return;
+    setState(() {
+      _newsItems = more
+          ? List.unmodifiable([..._newsItems, ...result.items])
+          : result.items;
+      _newsPage = page;
+      _newsHasMore = result.hasMore;
+      _newsFromStored = result.isFromCache;
+      _newsFromCache = result.isFromCache;
+      _newsUsingFallback = false;
+      _newsError = more ? _newsError : result.error;
+      _newsLoading = false;
+      _newsLoadingMore = false;
+      _newsLoaded = result.error == null || result.isFromCache;
+    });
+    // One full catalog per app run keeps offline browsing current; the list
+    // itself pages through the server.
+    if (!more &&
+        !result.isFromCache &&
+        result.error == null &&
+        !_offlineCatalogRequested) {
+      _offlineCatalogRequested = true;
+      unawaited(
+        _newsRepository.load().then<void>((_) {}, onError: (Object _) {}),
+      );
     }
+  }
+
+  void _onNewsFiltersChanged(NewsQuery query) {
+    if (query == _newsQuery) return;
+    setState(() {
+      _newsQuery = query;
+      _newsLoaded = false;
+      // Old filter results would not match the new filter.
+      _newsItems = const [];
+      _newsHasMore = false;
+      _newsPage = 1;
+      _newsLoading = true;
+      _newsLoadingMore = false;
+      _newsError = null;
+      // Invalidate any in-flight response for the previous filters.
+      _newsRequest++;
+    });
+    // Coalesce typing; chips and dates also land here.
+    _newsDebounce?.cancel();
+    _newsDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted && _selectedIndex == 2 && !_showingNotifications) {
+        _loadNews();
+      }
+    });
   }
 
   Future<HomeForecast> _reloadHomeForecast() {
@@ -160,6 +227,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     contactRepository.lock();
     _newsTimer?.cancel();
+    _newsDebounce?.cancel();
     _notificationTimer?.cancel();
     _internetStatusMonitor.dispose();
     super.dispose();
@@ -192,9 +260,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void _openTab(int index) {
     setState(() {
       if (_selectedIndex != index) _voiceTabHistory.add(_selectedIndex);
+      _visitedTabs.add(index);
       _selectedIndex = index;
       _showingNotifications = false;
     });
+    if (index == 2 && !_newsLoaded) _loadNews();
   }
 
   /// Horizontal swipe over empty space moves to the neighbouring tab.
@@ -250,7 +320,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       case VoiceDestination.contacts:
         _openContacts();
       case VoiceDestination.notifications:
-        setState(() => _showingNotifications = true);
+        setState(() {
+          _visitedTabs.add(_tabCount);
+          _showingNotifications = true;
+        });
       case VoiceDestination.guide:
         Navigator.of(context).push(
           RanahPageRoute<void>(
@@ -287,13 +360,28 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     setState(() {
       _openWeatherTab = weather;
       _showingNotifications = !_showingNotifications;
+      if (_showingNotifications) _visitedTabs.add(_tabCount);
     });
   }
 
   void _openNews(NewsItem item) {
+    if (_newsRepository.hasPreviewApi) {
+      final navigator = Navigator.of(context);
+      navigator.push(
+        RanahPageRoute<void>(
+          context: context,
+          builder: (_) => NewsArticlePage(
+            load: () => _newsRepository.loadDetail(item.id),
+            onBack: () => navigator.pop(),
+          ),
+        ),
+      );
+      return;
+    }
     setState(() {
       _notificationNewsId = item.id;
       _notificationSelectionRevision++;
+      _visitedTabs.add(2);
       _selectedIndex = 2;
       _showingNotifications = false;
     });
@@ -301,6 +389,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final homeNews = _homeNews;
+    final usesPreview = _newsRepository.hasPreviewApi;
     final scaledNavigationLabelSize = MediaQuery.textScalerOf(context)
         .scale(AppTypography.label.fontSize!);
     final bottomNavigationHeight =
@@ -319,12 +409,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         onWeather: _openWeather,
         forecast: _homeForecast,
         onReloadForecast: _reloadHomeForecast,
-        items: _newsItems,
-        isUsingFallback: _newsUsingFallback,
-        isFromCache: _newsFromCache,
-        loadError: _newsError,
-        isLoading: _newsLoading,
-        onRetry: _loadNews,
+        items: usesPreview ? homeNews?.items ?? const [] : _newsItems,
+        isUsingFallback: usesPreview ? false : _newsUsingFallback,
+        isFromCache: usesPreview
+            ? homeNews?.isFromCache ?? false
+            : _newsFromCache,
+        loadError: usesPreview ? homeNews?.error : _newsError,
+        isLoading: usesPreview ? homeNews == null : _newsLoading,
+        onRetry: _loadHomeNews,
       ),
       MapPage(
         initialLocation: _sharedLocation,
@@ -350,7 +442,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         items: _newsItems,
         loadError: _newsError,
         isLoading: _newsLoading,
-        onRetry: _loadNews,
+        filters: _newsQuery,
+        hasMore: _newsHasMore,
+        isLoadingMore: _newsLoadingMore,
+        isUsingStoredData: _newsFromStored,
+        onFiltersChanged: _onNewsFiltersChanged,
+        onLoadMore: () => _loadNews(more: true),
+        onOpenArticle: _newsRepository.hasPreviewApi
+            ? (item) => _newsRepository.loadDetail(item.id)
+            : null,
+        onRetry: () => _loadNews(),
       ),
       MenuPage(
         onOpenMap: () => _openTab(1),
@@ -408,12 +509,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                 ? pages.length
                                 : _selectedIndex,
                             children: [
-                              ...pages,
-                              NotificationsPage(
-                                key: ValueKey(_openWeatherTab),
-                                initialWeather: _openWeatherTab,
-                                repository: _notificationsRepository,
-                              ),
+                              for (var index = 0; index < pages.length; index++)
+                                _visitedTabs.contains(index)
+                                    ? pages[index]
+                                    : const SizedBox.shrink(),
+                              if (_visitedTabs.contains(_tabCount))
+                                NotificationsPage(
+                                  key: ValueKey(_openWeatherTab),
+                                  initialWeather: _openWeatherTab,
+                                  repository: _notificationsRepository,
+                                  onWeatherAreaSelected: () {
+                                    _reloadHomeForecast();
+                                  },
+                                )
+                              else
+                                const SizedBox.shrink(),
                             ],
                           ),
                         ),

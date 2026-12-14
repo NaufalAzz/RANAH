@@ -103,7 +103,7 @@ class _ContactPrivacySettingsState extends State<ContactPrivacySettings> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Kontak pribadi dan bantuan daerah tambahan hanya tersimpan pada perangkat atau profil browser ini. RANAH tidak mengirim atau menyinkronkan kontak tersebut melalui API.',
+                'Kontak pribadi dan bantuan daerah tambahan hanya tersimpan pada perangkat atau profil browser ini. RANAH tidak mengirim atau menyinkronkan kontak tersebut ke server.',
                 style: text,
               ),
               Text(
@@ -111,7 +111,7 @@ class _ContactPrivacySettingsState extends State<ContactPrivacySettings> {
                 style: text,
               ),
               Text(
-                'Audio/transkripsi pengenalan suara dapat diproses layanan OS atau browser sesuai izin mikrofon. Tidak ada sinkronisasi buku kontak melalui API RANAH.',
+                'Audio/transkripsi pengenalan suara dapat diproses layanan OS atau browser sesuai izin mikrofon. Tidak ada sinkronisasi buku kontak melalui server RANAH.',
                 style: text,
               ),
               if (repo.nativeProtection) ...[

@@ -17,6 +17,9 @@
 **/.flutter-plugins
 **/.flutter-plugins-dependencies
 **/android/local.properties
+**/android/key.properties
+**/android/*.jks
+**/android/*.keystore
 
 # Editor dan sistem operasi
 .vscode/

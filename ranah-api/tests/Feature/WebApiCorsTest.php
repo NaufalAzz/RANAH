@@ -2,10 +2,36 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Env;
 use Tests\TestCase;
 
 class WebApiCorsTest extends TestCase
 {
+    public function test_production_only_accepts_explicit_https_origins(): void
+    {
+        $environment = Env::getRepository();
+        $key = 'RANAH_CORS_ALLOWED_ORIGINS';
+        $original = $environment->get($key);
+        config(['app.env' => 'production']);
+        try {
+            $environment->set($key, 'https://ranah.example,https://staging.ranah.example,http://localhost:5000,https://*.example,https://other.example?query');
+            config(['cors' => require config_path('cors.php')]);
+        } finally {
+            if ($original === null) {
+                $environment->clear($key);
+            } else {
+                $environment->set($key, $original);
+            }
+        }
+
+        $this->assertSame(['https://ranah.example', 'https://staging.ranah.example'], config('cors.allowed_origins'));
+        $this->withHeaders(['Origin' => 'https://ranah.example', 'Access-Control-Request-Method' => 'POST'])
+            ->options('/api/pengaduan')->assertNoContent()
+            ->assertHeader('Access-Control-Allow-Origin', 'https://ranah.example');
+        $this->withHeaders(['Origin' => 'http://127.0.0.1:59910', 'Access-Control-Request-Method' => 'GET'])
+            ->options('/api/notifikasi')->assertNoContent()->assertHeaderMissing('Access-Control-Allow-Origin');
+    }
+
     public function test_local_web_origin_can_preflight_public_get_endpoints(): void
     {
         foreach ([

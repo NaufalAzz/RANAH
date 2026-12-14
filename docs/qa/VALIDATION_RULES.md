@@ -9,10 +9,11 @@ Privasi kontak: mutasi, editor, pencarian dan konfirmasi telepon tambahan memeri
 | Field | Aturan frontend dan backend | Pesan / hasil gagal |
 | --- | --- | --- |
 | Nama | Wajib, trim, teks, maksimal 150 karakter Unicode | Nama pelapor wajib diisi / maksimal 150 karakter. |
-| Telepon | Wajib, 8 digit atau lebih, maksimal 30 karakter; `+` hanya di awal; angka, spasi, titik, kurung dan tanda hubung | Masukkan nomor telepon yang valid. API juga menjelaskan kegagalan tipe/panjang. |
-| Kategori | Wajib salah satu: Erupsi gunung api, Gempa bumi, Banjir, Tsunami, Lainnya | Pilih kategori yang tersedia. |
-| Lokasi | Wajib, trim, teks, maksimal 255 karakter | Error dekat field, tanpa menghapus input. |
-| Deskripsi | Wajib, trim, 10–10.000 karakter Unicode | Deskripsi kejadian wajib diisi / minimal 10 / maksimal 10.000 karakter. |
+| Email pelapor | Wajib di form Web/Android; trim, maksimal 254 karakter; API memvalidasi format RFC dan menolak karakter kontrol | Masukkan alamat email yang valid. Format tidak membuktikan kepemilikan. |
+| Telepon lama | API masih menerima telepon sebagai pengganti email untuk klien lama; minimal 8 digit, maksimal 30 karakter | Masukkan nomor telepon yang valid. Tidak muncul di form baru. |
+| Kategori | Masalah aplikasi, Data tidak akurat, Saran fitur, Lainnya. API masih menerima kategori lama | Pilih kategori yang tersedia. |
+| Halaman atau fitur | Wajib, trim, teks, maksimal 255 karakter; field API tetap `lokasi_kejadian` | Error dekat field, tanpa menghapus input. |
+| Deskripsi masalah | Wajib, trim, 10–10.000 karakter Unicode | Error dekat field, tanpa menghapus input. |
 | Persetujuan | Diperlukan sebelum kirim; API `accepted` | Error dekat checkbox; request tidak dikirim jika frontend belum mendapat persetujuan. |
 | Foto | Opsional, paling banyak 3; JPG/JPEG, PNG, WebP; maksimal 5 MB per file | Frontend memeriksa ukuran/tipe yang tersedia; backend memeriksa file, isi gambar, MIME dan ukuran sebagai pemeriksaan utama. |
 | Koordinat API | Opsional; jika satu diisi, pasangannya wajib; lintang -90…90, bujur -180…180 | 422; tidak menyimpan laporan. |
@@ -31,7 +32,8 @@ Validator frontend berada pada `ComplaintValidation` di paket bersama. Validasi 
 7. Kuitansi hanya diterima frontend pada HTTP 201 dengan `success=true`, ID dan waktu penerimaan yang dapat dibaca. Timeout, 422, 429, respons rusak dan status lain tidak menampilkan sukses.
 8. Input tetap berada pada controller setelah gagal. Setelah sukses, form termasuk dropdown direset. Penerimaan laporan tidak dianggap sebagai penanganan bencana selesai.
 9. Timestamp penerimaan ditetapkan server; field tambahan seperti status, ID atau timestamp dari klien tidak digunakan untuk mass assignment.
-10. Batas API pengaduan tetap 5 request/menit/IP. Retry juga melewati throttle. Klien lama tanpa kunci tetap diterima, sehingga deduplikasi untuk klien tersebut tidak dijamin.
+10. Batas pengaduan: 5 percobaan/menit/IP, 20 percobaan/jam/IP, dan 3 percobaan/jam untuk pasangan email+IP. Huruf besar/kecil pada email memakai kuota sama. Retry juga dihitung. HTTP 429 memberi `Retry-After` saat tersedia; form tetap terisi. Klien lama tanpa kunci tetap diterima, sehingga deduplikasi untuk klien tersebut tidak dijamin.
+11. SMTP memakai alamat RANAH sebagai `From`. Email pelapor hanya menjadi `Reply-To` untuk tim RANAH; tidak dikirimi balasan otomatis. Pengulangan dengan kunci yang sama tidak mengirim notifikasi lagi. Kegagalan SMTP tidak membatalkan laporan yang tersimpan.
 
 Kunci retry saat ini hidup dalam sesi objek repository/API, belum disimpan melewati restart aplikasi. Format telepon ini memeriksa bentuk, bukan membuktikan kepemilikan nomor. Teks diperlakukan sebagai teks oleh Flutter; tidak mengeksekusi HTML dan tidak menambahkan aturan pemblokiran kata yang tidak diminta.
 
@@ -49,13 +51,15 @@ Kunci retry saat ini hidup dalam sesi objek repository/API, belum disimpan melew
 | Kontak | Konfirmasi panggilan dan pembatasan nomor belum terverifikasi tetap berlaku. |
 | Hak akses | `/api/user` memakai Sanctum; pembacaan/penghapusan pengaduan publik tidak tersedia; halaman admin hanya pratinjau. |
 
-Tidak ada formulir email pengguna, perubahan status pengaduan, endpoint CRUD admin atau penghapusan data berelasi publik. Tidak membuat aturan email, role atau status baru untuk fitur yang belum ada.
+Tidak ada login pelapor, verifikasi kepemilikan email, perubahan status pengaduan, endpoint CRUD admin, atau penghapusan data berelasi publik.
 
 ## Migrasi
 
 Migration `2026_11_30_083333_add_submission_identity_to_pengaduan_table.php` menambahkan dua kolom nullable dan unique index. Record lama tetap dapat dibaca. Pada 30 November 2026 migration ini berhasil diterapkan secara khusus pada aplikasi lokal setelah konfigurasi `APP_ENV=local`, MySQL `127.0.0.1` dan status migration diperiksa. Tidak menambah atau menghapus record aplikasi untuk pengujian. Lingkungan lain perlu menjalankan `php artisan migrate` sebelum memakai klien baru.
 
 Tes PHPUnit dan E2E tetap menjalankan migration pada database pengujian masing-masing. Database aplikasi tidak dipakai sebagai data pengujian.
+
+Migration `2026_12_12_130320_add_email_pelapor_to_pengaduan_table.php` sudah diterapkan di MySQL lokal. Email nullable agar laporan lama tetap terbaca; telepon nullable untuk laporan baru. Rollback skema menolak penghapusan kolom bila ada email yang sudah tersimpan.
 
 ## Proses peta dan Siaga
 
