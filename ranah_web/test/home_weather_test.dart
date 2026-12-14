@@ -4,6 +4,9 @@ import 'package:ranah_accessibility/ranah_accessibility.dart';
 import 'package:ranah_web/models/bmkg_notification.dart';
 import 'package:ranah_web/pages/home_page.dart';
 import 'package:ranah_web/services/notifications_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/reduce_motion.dart';
 
 void main() {
   testWidgets('Home legend wraps at 130% on a compact viewport', (
@@ -32,6 +35,8 @@ void main() {
     tester,
   ) async {
     var opened = false;
+    SharedPreferences.setMockInitialValues({});
+    reduceMotionForTest(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: HomePage(

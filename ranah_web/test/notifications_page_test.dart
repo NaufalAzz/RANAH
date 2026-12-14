@@ -8,6 +8,7 @@ import 'package:ranah_web/models/bmkg_notification.dart';
 import 'package:ranah_web/pages/notifications_page.dart';
 import 'package:ranah_web/services/notifications_repository.dart';
 import 'package:ranah_web/services/browser_geolocation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets(
@@ -161,6 +162,7 @@ void main() {
   testWidgets('weather uses the current verified area with a manual choice', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
     final forecasts = _FakeForecastRepository();
     await tester.pumpWidget(
       MaterialApp(

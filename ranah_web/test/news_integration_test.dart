@@ -13,6 +13,8 @@ import 'package:ranah_web/pages/news_page.dart';
 import 'package:ranah_web/services/news_repository.dart';
 import 'package:ranah_web/services/ranah_api_client.dart';
 
+import 'support/reduce_motion.dart';
+
 void main() {
   final stories = [
     _story(
@@ -38,16 +40,27 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    var requests = 0;
+    reduceMotionForTest(tester);
+    final requests = <Uri>[];
     final repository = NewsRepository(
       client: RanahApiClient(
         client: MockClient((request) async {
-          requests++;
+          requests.add(request.url);
+          if (request.url.path == '/api/berita/101') {
+            return http.Response(
+              jsonEncode({'success': true, 'data': _apiStory()}),
+              200,
+            );
+          }
           expect(request.url.path, '/api/berita');
           return http.Response(
             jsonEncode({
               'success': true,
-              'data': [_apiStory()],
+              'data': [
+                _apiStory()
+                  ..remove('isi')
+                  ..['ringkasan'] = 'Ringkasan berita API.',
+              ],
               'meta': {'edisi': 'terbaru', 'has_more': false},
             }),
             200,
@@ -62,7 +75,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Kabar banjir Padang'), findsWidgets);
     expect(_networkImageUrls(tester), contains(_apiStory()['gambar']));
-    expect(requests, 1);
+    expect(requests.single.queryParameters, {
+      'edisi': 'terbaru',
+      'per_page': '3',
+    });
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Berita').first);
@@ -70,11 +86,18 @@ void main() {
     expect(find.text('Berita Kebencanaan'), findsOneWidget);
     expect(find.text('Kabar banjir Padang'), findsOneWidget);
     expect(_networkImageUrls(tester), contains(_apiStory()['gambar']));
-    expect(requests, 2);
+    expect(requests, hasLength(2));
+    expect(requests.last.queryParameters, {
+      'edisi': 'terbaru',
+      'per_page': '20',
+      'page': '1',
+    });
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Kabar banjir Padang').last);
     await tester.pumpAndSettle();
+    expect(requests, hasLength(3));
+    expect(requests.last.path, '/api/berita/101');
     expect(find.text('Isi berita API untuk detail.'), findsOneWidget);
     expect(find.text('Sumber: BNPB'), findsOneWidget);
     expect(find.text('Penulis: Penulis contoh'), findsOneWidget);

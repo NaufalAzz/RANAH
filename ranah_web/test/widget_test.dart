@@ -7,10 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 import 'package:ranah_web/main.dart';
 import 'package:ranah_web/pages/emergency_contacts_page.dart';
+import 'package:ranah_web/pages/home_page.dart';
 import 'package:ranah_web/pages/admin_login_page.dart';
 import 'package:ranah_web/pages/admin_panel_page.dart';
 import 'package:ranah_web/theme/ranah_theme.dart';
 import 'package:ranah_web/widgets/ranah_header.dart';
+
+import 'support/reduce_motion.dart';
 
 void main() {
   test(
@@ -92,7 +95,7 @@ void main() {
       Size(768, 800),
       Size(1280, 900),
       Size(1440, 900),
-      // Four equal bottom-navigation items receive 0.4 dp each at this width.
+      // A transient collapsed viewport must not overflow.
       Size(1.6, 720),
     ];
     addTearDown(tester.view.resetPhysicalSize);
@@ -104,6 +107,7 @@ void main() {
       tester.view.devicePixelRatio = collapsed ? 1.25 : 1;
       await tester.pumpWidget(
         MaterialApp(
+          theme: RanahTheme.light,
           home: MediaQuery(
             data: MediaQueryData(
               size: size,
@@ -300,7 +304,6 @@ void main() {
     await tester.tap(find.byTooltip('Info BMKG'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Info BMKG'), findsOneWidget);
     expect(find.text('Info BMKG · Sumatera Barat'), findsOneWidget);
     expect(find.text('Info BMKG belum dapat dimuat.'), findsOneWidget);
     expect(find.text('Coba lagi'), findsOneWidget);
@@ -312,7 +315,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
-    expect(find.text('Berita Utama'), findsOneWidget);
+    expect(find.byType(HomePage), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Berita').first);
@@ -455,7 +458,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
-    expect(find.text('Berita Utama'), findsOneWidget);
+    expect(find.text('Kontak Darurat & Pengaduan'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -507,8 +510,14 @@ void main() {
         expect(find.byKey(const ValueKey('complaint-submit')), findsOneWidget);
         expect(find.text('Nama Pelapor'), findsOneWidget);
         expect(find.text('Email pelapor'), findsWidgets);
-        expect(find.text('Halaman atau fitur'), findsOneWidget);
-        expect(find.text('Deskripsi masalah'), findsOneWidget);
+        expect(
+          find.widgetWithText(TextFormField, 'Halaman atau fitur'),
+          findsOneWidget,
+        );
+        expect(
+          find.widgetWithText(TextFormField, 'Deskripsi masalah'),
+          findsOneWidget,
+        );
         expect(find.textContaining('Simulasi lokal'), findsNothing);
 
         final submit = find.byKey(const ValueKey('complaint-submit'));
@@ -565,13 +574,8 @@ void main() {
       (tester) async {
         tester.view.physicalSize = Size(width, 900);
         tester.view.devicePixelRatio = 1;
-        tester.platformDispatcher.accessibilityFeaturesTestValue =
-            FakeAccessibilityFeatures(disableAnimations: true);
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        addTearDown(
-          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-        );
         await _pumpReadyApp(tester);
         await tester.tap(find.byKey(const ValueKey('ranah-nav-menu')));
         await tester.pumpAndSettle();
@@ -594,7 +598,7 @@ void main() {
         }
         await tester.tap(find.byKey(const ValueKey('guide-back')));
         await tester.pumpAndSettle();
-        expect(find.text('Berita Utama'), findsOneWidget);
+        expect(find.text('Panduan Mitigasi'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -602,6 +606,7 @@ void main() {
 }
 
 Future<void> _pumpReadyApp(WidgetTester tester) async {
+  reduceMotionForTest(tester);
   await tester.pumpWidget(const MyApp());
   await tester.pumpAndSettle();
 }

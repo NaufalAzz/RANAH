@@ -6,6 +6,8 @@ import 'package:ranah_web/app/ranah_app.dart';
 import 'package:ranah_web/pages/mitigation_guide_page.dart';
 import 'package:ranah_web/theme/ranah_theme.dart';
 
+import 'support/reduce_motion.dart';
+
 class SilentVoiceEngine implements VoiceEngine {
   void Function(String, bool)? result;
   @override
@@ -29,6 +31,7 @@ void main() {
     tester,
   ) async {
     var requests = 0;
+    reduceMotionForTest(tester);
     await tester.pumpWidget(
       MaterialApp(
         theme: RanahTheme.light,
@@ -62,6 +65,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final engine = SilentVoiceEngine();
+    reduceMotionForTest(tester);
     await tester.pumpWidget(
       MaterialApp(
         theme: RanahTheme.light,

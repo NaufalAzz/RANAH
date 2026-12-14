@@ -14,6 +14,8 @@ import 'package:ranah_web/services/ranah_api_client.dart';
 import 'package:ranah_web/services/hazard_analysis_repository.dart';
 import 'package:ranah_web/services/osm_assembly_point_repository.dart';
 
+import 'support/reduce_motion.dart';
+
 void main() {
   testWidgets('map lookups run once and survive navigation away and back', (
     tester,
@@ -46,6 +48,7 @@ void main() {
     RanahApiClient client() =>
         RanahApiClient(baseUrl: 'https://api.example.test/api', client: api);
 
+    reduceMotionForTest(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: RanahShell(
@@ -157,6 +160,7 @@ void main() {
         client: payload,
       );
 
+      reduceMotionForTest(tester);
       await tester.pumpWidget(
         MaterialApp(
           home: RanahShell(

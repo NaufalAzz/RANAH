@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ranah_web/main.dart';
 import 'package:ranah_web/widgets/ranah_header.dart';
 
+import 'support/reduce_motion.dart';
+
 void main() {
   testWidgets('a collapsed browser surface preserves the last usable layout', (
     tester,
@@ -11,6 +13,7 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
+    reduceMotionForTest(tester);
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(RanahHeader)), const Size(1440, 64));
@@ -51,6 +54,7 @@ void main() {
       addTearDown(tester.view.display.resetSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
+      reduceMotionForTest(tester);
       await tester.pumpWidget(const MyApp());
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(RanahHeader)), const Size(1440, 64));
@@ -75,6 +79,7 @@ void main() {
     addTearDown(tester.view.display.resetSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
+    reduceMotionForTest(tester);
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -101,6 +106,7 @@ void main() {
       tester.view.physicalSize = viewport;
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
+      reduceMotionForTest(tester);
       await tester.pumpWidget(const MyApp());
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(Scaffold)), viewport);

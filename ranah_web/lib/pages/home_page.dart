@@ -657,14 +657,16 @@ class _VolcanoTile extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 3),
-                              child: Text(
-                                'Gunung Dipantau',
-                                style: TextStyle(
-                                  color: tokens.textSecondary,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
+                            Flexible(
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 3),
+                                child: Text(
+                                  'Gunung Dipantau',
+                                  style: TextStyle(
+                                    color: tokens.textSecondary,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ),

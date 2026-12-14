@@ -7,6 +7,8 @@ import 'package:ranah_web/theme/ranah_theme.dart';
 import 'package:ranah_web/main.dart';
 import 'package:ranah_web/widgets/voice_navigation_hint.dart';
 
+import 'support/reduce_motion.dart';
+
 class ControlledVoiceEngine implements VoiceEngine, VoiceCaptureActivity {
   @override
   final ValueNotifier<bool> captureActive = ValueNotifier<bool>(false);
@@ -43,6 +45,7 @@ void main() {
   testWidgets('header text size control is blocked by the voice modal', (
     tester,
   ) async {
+    reduceMotionForTest(tester);
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
     final textSize = find.byKey(const ValueKey('text-size-control'));

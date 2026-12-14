@@ -10,6 +10,8 @@ import 'package:ranah_web/services/news_repository.dart';
 import 'package:ranah_web/services/ranah_api_client.dart';
 import 'package:ranah_web/services/osm_assembly_point_repository.dart';
 
+import 'support/reduce_motion.dart';
+
 void main() {
   testWidgets(
     'activity list opens API detail and preserves source timestamps',
@@ -93,6 +95,7 @@ void main() {
         client: MockClient((request) async => responseFor(request)),
       );
 
+      reduceMotionForTest(tester);
       await tester.pumpWidget(
         MaterialApp(
           home: RanahShell(
