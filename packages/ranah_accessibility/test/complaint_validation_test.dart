@@ -35,7 +35,7 @@ void main() {
     expect(ComplaintValidation.location('a' * 255), isNull);
     expect(
       ComplaintValidation.location('a' * 256),
-      'Lokasi kejadian maksimal 255 karakter.',
+      'Halaman atau fitur maksimal 255 karakter.',
     );
   });
   test('description boundaries include trimmed input and Unicode', () {
