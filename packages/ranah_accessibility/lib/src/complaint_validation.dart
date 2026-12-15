@@ -30,15 +30,20 @@ abstract final class ComplaintValidation {
     return null;
   }
 
-  static String? email(String? value) {
+  // Email boleh kosong bila telepon terisi; server: required_without:nomor_telepon.
+  static String? email(String? value, {bool required = true}) {
     final address = (value ?? '').trim();
-    if (address.isEmpty) return 'Email pelapor wajib diisi.';
+    if (address.isEmpty) {
+      return required ? 'Email pelapor wajib diisi.' : null;
+    }
     if (address.length > 254 ||
         !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(address)) {
       return 'Masukkan alamat email yang valid.';
     }
     return null;
   }
+
+  static bool hasText(String? value) => (value ?? '').trim().isNotEmpty;
 
   static String rateLimitMessage(String? retryAfter) {
     final seconds = int.tryParse(retryAfter ?? '') ?? 0;

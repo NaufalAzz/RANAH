@@ -61,6 +61,7 @@ class BnpbArchiveImportTest extends TestCase
         $this->assertSame(0, Artisan::call('ranah:import-bnpb-archive', ['--publish' => true]));
         $this->assertTrue($publishedAt->equalTo($item->fresh()->waktu_publikasi));
         $this->assertNull($item->waktu_kejadian);
+        $this->assertSame('2026-05-05', $item->tanggal_kejadian?->toDateString());
         $this->assertNull($item->sumber_id);
         $this->assertNull($item->url_sumber);
         $this->assertNotNull($item->waktu_pengambilan);

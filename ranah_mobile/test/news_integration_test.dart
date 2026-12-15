@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,20 +16,17 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   setUp(setUpPhoneMocks);
-  late Directory tempDirectory;
   late GunungLocalStore store;
 
   setUpAll(sqfliteFfiInit);
-  setUp(() async {
-    tempDirectory = await Directory.systemTemp.createTemp('ranah-news-widget-');
+  setUp(() {
     store = GunungLocalStore(
-      factory: databaseFactoryFfi,
-      databasePath: '${tempDirectory.path}/news.db',
+      factory: databaseFactoryFfiNoIsolate,
+      databasePath: inMemoryDatabasePath,
     );
   });
   tearDown(() async {
     await store.close();
-    await tempDirectory.delete(recursive: true);
   });
 
   testWidgets(
@@ -38,10 +34,9 @@ void main() {
     (tester) async {
       final api = _CompletingNewsApi();
       await tester.pumpWidget(
-        RanahApp(
-          mapTilesEnabled: false,
+        _app(
+          tester,
           newsRepository: NewsRepository(api: api, localStore: store),
-          internetStatusMonitor: createTestInternetStatusMonitor(),
         ),
       );
       await tester.pump(const Duration(milliseconds: 3300));
@@ -82,9 +77,8 @@ void main() {
     'successful empty server response is shown as empty, not examples',
     (tester) async {
       await tester.pumpWidget(
-        RanahApp(
-          mapTilesEnabled: false,
-          internetStatusMonitor: createTestInternetStatusMonitor(),
+        _app(
+          tester,
           newsRepository: NewsRepository(
             api: _ImmediateNewsApi([]),
             localStore: store,
@@ -96,27 +90,14 @@ void main() {
       await _flushLocalDatabase(tester);
       await tester.pump();
 
-      await tester.scrollUntilVisible(
-        find.text('Belum ada berita yang dipublikasikan.'),
-        120,
-        scrollable: find
-            .descendant(
-              of: find.byType(HomePage),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
       expect(
-        find.text('Belum ada berita yang dipublikasikan.'),
+        find.text('Belum ada berita yang dipublikasikan.', skipOffstage: false),
         findsOneWidget,
       );
       expect(find.textContaining('Contoh:'), findsNothing);
       await tester.tap(find.text('Berita'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Belum ada berita yang dipublikasikan.'),
-        findsOneWidget,
-      );
+      expect(find.text('Belum ada berita terbaru.'), findsOneWidget);
       expect(find.textContaining('Contoh:'), findsNothing);
     },
   );
@@ -133,9 +114,8 @@ void main() {
     );
 
     await tester.pumpWidget(
-      RanahApp(
-        mapTilesEnabled: false,
-        internetStatusMonitor: createTestInternetStatusMonitor(),
+      _app(
+        tester,
         newsRepository: NewsRepository(
           api: _ImmediateNewsApi([_newsItem()]),
           localStore: store,
@@ -204,9 +184,8 @@ void main() {
         () => store.saveNewsIfChanged([bmkgFixture], checkedAt: DateTime.now()),
       );
       await tester.pumpWidget(
-        RanahApp(
-          mapTilesEnabled: false,
-          internetStatusMonitor: createTestInternetStatusMonitor(),
+        _app(
+          tester,
           newsRepository: NewsRepository(
             api: _ImmediateNewsApi([bmkgFixture]),
             localStore: store,
@@ -294,6 +273,17 @@ void main() {
   });
 }
 
+Widget _app(WidgetTester tester, {required NewsRepository newsRepository}) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  return RanahApp(
+    mapTilesEnabled: false,
+    internetStatusMonitor: createTestInternetStatusMonitor(),
+    newsRepository: newsRepository,
+  );
+}
+
 Finder _newsScrollable() => find.descendant(
   of: find.byKey(const PageStorageKey('news-list-scroll')),
   matching: find.byType(Scrollable),
@@ -351,18 +341,57 @@ String _formatFixtureDateTime(DateTime value) {
       '${local.minute.toString().padLeft(2, '0')}';
 }
 
-class _ImmediateNewsApi implements NewsApi {
+class _ImmediateNewsApi implements NewsPageApi {
   _ImmediateNewsApi(this.items);
 
   final List<dynamic> items;
 
   @override
   Future<List<dynamic>> getBerita() async => items;
+
+  @override
+  Future<List<dynamic>> getBeritaPreview() async => items;
+
+  @override
+  Future<Map<String, dynamic>?> getBeritaDetail(String id) async => items
+      .cast<Map<String, dynamic>>()
+      .where((item) => '${item['id']}' == id)
+      .firstOrNull;
+
+  @override
+  Future<NewsApiPage> getBeritaPage({
+    required String edition,
+    String query = '',
+    String category = '',
+    String region = '',
+    DateTime? start,
+    DateTime? end,
+    int page = 1,
+    int perPage = 20,
+  }) async => NewsApiPage(items: items, hasMore: false);
 }
 
-class _CompletingNewsApi implements NewsApi {
+class _CompletingNewsApi implements NewsPageApi {
   final completer = Completer<List<dynamic>>();
 
   @override
   Future<List<dynamic>> getBerita() => completer.future;
+
+  @override
+  Future<List<dynamic>> getBeritaPreview() => completer.future;
+
+  @override
+  Future<Map<String, dynamic>?> getBeritaDetail(String id) async => null;
+
+  @override
+  Future<NewsApiPage> getBeritaPage({
+    required String edition,
+    String query = '',
+    String category = '',
+    String region = '',
+    DateTime? start,
+    DateTime? end,
+    int page = 1,
+    int perPage = 20,
+  }) async => NewsApiPage(items: await completer.future, hasMore: false);
 }

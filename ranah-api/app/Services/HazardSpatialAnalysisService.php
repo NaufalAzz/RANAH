@@ -62,9 +62,10 @@ class HazardSpatialAnalysisService
                     ], JSON_THROW_ON_ERROR),
                     'geometryType' => 'esriGeometryPoint',
                     'inSR' => 4326,
+                    'outSR' => 4326,
                     'spatialRel' => 'esriSpatialRelIntersects',
                     'outFields' => 'objectid,namobj,indga,thterbit,metadata',
-                    'returnGeometry' => 'false',
+                    'returnGeometry' => 'true',
                 ]);
 
             $response->throw();
@@ -77,7 +78,7 @@ class HazardSpatialAnalysisService
             }
 
             $matches = array_map(
-                fn (mixed $feature): array => $this->parseFeature($feature),
+                fn (mixed $feature): array => $this->parseFeature($feature, $latitude, $longitude),
                 $payload['features'],
             );
         } catch (ConnectionException|RequestException $exception) {
@@ -121,7 +122,7 @@ class HazardSpatialAnalysisService
     }
 
     /** @return array<string, mixed> */
-    private function parseFeature(mixed $feature): array
+    private function parseFeature(mixed $feature, float $latitude, float $longitude): array
     {
         $attributes = is_array($feature) ? ($feature['attributes'] ?? null) : null;
         if (! is_array($attributes)) {
@@ -143,12 +144,153 @@ class HazardSpatialAnalysisService
             throw new UnexpectedValueException('BIG feature attributes failed validation.');
         }
 
+        $rings = $this->polygonRings($feature);
+
         return [
             'nama_gunung' => $name,
             'zona_krb' => 'KRB '.['I', 'II', 'III'][$zone - 1],
             'indga' => $zone,
             'tahun_peta' => $year,
             'id_fitur_sumber' => $sourceId,
+            'jarak_batas_meter' => $rings === null
+                ? null
+                : round($this->distanceToBoundaryMeters($latitude, $longitude, $rings)),
+            'arah_keluar_derajat' => $rings === null
+                ? null
+                : $this->exitBearingDegrees($latitude, $longitude, $rings),
+        ];
+    }
+
+    /**
+     * Reads polygon rings from an ArcGIS feature without trusting their shape.
+     * A malformed geometry only disables the exit hint; zone matching stays valid.
+     *
+     * @return list<list<array{0: float, 1: float}>>|null
+     */
+    private function polygonRings(mixed $feature): ?array
+    {
+        $rings = is_array($feature) ? ($feature['geometry']['rings'] ?? null) : null;
+        if (! is_array($rings) || $rings === []) {
+            return null;
+        }
+        $validated = [];
+        foreach ($rings as $ring) {
+            if (! is_array($ring) || count($ring) < 3) {
+                return null;
+            }
+            $points = [];
+            foreach ($ring as $point) {
+                if (! is_array($point) || count($point) < 2) {
+                    return null;
+                }
+                $longitude = filter_var($point[0], FILTER_VALIDATE_FLOAT);
+                $latitude = filter_var($point[1], FILTER_VALIDATE_FLOAT);
+                if ($longitude === false || $latitude === false
+                    || $longitude < -180 || $longitude > 180
+                    || $latitude < -90 || $latitude > 90) {
+                    return null;
+                }
+                $points[] = [(float) $longitude, (float) $latitude];
+            }
+            $validated[] = $points;
+        }
+
+        return $validated;
+    }
+
+    /** @param list<list<array{0: float, 1: float}>> $rings */
+    private function distanceToBoundaryMeters(float $latitude, float $longitude, array $rings): float
+    {
+        $nearest = PHP_FLOAT_MAX;
+        foreach ($rings as $ring) {
+            $count = count($ring);
+            for ($index = 0, $previous = $count - 1; $index < $count; $previous = $index++) {
+                $nearest = min($nearest, $this->segmentDistanceMeters(
+                    $latitude,
+                    $longitude,
+                    $ring[$previous],
+                    $ring[$index],
+                ));
+            }
+        }
+
+        return $nearest;
+    }
+
+    /**
+     * Direction toward the closest boundary segment. It is an exit hint from
+     * the mapped hazard polygon, not a checked or official evacuation route.
+     *
+     * @param  list<list<array{0: float, 1: float}>>  $rings
+     */
+    private function exitBearingDegrees(float $latitude, float $longitude, array $rings): ?float
+    {
+        $bestDistance = PHP_FLOAT_MAX;
+        $bestPoint = null;
+        foreach ($rings as $ring) {
+            $count = count($ring);
+            for ($index = 0, $previous = $count - 1; $index < $count; $previous = $index++) {
+                [$distance, $point] = $this->closestPointOnSegment(
+                    $latitude,
+                    $longitude,
+                    $ring[$previous],
+                    $ring[$index],
+                );
+                if ($distance < $bestDistance) {
+                    $bestDistance = $distance;
+                    $bestPoint = $point;
+                }
+            }
+        }
+        if ($bestPoint === null) {
+            return null;
+        }
+        $latitudeRadians = deg2rad($latitude);
+        $deltaLongitude = deg2rad($bestPoint[0] - $longitude);
+        $targetLatitude = deg2rad($bestPoint[1]);
+        $bearing = atan2(
+            sin($deltaLongitude) * cos($targetLatitude),
+            cos($latitudeRadians) * sin($targetLatitude)
+                - sin($latitudeRadians) * cos($targetLatitude) * cos($deltaLongitude),
+        );
+
+        return round(fmod(rad2deg($bearing) + 360, 360), 1);
+    }
+
+    /** @param array{0: float, 1: float} $from @param array{0: float, 1: float} $to */
+    private function segmentDistanceMeters(float $latitude, float $longitude, array $from, array $to): float
+    {
+        return $this->closestPointOnSegment($latitude, $longitude, $from, $to)[0];
+    }
+
+    /**
+     * Local equirectangular projection is accurate enough for a few kilometres
+     * around the point, which is the only scale of these exit hints.
+     *
+     * @param  array{0: float, 1: float}  $from
+     * @param  array{0: float, 1: float}  $to
+     * @return array{0: float, 1: array{0: float, 1: float}}
+     */
+    private function closestPointOnSegment(float $latitude, float $longitude, array $from, array $to): array
+    {
+        $metersPerDegree = 111_320.0;
+        $scaleX = $metersPerDegree * cos(deg2rad($latitude));
+        $fromX = ($from[0] - $longitude) * $scaleX;
+        $fromY = ($from[1] - $latitude) * $metersPerDegree;
+        $toX = ($to[0] - $longitude) * $scaleX;
+        $toY = ($to[1] - $latitude) * $metersPerDegree;
+        $deltaX = $toX - $fromX;
+        $deltaY = $toY - $fromY;
+        $lengthSquared = $deltaX * $deltaX + $deltaY * $deltaY;
+        $t = $lengthSquared === 0.0
+            ? 0.0
+            : max(0.0, min(1.0, -($fromX * $deltaX + $fromY * $deltaY) / $lengthSquared));
+        $closestX = $fromX + $t * $deltaX;
+        $closestY = $fromY + $t * $deltaY;
+
+        return [
+            sqrt($closestX * $closestX + $closestY * $closestY),
+            [$longitude + $closestX / $scaleX, $latitude + $closestY / $metersPerDegree],
         ];
     }
 

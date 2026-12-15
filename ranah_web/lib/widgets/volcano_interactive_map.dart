@@ -88,187 +88,190 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
         border: Border.all(color: tokens.line),
       ),
       clipBehavior: Clip.antiAlias,
-    child: FutureBuilder<VerifiedKrbDataset>(
-      future: _datasetFuture,
-      builder: (context, snapshot) {
-        final dataset = snapshot.data;
-        final features = dataset?.forGunung(widget.gunung) ?? const [];
-        final marker = _markerFor(widget.gunung);
-        final center =
-            marker?.position ?? _centerOf(features) ?? const LatLng(-2.5, 118);
-        final polygons = widget.showKrb
-            ? features.expand((feature) => feature.polygons).toList()
-            : const <Polygon>[];
+      child: FutureBuilder<VerifiedKrbDataset>(
+        future: _datasetFuture,
+        builder: (context, snapshot) {
+          final dataset = snapshot.data;
+          final features = dataset?.forGunung(widget.gunung) ?? const [];
+          final marker = _markerFor(widget.gunung);
+          final center =
+              marker?.position ??
+              _centerOf(features) ??
+              const LatLng(-2.5, 118);
+          final polygons = widget.showKrb
+              ? features.expand((feature) => feature.polygons).toList()
+              : const <Polygon>[];
 
-        return Column(
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  FlutterMap(
-                    key: ValueKey(
-                      'web-volcano-map-${widget.gunung.id}-${features.length}',
-                    ),
-                    options: MapOptions(
-                      initialCenter: center,
-                      initialCameraFit: features.isEmpty
-                          ? null
-                          : CameraFit.bounds(
-                              bounds: LatLngBounds.fromPoints([
-                                ...features
-                                    .expand((f) => f.polygons)
-                                    .expand((p) => p.points),
-                                if (marker != null) marker.position,
-                              ]),
-                              padding: const EdgeInsets.all(32),
-                              maxZoom: 13,
-                            ),
-                      initialZoom: marker != null || features.isNotEmpty
-                          ? 8
-                          : 4,
-                      minZoom: 3,
-                      maxZoom: 18,
-                      interactionOptions: const InteractionOptions(
-                        flags: InteractiveFlag.all,
-                        scrollWheelVelocity: 0.005,
+          return Column(
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    FlutterMap(
+                      key: ValueKey(
+                        'web-volcano-map-${widget.gunung.id}-${features.length}',
                       ),
-                      onPositionChanged: (camera, _) =>
-                          _mapZoom.value = camera.zoom,
-                    ),
-                    mapController: widget.mapController,
-                    children: [
-                      if (widget.tilesEnabled)
-                        TileLayer(
-                          urlTemplate: _openStreetMapTiles,
-                          userAgentPackageName: 'com.ranah.web',
-                          maxNativeZoom: 19,
-                          errorTileCallback: (_, _, _) {
-                            // Ignore tile details; the map area reports that
-                            // the network background is unavailable.
-                            if (mounted && !_tileLoadFailed) {
-                              setState(() => _tileLoadFailed = true);
-                            }
-                          },
+                      options: MapOptions(
+                        initialCenter: center,
+                        initialCameraFit: features.isEmpty
+                            ? null
+                            : CameraFit.bounds(
+                                bounds: LatLngBounds.fromPoints([
+                                  ...features
+                                      .expand((f) => f.polygons)
+                                      .expand((p) => p.points),
+                                  if (marker != null) marker.position,
+                                ]),
+                                padding: const EdgeInsets.all(32),
+                                maxZoom: 13,
+                              ),
+                        initialZoom: marker != null || features.isNotEmpty
+                            ? 8
+                            : 4,
+                        minZoom: 3,
+                        maxZoom: 18,
+                        interactionOptions: const InteractionOptions(
+                          flags: InteractiveFlag.all,
+                          scrollWheelVelocity: 0.005,
                         ),
-                      if (polygons.isNotEmpty) PolygonLayer(polygons: polygons),
-                      if (marker != null)
-                        ValueListenableBuilder<double?>(
-                          valueListenable: _mapZoom,
-                          builder: (context, zoom, _) {
-                            final size = (46 * (1 + ((zoom ?? 8) - 4) * .1))
-                                .clamp(46.0, 96.0);
-                            return MarkerLayer(
-                              markers: [
-                                Marker(
-                                  point: marker.position,
-                                  width: size + 6,
-                                  height: size + 10,
-                                  child: Tooltip(
-                                    message: widget.gunung.nama,
-                                    child: IconButton(
-                                      key: ValueKey(
-                                        'web-volcano-marker-${widget.gunung.id}',
-                                      ),
-                                      padding: EdgeInsets.zero,
-                                      onPressed: () => _showMarker(marker),
-                                      icon: Icon(
-                                        Icons.terrain,
-                                        size: size,
-                                        color: marker.color,
-                                        shadows: const [
-                                          Shadow(
-                                            color: Colors.black54,
-                                            blurRadius: 4,
-                                            offset: Offset(0, 2),
-                                          ),
-                                        ],
+                        onPositionChanged: (camera, _) =>
+                            _mapZoom.value = camera.zoom,
+                      ),
+                      mapController: widget.mapController,
+                      children: [
+                        if (widget.tilesEnabled)
+                          TileLayer(
+                            urlTemplate: _openStreetMapTiles,
+                            userAgentPackageName: 'com.ranah.web',
+                            maxNativeZoom: 19,
+                            errorTileCallback: (_, _, _) {
+                              // Ignore tile details; the map area reports that
+                              // the network background is unavailable.
+                              if (mounted && !_tileLoadFailed) {
+                                setState(() => _tileLoadFailed = true);
+                              }
+                            },
+                          ),
+                        if (polygons.isNotEmpty)
+                          PolygonLayer(polygons: polygons),
+                        if (marker != null)
+                          ValueListenableBuilder<double?>(
+                            valueListenable: _mapZoom,
+                            builder: (context, zoom, _) {
+                              final size = (46 * (1 + ((zoom ?? 8) - 4) * .1))
+                                  .clamp(46.0, 96.0);
+                              return MarkerLayer(
+                                markers: [
+                                  Marker(
+                                    point: marker.position,
+                                    width: size + 6,
+                                    height: size + 10,
+                                    child: Tooltip(
+                                      message: widget.gunung.nama,
+                                      child: IconButton(
+                                        key: ValueKey(
+                                          'web-volcano-marker-${widget.gunung.id}',
+                                        ),
+                                        padding: EdgeInsets.zero,
+                                        onPressed: () => _showMarker(marker),
+                                        icon: Icon(
+                                          Icons.terrain,
+                                          size: size,
+                                          color: marker.color,
+                                          shadows: const [
+                                            Shadow(
+                                              color: Colors.black54,
+                                              blurRadius: 4,
+                                              offset: Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      if (widget.tilesEnabled)
-                        const RichAttributionWidget(
-                          attributions: [
-                            TextSourceAttribution(
-                              '© OpenStreetMap contributors',
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                  if (marker == null)
-                    Positioned(
-                      top: 10,
-                      left: 10,
-                      right: 10,
-                      child: IgnorePointer(
-                        child: _MapNotice(
-                          text:
-                              widget.gunung.statusValidasiKoordinat
-                                          ?.toLowerCase() ==
-                                      'terverifikasi' &&
-                                  widget.gunung.latitude != null &&
-                                  widget.gunung.longitude != null
-                              ? 'Koordinat gunung tidak valid; marker tidak ditampilkan.'
-                              : 'Lokasi gunung belum dapat diverifikasi; marker tidak ditampilkan.',
+                                ],
+                              );
+                            },
+                          ),
+                        if (widget.tilesEnabled)
+                          const RichAttributionWidget(
+                            attributions: [
+                              TextSourceAttribution(
+                                '© OpenStreetMap contributors',
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                    if (marker == null)
+                      Positioned(
+                        top: 10,
+                        left: 10,
+                        right: 10,
+                        child: IgnorePointer(
+                          child: _MapNotice(
+                            text:
+                                widget.gunung.statusValidasiKoordinat
+                                            ?.toLowerCase() ==
+                                        'terverifikasi' &&
+                                    widget.gunung.latitude != null &&
+                                    widget.gunung.longitude != null
+                                ? 'Koordinat gunung tidak valid; marker tidak ditampilkan.'
+                                : 'Lokasi gunung belum dapat diverifikasi; marker tidak ditampilkan.',
+                          ),
                         ),
                       ),
-                    ),
-                  if (snapshot.hasError)
-                    const Positioned(
-                      left: 10,
-                      right: 10,
-                      bottom: 10,
-                      child: IgnorePointer(
-                        child: _MapNotice(
-                          text: 'Data poligon KRB gagal dibaca; peta tetap menampilkan lokasi bila tersedia.',
-                          warning: true,
+                    if (snapshot.hasError)
+                      const Positioned(
+                        left: 10,
+                        right: 10,
+                        bottom: 10,
+                        child: IgnorePointer(
+                          child: _MapNotice(
+                            text: 'Data poligon KRB gagal dibaca; peta tetap menampilkan lokasi bila tersedia.',
+                            warning: true,
+                          ),
                         ),
                       ),
-                    ),
-                  if (widget.tilesEnabled && _tileLoadFailed)
-                    const Positioned(
-                      left: 10,
-                      right: 10,
-                      top: 10,
-                      child: IgnorePointer(
-                        child: _MapNotice(
-                          text: 'Peta dasar gagal dimuat. Periksa koneksi; marker dan poligon tetap tersedia.',
-                          warning: true,
+                    if (widget.tilesEnabled && _tileLoadFailed)
+                      const Positioned(
+                        left: 10,
+                        right: 10,
+                        top: 10,
+                        child: IgnorePointer(
+                          child: _MapNotice(
+                            text: 'Peta dasar gagal dimuat. Periksa koneksi; marker dan poligon tetap tersedia.',
+                            warning: true,
+                          ),
                         ),
                       ),
-                    ),
-                  if (!widget.tilesEnabled)
-                    const Positioned(
-                      left: 10,
-                      right: 10,
-                      top: 10,
-                      child: IgnorePointer(
-                        child: _MapNotice(
-                          text: 'Latar peta membutuhkan koneksi internet.',
+                    if (!widget.tilesEnabled)
+                      const Positioned(
+                        left: 10,
+                        right: 10,
+                        top: 10,
+                        child: IgnorePointer(
+                          child: _MapNotice(
+                            text: 'Latar peta membutuhkan koneksi internet.',
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            _KrbMapLegend(
-              gunung: widget.gunung,
-              dataset: dataset,
-              features: features,
-              loading: snapshot.connectionState == ConnectionState.waiting,
-              hasError: snapshot.hasError,
-            ),
-          ],
-        );
-      },
-    ),
-  );
+              _KrbMapLegend(
+                gunung: widget.gunung,
+                dataset: dataset,
+                features: features,
+                loading: snapshot.connectionState == ConnectionState.waiting,
+                hasError: snapshot.hasError,
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   void _showMarker(_VolcanoMarker marker) {

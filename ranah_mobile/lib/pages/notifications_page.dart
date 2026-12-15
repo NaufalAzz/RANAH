@@ -363,7 +363,7 @@ class _NotificationsPageState extends State<NotificationsPage>
                       )
                     else if (result?.error != null && result!.items.isEmpty)
                       _ErrorState(
-                        message: 'Info BMKG belum dapat dimuat dari server.',
+                        message: 'Periksa koneksi internet Anda, lalu coba lagi.',
                         onRetry: _reload,
                       )
                     else if (result != null) ...[

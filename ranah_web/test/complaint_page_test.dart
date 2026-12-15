@@ -170,8 +170,9 @@ Future<void> _fillValidForm(WidgetTester tester) async {
   final fields = find.byType(TextFormField);
   await tester.enterText(fields.at(0), 'Pelapor Uji');
   await tester.enterText(fields.at(1), 'pelapor@example.com');
-  await tester.enterText(fields.at(2), 'Padang, Sumatera Barat');
-  await tester.enterText(fields.at(3), 'Kondisi banjir perlu dilaporkan.');
+  await tester.enterText(fields.at(2), '+62 812-3456-7890');
+  await tester.enterText(fields.at(3), 'Padang, Sumatera Barat');
+  await tester.enterText(fields.at(4), 'Kondisi banjir perlu dilaporkan.');
   final category = find.byKey(const ValueKey('complaint-category'));
   await tester.ensureVisible(category);
   await tester.tap(category);

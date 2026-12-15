@@ -36,7 +36,10 @@ Widget _home({
 }) => MaterialApp(
   theme: theme ?? AppTheme.light,
   home: MediaQuery(
-    data: MediaQueryData(textScaler: textScaler),
+    data: MediaQueryData(
+      textScaler: textScaler,
+      disableAnimations: true,
+    ),
     child: Scaffold(
       body: HomePage(
         forecast: Future.value(_forecast),
@@ -65,7 +68,8 @@ void main() {
     expect(find.byType(LandscapeIntro), findsNothing);
     expect(find.text('PLATFORM SIAGA BENCANA INDONESIA'), findsNothing);
     expect(find.text('Satu layar untuk kesiapsiagaan bencana.'), findsNothing);
-    expect(find.text('25°C Berawan'), findsOneWidget);
+    expect(find.text('25°'), findsOneWidget);
+    expect(find.text('BERAWAN'), findsOneWidget);
     expect(find.textContaining('Kelembapan 91%'), findsOneWidget);
     expect(find.text('Peta Risiko & Simulasi Rute'), findsOneWidget);
     expect(find.text('Aktivitas Gunung Api'), findsOneWidget);
@@ -88,6 +92,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text('Judul berita 3'), 200);
     expect(find.text('Judul berita 1'), findsOneWidget);
     expect(find.text('Judul berita 3'), findsOneWidget);
     expect(find.text('Judul berita 4'), findsNothing);
@@ -126,7 +131,8 @@ void main() {
     await tester.pumpWidget(_home(theme: AppTheme.dark, items: [_news(1)]));
     await tester.pumpAndSettle();
 
-    expect(find.text('25°C Berawan'), findsOneWidget);
+    expect(find.text('25°'), findsOneWidget);
+    expect(find.text('BERAWAN'), findsOneWidget);
     expect(find.text('Peta Risiko & Simulasi Rute'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

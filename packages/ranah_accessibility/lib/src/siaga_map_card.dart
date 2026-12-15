@@ -90,6 +90,36 @@ class SiagaMapCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
             ],
+            if (assessment?.exitHint case final hint?) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: tokens.accentSoft,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: tokens.line),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.exit_to_app_rounded,
+                      size: 18,
+                      color: tokens.warningText,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        hint,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: tokens.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             if (selectedGuide != null && showRecommendation) ...[
               Text(
                 'Sumber: ${selectedGuide.source} · ${selectedGuide.displayPeriod}',

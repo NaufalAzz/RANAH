@@ -13,6 +13,7 @@ import 'package:ranah_mobile/services/notifications_repository.dart';
 import 'package:ranah_mobile/services/mobile_location_provider.dart';
 import 'package:ranah_mobile/services/mobile_map_repository.dart';
 import 'package:ranah_mobile/models/mobile_map_data.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('a truncated combined feed does not hide active warnings', () async {
@@ -115,6 +116,7 @@ void main() {
   testWidgets(
     'weather forecast opens the current verified area automatically',
     (tester) async {
+      SharedPreferences.setMockInitialValues({});
       final api = _FakeApi([]);
       final weatherApi = _FakeWeatherApi();
       final repository = NotificationsRepository(

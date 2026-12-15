@@ -81,6 +81,13 @@ class _MapPageState extends State<MapPage> {
   String? _routeError;
   int _locationGeneration = 0;
   int _routeGeneration = 0;
+  LatLng? _simulationPoint;
+  bool _simulationMode = false;
+  bool _simulationAnalyzing = false;
+  EruptionAssessment? _simulationAssessment;
+  SiagaGuide? _simulationGuide;
+  String? _simulationError;
+  int _simulationRequest = 0;
 
   @override
   void initState() {
@@ -295,6 +302,156 @@ class _MapPageState extends State<MapPage> {
     super.dispose();
   }
 
+  void _enableSimulationMode() {
+    setState(() {
+      _simulationMode = true;
+      _simulationPoint = null;
+      _simulationAnalyzing = false;
+      _simulationAssessment = null;
+      _simulationGuide = null;
+      _simulationError = null;
+    });
+  }
+
+  void _disableSimulationMode() {
+    _simulationRequest++;
+    setState(() {
+      _simulationMode = false;
+      _simulationPoint = null;
+      _simulationAnalyzing = false;
+      _simulationAssessment = null;
+      _simulationGuide = null;
+      _simulationError = null;
+    });
+  }
+
+  Future<void> _analyzeSimulationPoint(LatLng point) async {
+    final request = ++_simulationRequest;
+    setState(() {
+      _simulationAnalyzing = true;
+      _simulationAssessment = null;
+      _simulationGuide = null;
+      _simulationError = null;
+    });
+    try {
+      final spatial = await _repository
+          .analyze(
+            DeviceCoordinates(
+              latitude: point.latitude,
+              longitude: point.longitude,
+            ),
+          )
+          .timeout(const Duration(seconds: 40));
+      final reports = <SiagaGuide>[];
+      for (final name
+          in spatial.volcanoFeatures.map((f) => f.volcanoName).toSet()) {
+        try {
+          reports.add(await _loadSiagaGuide(name));
+        } catch (_) {
+          /* Unknown status remains unknown. */
+        }
+      }
+      final assessment = assessEruptionLocation(
+        spatialStatus: spatial.volcanoStatus,
+        features: spatial.volcanoFeatures,
+        reports: reports,
+        accuracyMeters: null,
+        simulatedPoint: true,
+      );
+      if (!mounted || request != _simulationRequest) return;
+      setState(() {
+        _simulationPoint = point;
+        _simulationAnalyzing = false;
+        _simulationAssessment = assessment;
+        _simulationGuide = assessment.guide;
+      });
+    } catch (_) {
+      if (!mounted || request != _simulationRequest) return;
+      setState(() {
+        _simulationAnalyzing = false;
+        _simulationError =
+            'Analisis titik simulasi belum dapat dimuat. Coba lagi.';
+      });
+    }
+  }
+
+  Widget _buildSimulationPanel() {
+    final point = _simulationPoint;
+    final assessment = _simulationAssessment;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          point == null
+              ? 'Ketuk peta untuk memilih titik simulasi.'
+              : 'Titik simulasi: ${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)}',
+        ),
+        if (_simulationError case final error?) Text(error),
+        if (point != null && assessment == null)
+          FilledButton(
+            onPressed: _simulationAnalyzing
+                ? null
+                : () => _analyzeSimulationPoint(point),
+            child: Text(
+              _simulationAnalyzing ? 'Menganalisis…' : 'Analisis titik ini',
+            ),
+          ),
+        if (assessment != null) ...[
+          SiagaMapCard(
+            volcanoName: _simulationGuide?.name ?? 'Titik simulasi',
+            assessment: assessment,
+            onOpenGuide: _openSimulationGuide,
+          ),
+          OutlinedButton(
+            onPressed: _enableSimulationMode,
+            child: const Text('Ganti titik'),
+          ),
+          OutlinedButton(
+            onPressed: _disableSimulationMode,
+            child: const Text('Akhiri simulasi'),
+          ),
+        ],
+      ],
+    );
+  }
+
+  void _openSimulationGuide() {
+    final point = _simulationPoint;
+    if (point == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SiagaLocationPage(
+          initialAssessment: _simulationAssessment,
+          initialLocation: SiagaLocation(point.latitude, point.longitude, null),
+          readLocation: () async {
+            final fix = await _locationProvider.currentFix();
+            return SiagaLocation(
+              fix.latitude,
+              fix.longitude,
+              fix.accuracyMeters,
+            );
+          },
+          loadGuide: _loadSiagaGuide,
+          onOpenReport: (guide) {
+            Navigator.of(context).pop();
+            widget.onOpenReport?.call({'id': guide.id, 'nama': guide.name});
+          },
+          contacts: [
+            for (final contact in sampleEmergencyContacts.take(3))
+              QuickEmergencyContact(
+                name: contact.organization,
+                numbers: contact.dialNumbers,
+                verified: contact.numberVerified,
+                icon: contact.icon,
+                source:
+                    '${contact.sourceTitle} (${contact.sourceOrganization}), ${contact.sourceAccessedAt}.\n${contact.sourceUrl}',
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.ranah;
@@ -319,6 +476,7 @@ class _MapPageState extends State<MapPage> {
                   ),
                 SizedBox(height: 14),
                 _InteractiveMobileMap(
+                  key: ValueKey(_simulationMode),
                   controller: _mapController,
                   statuses: _volcanoStatuses,
                   location: _location,
@@ -328,16 +486,60 @@ class _MapPageState extends State<MapPage> {
                   onSelectDestination: _selectDestination,
                   tilesEnabled: widget.tilesEnabled,
                   onVolcanoTap: _openOverviewReport,
+                  simulationPoint: _simulationPoint,
+                  onTap:
+                      _simulationMode &&
+                          !_simulationAnalyzing &&
+                          _simulationAssessment == null
+                      ? (_, point) {
+                          setState(() {
+                            _simulationPoint = point;
+                            _simulationAssessment = null;
+                            _simulationGuide = null;
+                            _simulationError = null;
+                          });
+                        }
+                      : null,
                 ),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(14, 8, 14, 0),
                   child: EruptionLevelLegend(),
                 ),
-                if (!_locationRequested) ...[
+                if (!_locationRequested && !_simulationMode) ...[
                   const SizedBox(height: 14),
                   _LocationAction(
                     onTap: _findLocation,
                     loading: _locationLoading,
+                  ),
+                ],
+                if (!_locationLoading && _simulationAssessment == null) ...[
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('simulate-point'),
+                      onPressed: _simulationMode
+                          ? _disableSimulationMode
+                          : _enableSimulationMode,
+                      icon: Icon(
+                        _simulationMode
+                            ? Icons.close_rounded
+                            : Icons.touch_app_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        _simulationMode
+                            ? 'Batal Pilih Titik'
+                            : 'Pilih Titik Simulasi',
+                      ),
+                    ),
+                  ),
+                ],
+                if (_simulationMode) ...[
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: _buildSimulationPanel(),
                   ),
                 ],
                 if (_locationRequested) ...[
@@ -1041,6 +1243,9 @@ class _InteractiveMobileMap extends StatelessWidget {
     required this.onSelectDestination,
     required this.onVolcanoTap,
     required this.tilesEnabled,
+    this.simulationPoint,
+    this.onTap,
+    super.key,
   });
 
   final MapController controller;
@@ -1052,12 +1257,22 @@ class _InteractiveMobileMap extends StatelessWidget {
   final ValueChanged<MapOsmFeature> onSelectDestination;
   final ValueChanged<VolcanoReference> onVolcanoTap;
   final bool tilesEnabled;
+  final LatLng? simulationPoint;
+  final void Function(TapPosition, LatLng)? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final center = location == null
-        ? const LatLng(-2.5, 118)
+    final deviceCenter = location == null
+        ? null
         : LatLng(location!.latitude, location!.longitude);
+    final point = simulationPoint;
+    final center = point != null
+        ? LatLng(point.latitude, point.longitude)
+        : deviceCenter ??
+              (onTap != null
+                  ? const LatLng(-0.38, 100.47)
+                  : const LatLng(-2.5, 118));
+    final hasFocus = point != null || deviceCenter != null;
     final polygons = features
         .where(
           (feature) =>
@@ -1079,18 +1294,19 @@ class _InteractiveMobileMap extends StatelessWidget {
               mapController: controller,
               options: MapOptions(
                 initialCenter: center,
-                initialCameraFit: location == null
-                    ? CameraFit.bounds(
+                initialCameraFit: hasFocus || onTap != null
+                    ? null
+                    : CameraFit.bounds(
                         bounds: LatLngBounds(
                           const LatLng(-11, 94),
                           const LatLng(6, 141),
                         ),
                         padding: const EdgeInsets.all(16),
-                      )
-                    : null,
-                initialZoom: location == null ? 4.2 : 10,
+                      ),
+                initialZoom: hasFocus ? 10 : (onTap != null ? 10 : 4.2),
                 minZoom: 2,
                 maxZoom: 18,
+                onTap: onTap,
               ),
               children: [
                 if (tilesEnabled)
@@ -1204,6 +1420,24 @@ class _InteractiveMobileMap extends StatelessWidget {
                               Icons.my_location,
                               color: Color(0xFF69E3A5),
                               size: 38,
+                            ),
+                          ),
+                        if (simulationPoint != null)
+                          Marker(
+                            point: LatLng(
+                              simulationPoint!.latitude,
+                              simulationPoint!.longitude,
+                            ),
+                            width: 48,
+                            height: 56,
+                            child: Semantics(
+                              label: 'Titik simulasi',
+                              child: const Icon(
+                                Icons.touch_app_rounded,
+                                key: ValueKey('simulation-point-marker'),
+                                color: Color(0xFFFFB020),
+                                size: 38,
+                              ),
                             ),
                           ),
                       ],

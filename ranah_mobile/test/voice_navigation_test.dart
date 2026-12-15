@@ -54,7 +54,13 @@ void main() {
         find.byKey(const ValueKey('home-emergency-BNPB')),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('home-emergency-BNPB')));
+      // The tile center lands on the copy/favorite buttons; tap the number.
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('home-emergency-BNPB')),
+          matching: find.text('117'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Hubungi BNPB?'), findsOneWidget);
       await tester.tap(find.text('Batal'));

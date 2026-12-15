@@ -41,6 +41,14 @@ class ImportBnpbArchive extends Command
 
                 if ($existing !== null) {
                     $provenance = 'ID kurasi internal: '.$candidate['id_kandidat_asli'].'.';
+                    $dates = [
+                        'tanggal_kejadian' => $candidate['tanggal_kejadian_mulai'] === ''
+                            ? null
+                            : Carbon::parse($candidate['tanggal_kejadian_mulai'])->toDateString(),
+                        'tanggal_kejadian_selesai' => ($candidate['tanggal_kejadian_selesai'] ?? '') === ''
+                            ? null
+                            : Carbon::parse($candidate['tanggal_kejadian_selesai'])->toDateString(),
+                    ];
                     if (! str_contains($existing->isi, $provenance)) {
                         $skipped++;
 
@@ -57,11 +65,14 @@ class ImportBnpbArchive extends Command
                     );
                     $needsPublishUpdate = $this->option('publish')
                         && $existing->status_publikasi !== 'published';
-                    if ($cleanedBody !== $existing->isi || $needsPublishUpdate) {
+                    if ($cleanedBody !== $existing->isi || $needsPublishUpdate ||
+                        $existing->tanggal_kejadian?->toDateString() !== $dates['tanggal_kejadian'] ||
+                        $existing->tanggal_kejadian_selesai?->toDateString() !== $dates['tanggal_kejadian_selesai']) {
                         if (! $this->option('dry-run')) {
                             $changes = [
                                 'isi' => $cleanedBody,
                                 'waktu_pengambilan' => now(),
+                                ...$dates,
                             ];
                             if ($needsPublishUpdate) {
                                 $changes['waktu_publikasi'] = $existing->waktu_publikasi
@@ -166,15 +177,17 @@ class ImportBnpbArchive extends Command
     private function toAttributes(array $candidate): array
     {
         $date = $candidate['tanggal_kejadian_mulai'] ?? '';
+        $endDate = trim($candidate['tanggal_kejadian_selesai'] ?? '');
         $time = preg_match('/[T ]\d{2}:\d{2}/', $date) === 1
             ? Carbon::parse($date)
             : null;
+        $eventDate = $date === '' ? null : Carbon::parse($date)->toDateString();
+        $eventEndDate = $endDate === '' ? null : Carbon::parse($endDate)->toDateString();
 
         $summary = $candidate['ringkasan_faktual'];
         if ($date !== '') {
             $summary .= "\n\nTanggal kejadian menurut buletin: {$date}. Waktu kejadian tidak dicantumkan pada kandidat.";
         }
-        $endDate = $candidate['tanggal_kejadian_selesai'] ?? '';
         if ($endDate !== '') {
             $summary .= "\nTanggal akhir kejadian menurut buletin: {$endDate}. Waktu tidak dicantumkan.";
         }
@@ -205,6 +218,8 @@ class ImportBnpbArchive extends Command
             'wilayah' => $this->regionLabel($candidate),
             'waktu_publikasi' => $publish ? $this->publishedAt($candidate) : null,
             'waktu_kejadian' => $time,
+            'tanggal_kejadian' => $eventDate,
+            'tanggal_kejadian_selesai' => $eventEndDate,
             'waktu_berakhir' => null,
             'waktu_pengambilan' => now(),
             'status_publikasi' => $publish ? 'published' : 'draft',

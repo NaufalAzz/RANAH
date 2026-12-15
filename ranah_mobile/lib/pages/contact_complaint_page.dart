@@ -37,6 +37,7 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _locationController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _phoneDialer = PhoneDialer();
@@ -64,6 +65,7 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _phoneController.dispose();
     _locationController.dispose();
     _descriptionController.dispose();
     super.dispose();
@@ -128,6 +130,16 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
     setState(() => _fieldErrors = {});
     final valid = _formKey.currentState?.validate() ?? false;
     if (!valid) return;
+    if (!ComplaintValidation.hasText(_emailController.text) &&
+        !ComplaintValidation.hasText(_phoneController.text)) {
+      setState(
+        () => _fieldErrors = {
+          ..._fieldErrors,
+          'email_pelapor': 'Isi email atau nomor telepon.',
+        },
+      );
+      return;
+    }
     if (!_consented) {
       setState(() => _consentError = true);
       _showMessage('Setujui pengiriman data untuk melanjutkan.');
@@ -140,7 +152,12 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
     try {
       final receipt = await _complaintApi.submitComplaint(
         reporterName: _nameController.text.trim(),
-        reporterEmail: _emailController.text.trim(),
+        reporterEmail: _emailController.text.trim().isEmpty
+            ? null
+            : _emailController.text.trim(),
+        phoneNumber: _phoneController.text.trim().isEmpty
+            ? null
+            : _phoneController.text.trim(),
         category: _selectedCategory!,
         location: _locationController.text.trim(),
         description: _descriptionController.text.trim(),
@@ -154,6 +171,7 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
         _submissionCount++;
         _nameController.clear();
         _emailController.clear();
+        _phoneController.clear();
         _locationController.clear();
         _descriptionController.clear();
         _attachments = [];
@@ -315,6 +333,7 @@ class _ContactComplaintPageState extends State<ContactComplaintPage> {
                     formKey: _formKey,
                     nameController: _nameController,
                     emailController: _emailController,
+                    phoneController: _phoneController,
                     locationController: _locationController,
                     descriptionController: _descriptionController,
                     attachments: _attachments,
@@ -584,6 +603,7 @@ class _ComplaintForm extends StatelessWidget {
     required this.formKey,
     required this.nameController,
     required this.emailController,
+    required this.phoneController,
     required this.locationController,
     required this.descriptionController,
     required this.attachments,
@@ -604,6 +624,7 @@ class _ComplaintForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController nameController;
   final TextEditingController emailController;
+  final TextEditingController phoneController;
   final TextEditingController locationController;
   final TextEditingController descriptionController;
   final List<XFile> attachments;
@@ -658,7 +679,7 @@ class _ComplaintForm extends StatelessWidget {
               validator: ComplaintValidation.name,
             ),
             const SizedBox(height: 12),
-            _FormLabel(label: 'Email pelapor'),
+            _FormLabel(label: 'Email pelapor (atau nomor telepon)'),
             _TextInput(
               controller: emailController,
               enabled: !isSubmitting,
@@ -666,7 +687,23 @@ class _ComplaintForm extends StatelessWidget {
               label: 'Email pelapor',
               hint: 'nama@contoh.id',
               keyboardType: TextInputType.emailAddress,
-              validator: ComplaintValidation.email,
+              validator: (value) => ComplaintValidation.email(
+                value,
+                required: !ComplaintValidation.hasText(phoneController.text),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _FormLabel(label: 'Nomor telepon (opsional)'),
+            _TextInput(
+              controller: phoneController,
+              enabled: !isSubmitting,
+              errorText: fieldErrors['nomor_telepon'],
+              label: 'Nomor telepon',
+              hint: '+62 812-3456-7890',
+              keyboardType: TextInputType.phone,
+              validator: (value) => ComplaintValidation.hasText(value)
+                  ? ComplaintValidation.phone(value)
+                  : null,
             ),
             const SizedBox(height: 12),
             const _FormLabel(label: 'Pilih Kategori'),

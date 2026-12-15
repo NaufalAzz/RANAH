@@ -71,6 +71,8 @@ void main() {
                         'zona_krb': 'KRB I',
                         'indga': 1,
                         'tahun_peta': 2006,
+                        'jarak_batas_meter': 1062,
+                        'arah_keluar_derajat': 90,
                         'id_fitur_sumber': 277,
                       },
                       {
@@ -109,6 +111,9 @@ void main() {
         [277, 278],
       );
       expect(result.volcano.features.first.mapYear, 2006);
+      expect(result.volcano.features.first.distanceToBoundaryMeters, 1062);
+      expect(result.volcano.features.first.exitBearingDegrees, 90);
+      expect(result.volcano.features.last.exitBearingDegrees, isNull);
       expect(result.volcano.limitations, 'Tahun peta dapat lama.');
       expect(result.tsunami.status, 'klasifikasi_belum_diverifikasi');
       expect(result.tsunami.pixelValue, 0.0224382);

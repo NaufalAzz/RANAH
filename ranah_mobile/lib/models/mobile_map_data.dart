@@ -245,6 +245,12 @@ class MapHazardResult {
                 volcanoName: raw['nama_gunung'].toString(),
                 zone: raw['zona_krb'].toString(),
                 mapYear: int.tryParse(raw['tahun_peta']?.toString() ?? ''),
+                distanceToBoundaryMeters: int.tryParse(
+                  raw['jarak_batas_meter']?.toString() ?? '',
+                ),
+                exitBearingDegrees: double.tryParse(
+                  raw['arah_keluar_derajat']?.toString() ?? '',
+                ),
               ),
       ],
     );

@@ -102,6 +102,8 @@ void main() {
       findsNothing,
     );
 
+    // Chips narrow to the selected category, so reset to Semua first.
+    await _tapCategory(tester, 'Semua');
     await _tapCategory(tester, 'Bantuan');
     expect(
       find.text('Contoh: Cari tahu jalur evakuasi di sekitar Anda'),
@@ -205,12 +207,20 @@ Finder _newsScrollable() => find.descendant(
 /// built and visible (the row is lazy, so far chips do not exist yet).
 Future<void> _tapCategory(WidgetTester tester, String label) async {
   final row = find.byKey(const ValueKey('news-category-filter'));
-  final chip = find.descendant(of: row, matching: find.text(label));
-  await tester.scrollUntilVisible(
-    chip,
-    120,
-    scrollable: find.descendant(of: row, matching: find.byType(Scrollable)),
+  final scrollable = find.descendant(
+    of: row,
+    matching: find.byType(Scrollable),
   );
+  final chip = find.descendant(of: row, matching: find.text(label));
+  // Chips are lazy and the row keeps its offset: reset left, then scroll right.
+  final first = find.descendant(of: row, matching: find.text('Semua'));
+  if (first.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(first, -120, scrollable: scrollable);
+    await tester.pumpAndSettle();
+  }
+  if (chip.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(chip, 120, scrollable: scrollable);
+  }
   await tester.pumpAndSettle();
   await tester.tap(chip);
   await tester.pumpAndSettle();

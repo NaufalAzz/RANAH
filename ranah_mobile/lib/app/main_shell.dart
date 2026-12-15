@@ -28,6 +28,7 @@ import '../services/complaint_media_picker.dart';
 import '../services/internet_status_monitor.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand_header.dart';
+import '../widgets/news_feed_notice.dart';
 import '../widgets/page_motion.dart';
 import '../widgets/ranah_page_route.dart';
 
@@ -136,6 +137,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _homeNews = result;
       _homeNewsFetching = false;
     });
+    if (result.hasUpdates) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final messenger = ScaffoldMessenger.of(context);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(NewsFeedNotice.updated());
+      });
+    }
   }
 
   Future<void> _loadNews({bool more = false}) async {
@@ -152,20 +162,37 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
     final result = await _newsRepository.loadPage(_newsQuery, page: page);
     if (!mounted || request != _newsRequest) return;
+    final failed = result.error != null;
     setState(() {
       _newsItems = more
-          ? List.unmodifiable([..._newsItems, ...result.items])
+          ? List.unmodifiable([
+              ..._newsItems,
+              for (final item in result.items)
+                if (!_newsItems.any((existing) => existing.id == item.id)) item,
+            ])
           : result.items;
-      _newsPage = page;
-      _newsHasMore = result.hasMore;
+      // A failed later page must not advance the cursor or hide the retry.
+      if (!failed) _newsPage = page;
+      _newsHasMore = failed ? _newsHasMore : result.hasMore;
       _newsFromStored = result.isFromCache;
       _newsFromCache = result.isFromCache;
       _newsUsingFallback = false;
       _newsError = more ? _newsError : result.error;
       _newsLoading = false;
       _newsLoadingMore = false;
-      _newsLoaded = result.error == null || result.isFromCache;
+      _newsLoaded = more
+          ? _newsLoaded
+          : (result.error == null || result.isFromCache);
     });
+    if (more && failed) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Halaman berikutnya belum dapat dimuat. Coba lagi.'),
+          ),
+        );
+    }
     // One full catalog per app run keeps offline browsing current; the list
     // itself pages through the server.
     if (!more &&

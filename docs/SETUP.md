@@ -127,6 +127,10 @@ $env:RANAH_API_BASE_URL = 'https://domain-anda/api'
 
 ## 4. Staging dan produksi
 
+### Berita kurasi
+
+`CuratedDisasterNewsSeeder` tidak berjalan otomatis di VPS. Setelah migrasi dan backup DB, tinjau isi serta lisensi gambar, lalu impor eksplisit dengan `php artisan db:seed --class=CuratedDisasterNewsSeeder --force`. Seeder memakai `sumber_id` agar dapat dijalankan ulang tanpa menggandakan artikel; verifikasi jumlah dan edisi melalui `/api/berita?edisi=semua&per_page=50`. Jangan menjalankan seluruh `db:seed --force` tanpa meninjau seeder lain.
+
 1. Sajikan Laravel dari `ranah-api/public` lewat HTTPS. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` ke origin API HTTPS, dan `RANAH_CORS_ALLOWED_ORIGINS` ke daftar origin Web HTTPS persis, tanpa path atau slash akhir. Jalankan `php artisan migrate --force` dan `php artisan config:cache` setelah konfigurasi terpasang. Jangan gunakan akun demo dari `--seed`.
 2. Build Web dan Android dengan `RANAH_API_BASE_URL=https://<host-api>/api`. Sajikan `build/web` di root origin Web. Host perlu mengembalikan `index.html` untuk rute Flutter seperti `/peta` dan `/berita/<id>`; request aset yang hilang dan request API tetap harus menghasilkan respons yang sesuai. Uji buka tautan langsung, refresh, dan Back browser.
 3. Pasang `php artisan schedule:run` setiap menit dari direktori Laravel, contohnya `* * * * * cd /srv/ranah-api && /usr/bin/php artisan schedule:run`. Jalankan satu scheduler dan pakai cache persisten yang sama dengan API. Pantau `/up` untuk liveness dan `php artisan ranah:status-sumber` untuk data: exit nonnol berarti setidaknya satu sumber gagal, kosong konfigurasinya, kedaluwarsa, atau terlalu lama. Gempa dan peringatan dini diberi ambang 20 menit, sinkronisasi prakiraan 18 jam ditambah cek per ADM4, dan daftar MAGMA 10 jam. Polling MAGMA setiap delapan jam memberi ruang bagi cooldown enam jam setelah unduhan selesai. Status MAGMA memeriksa pengambilan daftar terakhir, bukan umur setiap laporan gunung.

@@ -33,7 +33,7 @@ void main() {
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -600));
     await tester.pumpAndSettle();
-    expect(find.text('Berita Utama'), findsOneWidget);
+    expect(find.text('Berita terbaru'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Peta'));

@@ -151,7 +151,7 @@ void main() {
       expect(find.text('Form Pengaduan'), findsOneWidget);
       await _scrollTap(tester, find.text('KIRIM LAPORAN'));
       expect(find.text('Nama pelapor wajib diisi.'), findsOneWidget);
-      expect(find.text('nama@contoh.id yang valid.'), findsOneWidget);
+      expect(find.text('Email pelapor wajib diisi.'), findsOneWidget);
       expect(find.text('Pilih kategori pengaduan.'), findsOneWidget);
       expect(find.text('Halaman atau fitur wajib diisi.'), findsOneWidget);
       expect(find.text('Deskripsi masalah wajib diisi.'), findsOneWidget);
@@ -175,12 +175,12 @@ void main() {
       await tester.pumpAndSettle();
       await _enterVisible(
         tester,
-        find.byType(TextFormField).at(2),
+        find.byType(TextFormField).at(3),
         'Lokasi Contoh',
       );
       await _enterVisible(
         tester,
-        find.byType(TextFormField).at(3),
+        find.byType(TextFormField).at(4),
         'Contoh laporan untuk menguji formulir lokal.',
       );
       await _scrollTap(tester, find.text('Pilih foto dari galeri'));
@@ -252,12 +252,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(categoryField);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Banjir').last);
+    await tester.tap(find.text('Data tidak akurat').last);
     await tester.pumpAndSettle();
-    await _enterVisible(tester, find.byType(TextFormField).at(2), 'Lokasi Uji');
+    await _enterVisible(tester, find.byType(TextFormField).at(3), 'Lokasi Uji');
     await _enterVisible(
       tester,
-      find.byType(TextFormField).at(3),
+      find.byType(TextFormField).at(4),
       'Deskripsi yang harus tetap tersimpan di formulir.',
     );
     await _scrollTap(tester, find.byType(CheckboxListTile));

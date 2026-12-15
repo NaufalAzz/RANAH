@@ -36,9 +36,7 @@ class _VoiceNavigationHintState extends State<VoiceNavigationHint> {
       child: Material(
         key: const ValueKey('voice-navigation-hint'),
         color: tokens.surface,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(color: tokens.line),
-        ),
+        shape: RoundedRectangleBorder(side: BorderSide(color: tokens.line)),
         child: Row(
           children: [
             Expanded(

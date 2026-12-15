@@ -319,12 +319,12 @@ void main() {
     );
     await _pumpOfflinePage(tester);
 
+    expect(find.text('Belum diverifikasi'), findsOneWidget);
     await _scrollReportContentUntilBuilt(
       tester,
       find.text('Belum ada laporan pengamatan'),
     );
     expect(find.text('Belum ada laporan pengamatan'), findsOneWidget);
-    expect(find.text('Belum diverifikasi'), findsOneWidget);
     await _scrollReportContentUntilBuilt(
       tester,
       find.text('Koordinat belum tersedia'),

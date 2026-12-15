@@ -159,9 +159,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                                     borderRadius: BorderRadius.circular(
                                       RanahRadii.md,
                                     ),
-                                    side: BorderSide(
-                                      color: context.ranah.line,
-                                    ),
+                                    side: BorderSide(color: context.ranah.line),
                                   ),
                                   child: Padding(
                                     padding: const EdgeInsets.all(

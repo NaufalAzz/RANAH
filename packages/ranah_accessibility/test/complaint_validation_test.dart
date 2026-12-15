@@ -52,6 +52,20 @@ void main() {
     expect(ComplaintValidation.description('a' * 10001), isNotNull);
     expect(ComplaintValidation.name('🌋' * 150), isNull);
   });
+  test('email is optional when a phone number is provided', () {
+    expect(ComplaintValidation.email(''), 'Email pelapor wajib diisi.');
+    expect(ComplaintValidation.email('', required: false), isNull);
+    expect(
+      ComplaintValidation.email('bukan-email', required: false),
+      'Masukkan alamat email yang valid.',
+    );
+    expect(
+      ComplaintValidation.email('warga@contoh.id', required: false),
+      isNull,
+    );
+    expect(ComplaintValidation.hasText(' 0812 3456 7890 '), isTrue);
+    expect(ComplaintValidation.hasText('   '), isFalse);
+  });
   test('retry key stays stable until data changes or success is confirmed', () {
     final attempt = ComplaintAttempt();
     final first = attempt.keyFor('draft');

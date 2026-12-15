@@ -35,7 +35,9 @@ class OfficialKrbMapButton extends StatelessWidget {
         );
         if (!opened && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Katalog peta KRB resmi belum dapat dibuka.')),
+            const SnackBar(
+              content: Text('Katalog peta KRB resmi belum dapat dibuka.'),
+            ),
           );
         }
       },

@@ -7,7 +7,8 @@ abstract interface class GunungDataRepository {
 }
 
 class GunungRepository implements GunungDataRepository {
-  GunungRepository({RanahApiClient? client}) : _client = client ?? RanahApiClient();
+  GunungRepository({RanahApiClient? client})
+    : _client = client ?? RanahApiClient();
 
   final RanahApiClient _client;
 
@@ -15,7 +16,9 @@ class GunungRepository implements GunungDataRepository {
   Future<List<GunungRecord>> loadGunung() async {
     final response = await _client.getJson('gunung');
     if (response['success'] != true || response['data'] is! List) {
-      throw const RanahApiException('Format daftar gunung dari API tidak sesuai.');
+      throw const RanahApiException(
+        'Format daftar gunung dari API tidak sesuai.',
+      );
     }
 
     final records = <GunungRecord>[];
@@ -40,7 +43,9 @@ class GunungRepository implements GunungDataRepository {
       queryParameters: {'laporan': 'ringkas'},
     );
     if (response['success'] != true || response['data'] is! Map) {
-      throw const RanahApiException('Format detail gunung dari API tidak sesuai.');
+      throw const RanahApiException(
+        'Format detail gunung dari API tidak sesuai.',
+      );
     }
     final detail = GunungDetailRecord.fromJson(
       Map<String, dynamic>.from(response['data'] as Map),

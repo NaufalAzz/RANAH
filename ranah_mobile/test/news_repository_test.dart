@@ -321,6 +321,12 @@ void main() {
     expect(offline.items.single.id, '51');
     expect(offline.isFromCache, isTrue);
     expect(offline.hasMore, isFalse);
+
+    // Offline load-more must not append the stored catalog again.
+    final more = await repository.loadPage(defaultNewsQuery, page: 2);
+    expect(more.items, isEmpty);
+    expect(more.error, isNotNull);
+    expect(more.hasMore, isFalse);
   });
 }
 

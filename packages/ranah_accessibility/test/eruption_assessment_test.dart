@@ -18,6 +18,19 @@ void main() {
   );
 
   test('outside polygons does not claim absolute safety', () {
+    expect(exitCompassLabel(-45), 'barat laut');
+    expect(exitHintText(1062, 90), contains('1,1 km ke arah timur'));
+    expect(exitHintText(1062, null), isNull);
+    expect(
+      assessEruptionLocation(
+        spatialStatus: 'hasil_tersedia',
+        features: const [krb],
+        reports: const [marapi],
+        accuracyMeters: null,
+        simulatedPoint: true,
+      ).reason,
+      startsWith('Titik simulasi'),
+    );
     final result = assessEruptionLocation(
       spatialStatus: 'no_data',
       features: const [],
@@ -152,7 +165,7 @@ void main() {
       ),
     );
     expect(
-      find.text('Anda berada di luar zona bahaya gunung pada peta ini'),
+      find.text('Lokasi Anda berada di luar zona bahaya gunung pada peta ini'),
       findsOneWidget,
     );
     expect(find.textContaining('Ikuti arahan PVMBG'), findsNothing);

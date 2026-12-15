@@ -196,7 +196,8 @@ class BeritaApiTest extends TestCase
         $this->getJson('/api/berita')->assertOk()->assertJsonCount(5, 'data')
             ->assertJsonPath('data.0.isi', $bulletin->isi)->assertJsonFragment(['edisi' => 'peringatan', 'id' => $warning->id]);
         $this->getJson("/api/berita/{$bulletin->id}")->assertOk()
-            ->assertJsonPath('data.isi', $bulletin->isi)->assertJsonPath('data.edisi', 'arsip');
+            ->assertJsonPath('data.isi', $bulletin->isi)->assertJsonPath('data.edisi', 'arsip')
+            ->assertJsonPath('data.tanggal_kejadian', null);
         $this->getJson('/api/berita?edisi=lain&per_page=51&page=0')->assertUnprocessable()
             ->assertJsonValidationErrors(['edisi', 'per_page', 'page']);
     }
@@ -222,6 +223,7 @@ class BeritaApiTest extends TestCase
             'sumber' => 'BNPB — Buletin Info Bencana',
             'waktu_publikasi' => '2026-09-01 08:00:00',
             'waktu_kejadian' => null,
+            'tanggal_kejadian' => '2026-10-10',
             'isi' => "Banjir di Agam.\n\nTanggal kejadian menurut buletin: 2026-10-10.\n\nRujukan: Buletin Info Bencana BNPB.\n\nID kurasi internal: BNPB-9",
         ]);
         $warning = $this->createBerita([
@@ -247,10 +249,22 @@ class BeritaApiTest extends TestCase
         $this->getJson('/api/berita?edisi=semua&kategori=Banjir&wilayah=Agam&q=agam')
             ->assertOk()
             ->assertJsonCount(2, 'data');
+        $this->assertSame('2026-10-10', $bulletin->fresh()->tanggal_kejadian?->toDateString());
         $this->getJson('/api/berita?edisi=semua&mulai=2026-10-10&selesai=2026-10-10')
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonMissing(['id' => $other->id]);
+        $this->getJson('/api/berita?edisi=semua&mulai=2026-09-01&selesai=2027-01-31')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $bulletin->id]);
+        $this->getJson('/api/berita?edisi=semua&wilayah=Padang')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $other->id);
+        $this->getJson('/api/berita?edisi=semua&wilayah=Kota%20Padang')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $other->id);
         $this->getJson('/api/berita?edisi=peringatan')
             ->assertOk()
             ->assertJsonCount(1, 'data')

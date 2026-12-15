@@ -79,6 +79,8 @@ void main() {
                   'nama_gunung': 'G. Marapi',
                   'zona_krb': 'KRB II',
                   'tahun_peta': 2010,
+                  'jarak_batas_meter': 1062,
+                  'arah_keluar_derajat': 90,
                 },
               ],
             },
@@ -88,6 +90,8 @@ void main() {
       expect(result.volcanoStatus, 'hasil_tersedia');
       expect(result.volcanoFeatures.single.volcanoName, 'G. Marapi');
       expect(result.volcanoFeatures.single.mapYear, 2010);
+      expect(result.volcanoFeatures.single.distanceToBoundaryMeters, 1062);
+      expect(result.volcanoFeatures.single.exitBearingDegrees, 90);
     },
   );
 

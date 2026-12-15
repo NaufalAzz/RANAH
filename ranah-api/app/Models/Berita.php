@@ -21,6 +21,8 @@ class Berita extends Model
         'wilayah',
         'waktu_publikasi',
         'waktu_kejadian',
+        'tanggal_kejadian',
+        'tanggal_kejadian_selesai',
         'waktu_berakhir',
         'waktu_pengambilan',
         'status_publikasi',
@@ -31,6 +33,8 @@ class Berita extends Model
         return [
             'waktu_publikasi' => 'datetime',
             'waktu_kejadian' => 'datetime',
+            'tanggal_kejadian' => 'date',
+            'tanggal_kejadian_selesai' => 'date',
             'waktu_berakhir' => 'datetime',
             'waktu_pengambilan' => 'datetime',
         ];

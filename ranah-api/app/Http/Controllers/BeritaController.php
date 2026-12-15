@@ -53,12 +53,18 @@ class BeritaController extends Controller
             if ($edition === 'arsip') {
                 $query->where(fn (Builder $scope) => $scope->where('waktu_publikasi', '<', $cutoff)
                     ->orWhere(fn (Builder $bulletin) => $bulletin->whereLike('sumber', 'BNPB%')
-                        ->whereLike('isi', '%ID kurasi internal:%')));
+                        ->where(fn (Builder $archive) => $archive
+                            ->whereLike('isi', '%ID kurasi internal:%')
+                            ->orWhereNotNull('tanggal_kejadian'))));
             } elseif ($edition === 'terbaru') {
                 $query->where('waktu_publikasi', '>=', $cutoff)
-                    ->where(fn (Builder $scope) => $scope->whereNull('sumber')
-                        ->orWhereNotLike('sumber', 'BNPB%')
-                        ->orWhereNotLike('isi', '%ID kurasi internal:%'));
+                    ->where(fn (Builder $scope) => $scope
+                        ->whereNull('sumber')
+                        ->orWhereNotLike('sumber', '%BNPB%')
+                        ->orWhere(fn (Builder $bulletin) => $bulletin
+                            ->whereLike('sumber', '%BNPB%')
+                            ->whereNotLike('isi', '%ID kurasi internal:%')
+                            ->whereNull('tanggal_kejadian')));
             }
         }
 
@@ -116,8 +122,10 @@ class BeritaController extends Controller
     {
         $edition = match (true) {
             $item->jenis_konten === 'peringatan' => 'peringatan',
-            $item->waktu_publikasi->lt($cutoff),
-            Str::startsWith(Str::upper($item->sumber ?? ''), 'BNPB') && Str::contains($item->isi, 'ID kurasi internal:', ignoreCase: true) => 'arsip',
+            $item->waktu_publikasi->lt($cutoff)
+                || (Str::contains(Str::upper($item->sumber ?? ''), 'BNPB')
+                    && (Str::contains($item->isi, 'ID kurasi internal:', ignoreCase: true)
+                        || $item->tanggal_kejadian !== null)) => 'arsip',
             default => 'terbaru',
         };
 
@@ -138,6 +146,8 @@ class BeritaController extends Controller
             'wilayah' => $item->wilayah,
             'waktu_publikasi' => $item->waktu_publikasi,
             'waktu_kejadian' => $item->waktu_kejadian,
+            'tanggal_kejadian' => $item->tanggal_kejadian?->toDateString(),
+            'tanggal_kejadian_selesai' => $item->tanggal_kejadian_selesai?->toDateString(),
             'waktu_berakhir' => $item->waktu_berakhir,
             'waktu_pengambilan' => $item->waktu_pengambilan,
             'status_publikasi' => $item->status_publikasi,
@@ -199,10 +209,9 @@ class BeritaController extends Controller
             $query->where('kategori', $category);
         }
 
-        // shortcut: substring match can also return neighbouring names such as Padang Pariaman; upgrade to region keys when wilayah is normalised.
         $region = trim((string) ($filters['wilayah'] ?? ''));
         if ($region !== '') {
-            $query->whereLike('wilayah', "%{$region}%");
+            $this->applyRegionFilter($query, $region);
         }
 
         $from = trim((string) ($filters['mulai'] ?? ''));
@@ -217,27 +226,45 @@ class BeritaController extends Controller
             [$start, $end] = [$end->copy()->startOfDay(), $start->copy()->endOfDay()];
         }
 
-        // shortcut: BNPB bulletin dates only live in the body text and a spanning event matches only on its labelled days; store event dates to drop the scan.
-        $bulletinDays = $start->diffInDays($end) < 62;
+        $query->where(function (Builder $scope) use ($start, $end): void {
+            $scope->whereBetween('waktu_kejadian', [$start, $end])
+                ->orWhere(function (Builder $archive) use ($start, $end): void {
+                    // Bulletin archives know only the event day, so match the
+                    // overlap between the stored day range and the filter.
+                    $archive->whereNotNull('tanggal_kejadian')
+                        ->whereDate('tanggal_kejadian', '<=', $end->toDateString())
+                        ->where(fn (Builder $days) => $days
+                            ->where(fn (Builder $single) => $single
+                                ->whereNull('tanggal_kejadian_selesai')
+                                ->whereDate('tanggal_kejadian', '>=', $start->toDateString()))
+                            ->orWhereDate('tanggal_kejadian_selesai', '>=', $start->toDateString()));
+                });
+        });
+    }
 
-        $query->where(function (Builder $scope) use ($start, $end, $bulletinDays): void {
-            $scope->whereBetween('waktu_kejadian', [$start, $end]);
+    private function applyRegionFilter(Builder $query, string $region): void
+    {
+        $bare = trim((string) preg_replace('/^(kabupaten|kota|kecamatan)\s+/i', '', $region));
+        $names = array_unique(array_filter([
+            $region,
+            $bare,
+            "Kota {$bare}",
+            "Kabupaten {$bare}",
+            "Kecamatan {$bare}",
+        ]));
 
-            if (! $bulletinDays) {
-                return;
+        // Match whole region segments, like the shared client filter, so
+        // "Padang" cannot match "Kabupaten Padang Pariaman".
+        $query->where(function (Builder $scope) use ($names): void {
+            foreach ($names as $index => $name) {
+                $match = fn (Builder $part) => $part
+                    ->whereLike('wilayah', $name)
+                    ->orWhereLike('wilayah', "{$name},%")
+                    ->orWhereLike('wilayah', "%, {$name}")
+                    ->orWhereLike('wilayah', "%, {$name},%");
+
+                $index === 0 ? $scope->where($match) : $scope->orWhere($match);
             }
-
-            $scope->orWhere(function (Builder $archive) use ($start, $end): void {
-                $archive->whereNull('waktu_kejadian')
-                    ->whereLike('sumber', 'BNPB%')
-                    ->where(function (Builder $body) use ($start, $end): void {
-                        for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
-                            $date = $day->toDateString();
-                            $body->orWhereLike('isi', "%Tanggal kejadian menurut buletin: {$date}.%")
-                                ->orWhereLike('isi', "%Tanggal akhir kejadian menurut buletin: {$date}.%");
-                        }
-                    });
-            });
         });
     }
 

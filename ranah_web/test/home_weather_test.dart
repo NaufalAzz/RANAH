@@ -51,10 +51,10 @@ void main() {
     expect(find.text('Pasar Ambacang, Kota Padang'), findsOneWidget);
     expect(find.text('26°C'), findsWidgets);
     expect(find.text('Berawan'), findsWidgets);
-    expect(find.textContaining('Data lama'), findsOneWidget);
+    expect(find.textContaining('Data tersimpan'), findsOneWidget);
     expect(find.textContaining('Kelembapan 82%'), findsOneWidget);
     expect(find.textContaining('Angin 9.5 km/jam'), findsOneWidget);
-    expect(find.textContaining('Prakiraan '), findsOneWidget);
+    expect(find.textContaining('Prakiraan '), findsWidgets);
     expect(find.textContaining('Sumber: BMKG'), findsOneWidget);
     expect(find.textContaining('Interval lama'), findsNothing);
     final strip = find.byType(HomeWeatherStrip);

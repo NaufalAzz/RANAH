@@ -37,6 +37,7 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _locationController = TextEditingController();
   final _descriptionController = TextEditingController();
   late final ComplaintRepository _complaintRepository;
@@ -62,6 +63,7 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _phoneController.dispose();
     _locationController.dispose();
     _descriptionController.dispose();
     if (_ownsComplaintRepository) _complaintRepository.close();
@@ -143,6 +145,7 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
                       formKey: _formKey,
                       nameController: _nameController,
                       emailController: _emailController,
+                      phoneController: _phoneController,
                       locationController: _locationController,
                       descriptionController: _descriptionController,
                       selectedCategory: _selectedCategory,
@@ -235,6 +238,16 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
     if (_isSubmitting || _isPickingFiles) return;
     setState(() => _fieldErrors = {});
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!ComplaintValidation.hasText(_emailController.text) &&
+        !ComplaintValidation.hasText(_phoneController.text)) {
+      setState(
+        () => _fieldErrors = {
+          ..._fieldErrors,
+          'email_pelapor': 'Isi email atau nomor telepon.',
+        },
+      );
+      return;
+    }
     if (!_consented) {
       setState(() => _consentError = true);
       return;
@@ -248,7 +261,12 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
     try {
       final receipt = await _complaintRepository.submit(
         reporterName: _nameController.text.trim(),
-        reporterEmail: _emailController.text.trim(),
+        reporterEmail: _emailController.text.trim().isEmpty
+            ? null
+            : _emailController.text.trim(),
+        phoneNumber: _phoneController.text.trim().isEmpty
+            ? null
+            : _phoneController.text.trim(),
         category: _selectedCategory!,
         location: _locationController.text.trim(),
         description: _descriptionController.text.trim(),
@@ -260,6 +278,7 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
       setState(() {
         _nameController.clear();
         _emailController.clear();
+        _phoneController.clear();
         _locationController.clear();
         _descriptionController.clear();
         _selectedFiles = [];
@@ -303,6 +322,7 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
   String _fieldLabel(String key) => switch (key.split('.').first) {
     'nama_pelapor' => 'Nama pelapor',
     'email_pelapor' => 'Email pelapor',
+    'nomor_telepon' => 'Nomor telepon',
     'kategori' => 'Kategori',
     'lokasi_kejadian' => 'Halaman atau fitur',
     'deskripsi' => 'Deskripsi',
@@ -657,6 +677,7 @@ class _ComplaintForm extends StatelessWidget {
     required this.formKey,
     required this.nameController,
     required this.emailController,
+    required this.phoneController,
     required this.locationController,
     required this.descriptionController,
     required this.selectedCategory,
@@ -676,6 +697,7 @@ class _ComplaintForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController nameController;
   final TextEditingController emailController;
+  final TextEditingController phoneController;
   final TextEditingController locationController;
   final TextEditingController descriptionController;
   final String? selectedCategory;
@@ -739,7 +761,7 @@ class _ComplaintForm extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _label(context, 'Email pelapor'),
+                      _label(context, 'Email pelapor (atau nomor telepon)'),
                       _textField(
                         context,
                         emailController,
@@ -747,7 +769,32 @@ class _ComplaintForm extends StatelessWidget {
                         label: 'Email pelapor',
                         hint: 'nama@contoh.id',
                         keyboardType: TextInputType.emailAddress,
-                        validator: ComplaintValidation.email,
+                        validator: (value) => ComplaintValidation.email(
+                          value,
+                          required: !ComplaintValidation.hasText(
+                            phoneController.text,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: fieldWidth,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _label(context, 'Nomor telepon (opsional)'),
+                      _textField(
+                        context,
+                        phoneController,
+                        field: 'nomor_telepon',
+                        label: 'Nomor telepon',
+                        hint: '+62 812-3456-7890',
+                        keyboardType: TextInputType.phone,
+                        validator: (value) => ComplaintValidation.hasText(value)
+                            ? ComplaintValidation.phone(value)
+                            : null,
                       ),
                     ],
                   ),

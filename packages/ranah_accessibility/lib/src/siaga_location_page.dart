@@ -286,11 +286,9 @@ class _SiagaLocationPageState extends State<SiagaLocationPage> {
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
               children: [
                 if (widget.initialAssessment case final assessment?)
-                  _section(
-                    assessment.title,
-                    [Text(assessment.reason)],
-                    icon: Icons.info_outline,
-                  ),
+                  _section(assessment.title, [
+                    Text(assessment.reason),
+                  ], icon: Icons.info_outline),
                 if (guide != null &&
                     (widget.initialAssessment?.showRecommendation ?? true))
                   _section(

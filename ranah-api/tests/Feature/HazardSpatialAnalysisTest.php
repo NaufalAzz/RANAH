@@ -34,6 +34,8 @@ class HazardSpatialAnalysisTest extends TestCase
             ->assertJsonPath('data.bahaya.letusan_gunung_api.fitur.0.zona_krb', 'KRB I')
             ->assertJsonPath('data.bahaya.letusan_gunung_api.fitur.0.tahun_peta', 2006)
             ->assertJsonPath('data.bahaya.letusan_gunung_api.fitur.2.id_fitur_sumber', 991)
+            ->assertJsonPath('data.bahaya.letusan_gunung_api.fitur.0.jarak_batas_meter', 1062)
+            ->assertJsonPath('data.bahaya.letusan_gunung_api.fitur.0.arah_keluar_derajat', 90)
             ->assertJsonPath('data.bahaya.letusan_gunung_api.sumber', 'Badan Informasi Geospasial (BIG), Satu Peta')
             ->assertJsonPath('data.bahaya.tsunami.status', 'no_data')
             ->assertJsonPath('data.bahaya.banjir.status', 'no_data')
@@ -137,15 +139,25 @@ class HazardSpatialAnalysisTest extends TestCase
             ->assertJsonPath('data.bahaya.letusan_gunung_api.fitur', []);
     }
 
-    /** @return array{attributes: array<string, int|string>} */
+    /** @return array{attributes: array<string, int|string>, geometry: array{rings: list<list<list<float>>>}} */
     private function feature(int $id, string $name, int $zone, int $year): array
     {
-        return ['attributes' => [
-            'objectid' => $id,
-            'namobj' => $name,
-            'indga' => $zone,
-            'thterbit' => $year,
-            'metadata' => 'IGT58_KAWASANRAWANBENCANAGUNUNGAPI_AR',
-        ]];
+        return [
+            'attributes' => [
+                'objectid' => $id,
+                'namobj' => $name,
+                'indga' => $zone,
+                'thterbit' => $year,
+                'metadata' => 'IGT58_KAWASANRAWANBENCANAGUNUNGAPI_AR',
+            ],
+            // Square polygon around the Marapi test point (-0.381234567, 100.473456789).
+            'geometry' => ['rings' => [[
+                [100.463, -0.371],
+                [100.483, -0.371],
+                [100.483, -0.391],
+                [100.463, -0.391],
+                [100.463, -0.371],
+            ]]],
+        ];
     }
 }

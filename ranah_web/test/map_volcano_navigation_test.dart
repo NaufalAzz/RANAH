@@ -109,7 +109,7 @@ void main() {
     expect(areaRequests, 1);
     expect(hazard.calls, 1);
     expect(gunungRequests, 1);
-    expect(newsRequests, 1);
+    expect(newsRequests, 2);
     expect(osmRequests, 0);
     expect(tester.takeException(), isNull);
   });

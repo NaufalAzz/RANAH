@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart'
     show
@@ -98,8 +100,8 @@ class NewsRepository {
           NewsEdition.archive => 'arsip',
           NewsEdition.warnings => 'peringatan',
         },
-        query: filters.query,
-        category: filters.category == 'Semua' ? '' : filters.category,
+        query: filters.query.trim(),
+        category: filters.category == 'Semua' ? '' : filters.category.trim(),
         region: filters.region,
         start: range?.start,
         end: range?.end,
@@ -122,6 +124,11 @@ class NewsRepository {
         hasMore: response.hasMore,
       );
     } catch (error) {
+      if (page > 1) {
+        // The stored catalog is already shown from page 1; appending it here
+        // would duplicate articles instead of loading the next server page.
+        return NewsPageResult(items: const [], hasMore: false, error: error);
+      }
       // Offline paging falls back to the stored catalog, which is labelled.
       final snapshot = await _offlineResult(error);
       return NewsPageResult(
@@ -173,8 +180,11 @@ class NewsRepository {
         items.add(item);
         if (items.length == 3) break;
       }
+      var hasUpdates = false;
       try {
+        final previous = await _localStore.readNewsPreview();
         await _localStore.saveNewsPreview(recent);
+        hasUpdates = jsonEncode(previous) != jsonEncode(recent);
       } catch (_) {
         // Fresh summaries are usable even when SQLite is unavailable.
       }
@@ -182,6 +192,7 @@ class NewsRepository {
         items: items,
         isUsingFallback: false,
         isFromCache: false,
+        hasUpdates: hasUpdates,
       );
     } catch (error) {
       try {
