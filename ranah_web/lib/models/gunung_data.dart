@@ -27,6 +27,21 @@ class GunungRecord {
   final String? sumberKoordinat;
   final String? sumberKoordinatId;
 
+  GunungRecord withSimulationStatus() => GunungRecord(
+    id: id,
+    nama: nama,
+    provinsi: provinsi,
+    kabupaten: kabupaten,
+    statusAktivitas: 'Level IV (Awas) · SIMULASI',
+    sumberData: sumberData,
+    waktuPengambilan: waktuPengambilan,
+    latitude: latitude,
+    longitude: longitude,
+    statusValidasiKoordinat: statusValidasiKoordinat,
+    sumberKoordinat: sumberKoordinat,
+    sumberKoordinatId: sumberKoordinatId,
+  );
+
   int? get activityLevel {
     final match = RegExp(
       r'^\s*Level\s+(IV|III|II|I)\b',

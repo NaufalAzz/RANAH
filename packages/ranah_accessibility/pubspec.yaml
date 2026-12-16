@@ -5,6 +5,9 @@ publish_to: none
 environment:
   sdk: '>=3.8.0 <4.0.0'
 dependencies:
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+  http: ^1.6.0
   cupertino_icons: ^1.0.8
   flutter:
     sdk: flutter
@@ -25,6 +28,7 @@ flutter:
     - assets/hero_mountain_light.jpg
     - assets/indonesia-coastline.webp
     - assets/geojson/ranah_krb_big_terverifikasi.geojson
+    - assets/geojson/marapi_driving.json
     - assets/volcano-atlas.webp
     - assets/volcano-atlas-1.webp
     - assets/volcano-atlas-2.webp

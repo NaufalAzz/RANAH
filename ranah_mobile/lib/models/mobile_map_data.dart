@@ -243,6 +243,10 @@ class MapHazardResult {
                 raw['zona_krb'] != null)
               EruptionKrbFeature(
                 volcanoName: raw['nama_gunung'].toString(),
+                sourceFeatureId: int.tryParse(
+                  raw['id_fitur_sumber']?.toString() ?? '',
+                ),
+                hazardDescription: raw['keterangan_bahaya'] as String?,
                 zone: raw['zona_krb'].toString(),
                 mapYear: int.tryParse(raw['tahun_peta']?.toString() ?? ''),
                 distanceToBoundaryMeters: int.tryParse(

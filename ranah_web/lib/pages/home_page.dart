@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 
+import '../services/browser_geolocation.dart';
 import '../services/notifications_repository.dart';
 
 import '../data/emergency_contacts.dart';
@@ -48,9 +49,101 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  late final Future<HomeForecast>? _forecast = widget.onWeather == null
-      ? null
-      : _loadForecast(widget.forecastRepository ?? NotificationsRepository());
+  final _weatherService = RanahOpenMeteoService();
+  RanahWeatherPlace? _manualPlace;
+  bool? _simActive;
+  String? _simPointKey;
+  bool _simInitialized = false;
+  Future<HomeForecast>? _forecast;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final simulation = RanahSimulationScope.maybeOf(context);
+    final active = simulation?.isActive == true;
+    final key = active
+        ? '${simulation!.simulatedUserPosition.latitude.toStringAsFixed(4)}:'
+              '${simulation.simulatedUserPosition.longitude.toStringAsFixed(4)}'
+        : null;
+    if (!_simInitialized) {
+      _simActive = active;
+      _simPointKey = key;
+      _simInitialized = true;
+      if (widget.onWeather != null) _forecast = _loadWeather();
+      return;
+    }
+    if (active != _simActive || key != _simPointKey) {
+      _simActive = active;
+      _simPointKey = key;
+      if (widget.onWeather != null) {
+        setState(() => _forecast = _loadWeather(forceRefresh: true));
+      }
+    }
+  }
+
+  Future<RanahWeatherPlace> _manualOrGpsPlace() async {
+    if (_manualPlace != null) return _manualPlace!;
+    final saved = await readSavedRanahWeatherPlace();
+    if (saved?.source == RanahWeatherPlaceSource.manual) {
+      _manualPlace = saved;
+      return saved!;
+    }
+    return resolveGpsRanahWeatherPlace(
+      locate: () async {
+        final fix = await readBrowserLocation();
+        return (fix.latitude, fix.longitude);
+      },
+    );
+  }
+
+  Future<HomeForecast> _loadWeather({bool forceRefresh = false}) async {
+    final simulation = RanahSimulationScope.maybeOf(context);
+    final sim = simulation?.isActive == true ? simulation : null;
+    final place = sim != null
+        ? RanahWeatherPlace(
+            latitude: sim.simulatedUserPosition.latitude,
+            longitude: sim.simulatedUserPosition.longitude,
+            label: sim.simulatedAddress,
+            province: RanahSimulationController.province,
+            source: RanahWeatherPlaceSource.simulation,
+          )
+        : await _manualOrGpsPlace();
+    final bundle = await _weatherService.load(
+      place,
+      forceRefresh: forceRefresh,
+    );
+    if (bundle != null) return HomeForecast.fromWeather(bundle);
+    return _loadForecast(
+      widget.forecastRepository ?? NotificationsRepository(),
+    );
+  }
+
+  Future<void> _pickLocation() async {
+    final place = await showRanahWeatherPlacePicker(
+      context,
+      useGps: () async {
+        try {
+          final fix = await readBrowserLocation();
+          final resolved = await reverseGeocodeRanahWeatherPlace(
+            fix.latitude,
+            fix.longitude,
+          );
+          return resolved ??
+              coordinateRanahWeatherPlace(
+                fix.latitude,
+                fix.longitude,
+                source: RanahWeatherPlaceSource.gps,
+              );
+        } catch (_) {
+          return null;
+        }
+      },
+    );
+    if (place == null || !mounted) return;
+    _manualPlace = place;
+    await saveRanahWeatherPlace(place);
+    if (mounted) setState(() => _forecast = _loadWeather(forceRefresh: true));
+  }
 
   Future<HomeForecast> _loadForecast(BmkgForecastRepository repository) async {
     final areas = await repository.loadWeatherAreas();
@@ -142,6 +235,7 @@ class _HomePageState extends State<HomePage> {
                       HomeWeatherStrip(
                         forecast: _forecast,
                         onTap: widget.onWeather,
+                        onPickLocation: _pickLocation,
                       ),
                       const SizedBox(height: 16),
                       _BentoGrid(

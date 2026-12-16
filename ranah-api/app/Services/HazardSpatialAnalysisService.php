@@ -64,7 +64,7 @@ class HazardSpatialAnalysisService
                     'inSR' => 4326,
                     'outSR' => 4326,
                     'spatialRel' => 'esriSpatialRelIntersects',
-                    'outFields' => 'objectid,namobj,indga,thterbit,metadata',
+                    'outFields' => 'objectid,namobj,indga,thterbit,metadata,remark',
                     'returnGeometry' => 'true',
                 ]);
 
@@ -152,6 +152,7 @@ class HazardSpatialAnalysisService
             'indga' => $zone,
             'tahun_peta' => $year,
             'id_fitur_sumber' => $sourceId,
+            'keterangan_bahaya' => is_string($attributes['remark'] ?? null) ? trim($attributes['remark']) : null,
             'jarak_batas_meter' => $rings === null
                 ? null
                 : round($this->distanceToBoundaryMeters($latitude, $longitude, $rings)),

@@ -176,15 +176,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('find-device-location')));
       await tester.pumpAndSettle();
-      expect(find.text('Perhatikan rekomendasi Gunung Marapi'), findsOneWidget);
+      expect(
+        find.text('Lokasi Anda masuk KRB II Gunung Marapi'),
+        findsOneWidget,
+      );
       expect(requestedId, 731);
       expect(
         find.textContaining('Arahan resmi untuk uji pratinjau.'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.textContaining('Sumber: MAGMA Indonesia'), findsOneWidget);
-      await tester.ensureVisible(find.text('Buka Panduan Siaga Lengkap'));
-      await tester.tap(find.text('Buka Panduan Siaga Lengkap'));
+      await tester.ensureVisible(find.text('Lihat panduan'));
+      await tester.tap(find.text('Lihat panduan'));
       await tester.pumpAndSettle();
       expect(find.text('Siaga di Lokasi Saya'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -999,7 +1002,7 @@ void main() {
       findsOneWidget,
     );
 
-    expect(find.text('Temukan Lokasi Saya'), findsNothing);
+    expect(find.text('Temukan Lokasi Saya'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('device-location-marker')),
       findsOneWidget,
@@ -1602,7 +1605,7 @@ void main() {
       await tester.ensureVisible(simulate);
       await tester.tap(simulate);
       await tester.pumpAndSettle();
-      expect(find.text('Simulasi titik'), findsOneWidget);
+      expect(find.text('Lokasi manual'), findsOneWidget);
       expect(find.textContaining('bukan lokasi perangkat'), findsWidgets);
       tester.widget<FlutterMap>(find.byType(FlutterMap)).options.onTap!(
         const TapPosition(Offset.zero, Offset.zero),
@@ -1619,9 +1622,15 @@ void main() {
       await tester.tap(analyze);
       await tester.pumpAndSettle();
       expect(find.byType(SiagaMapCard), findsOneWidget);
-      expect(find.text('Perhatikan rekomendasi Gunung Marapi'), findsOneWidget);
-      expect(find.textContaining('ke arah timur'), findsOneWidget);
-      expect(find.textContaining('bukan jalur evakuasi resmi'), findsOneWidget);
+      expect(
+        find.text('Lokasi yang dipilih masuk KRB II Gunung Marapi'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('1,1 km'), findsOneWidget);
+      expect(
+        find.textContaining('Jalur dari lokasi ini belum terverifikasi'),
+        findsOneWidget,
+      );
       final change = find.byKey(const ValueKey('change-simulation-point'));
       await tester.ensureVisible(change);
       await tester.tap(change);
@@ -1634,8 +1643,8 @@ void main() {
       await tester.ensureVisible(simulate);
       await tester.tap(simulate);
       await tester.pumpAndSettle();
-      expect(find.text('Simulasi titik'), findsNothing);
-      expect(find.text('Pilih Titik Simulasi'), findsOneWidget);
+      expect(find.text('Lokasi manual'), findsNothing);
+      expect(find.text('Atur Lokasi Manual'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -1677,7 +1686,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.calls, 1);
     expect(
-      find.text('Analisis titik simulasi belum dapat dimuat. Coba lagi.'),
+      find.text('Analisis lokasi manual belum dapat dimuat. Coba lagi.'),
       findsOneWidget,
     );
     expect(find.textContaining('HTTP 503'), findsNothing);
@@ -1687,7 +1696,7 @@ void main() {
     expect(repository.calls, 2);
     expect(
       find.text(
-        'Titik simulasi berada di luar zona bahaya gunung pada peta ini',
+        'Lokasi yang dipilih berada di luar zona bahaya gunung pada peta ini',
       ),
       findsOneWidget,
     );
@@ -1760,7 +1769,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Simulasi titik'), findsNothing);
+    expect(find.text('Lokasi manual'), findsNothing);
     expect(find.byKey(const ValueKey('simulation-point-marker')), findsNothing);
     expect(tester.takeException(), isNull);
   });

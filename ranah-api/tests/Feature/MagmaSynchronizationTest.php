@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Gunung;
+use App\Models\LaporanGunung;
 use App\Services\MagmaInformationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\RequestException;
@@ -254,6 +255,43 @@ class MagmaSynchronizationTest extends TestCase
             'id' => $gunung->id,
             'status_aktivitas' => 'Level III (Siaga)',
         ]);
+    }
+
+    public function test_scheduled_listing_sync_refreshes_one_new_detail_even_when_the_level_is_unchanged(): void
+    {
+        $gunung = Gunung::query()->create([
+            'nama' => 'Gunung Merapi',
+            'provinsi' => 'Jawa Tengah',
+            'status_aktivitas' => 'Level III (Siaga)',
+            'sumber_data' => 'MAGMA Indonesia',
+            'aktif' => true,
+        ]);
+        LaporanGunung::query()->create([
+            'gunung_id' => $gunung->id,
+            'sumber' => 'MAGMA Indonesia',
+            'sumber_id' => '100',
+            'waktu_pengambilan' => now()->subDay(),
+        ]);
+        Http::fake([
+            'magma.esdm.go.id/v1/gunung-api/tingkat-aktivitas' => Http::response($this->activityHtml(), 200, ['Content-Type' => 'text/html']),
+            'magma.esdm.go.id/v1/gunung-api/laporan/123*' => Http::response(
+                '<html><head><title>Laporan Aktivitas Gunung Api - Gunung Merapi, Minggu - 25 Oktober 2026, periode 06:00-12:00 WIB</title></head>'
+                .'<body><h2>Level III (Siaga)</h2><h3>Pengamatan Visual</h3><p>Asap kawah teramati.</p>'
+                .'<h3>Rekomendasi</h3><p>Masyarakat mengikuti arahan resmi.</p></body></html>',
+                200, ['Content-Type' => 'text/html'],
+            ),
+        ]);
+        $service = app(MagmaInformationService::class);
+
+        $first = $service->synchronizeActivityListingAndOnePendingReport();
+        $second = $service->synchronizeActivityListingAndOnePendingReport();
+
+        self::assertSame('Merapi', $first['refreshed']);
+        self::assertNull($second['refreshed']);
+        self::assertDatabaseCount('laporan_gunung', 2);
+        self::assertDatabaseHas('laporan_gunung', ['sumber_id' => '123', 'rekomendasi' => 'Masyarakat mengikuti arahan resmi.']);
+        self::assertDatabaseCount('berita', 0);
+        self::assertDatabaseHas('gunung', ['id' => $gunung->id, 'status_aktivitas' => 'Level III (Siaga)']);
     }
 
     private function fakeListing(): void

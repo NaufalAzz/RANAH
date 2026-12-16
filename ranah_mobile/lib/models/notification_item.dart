@@ -28,6 +28,7 @@ class NotificationItem {
     this.publishedAt,
     this.retrievedAt,
     this.expiresAt,
+    this.isWarning = false,
   });
 
   final String id;
@@ -50,6 +51,9 @@ class NotificationItem {
   final DateTime? publishedAt;
   final DateTime? retrievedAt;
   final DateTime? expiresAt;
+
+  /// True for a live BMKG CAP warning the resident should acknowledge.
+  final bool isWarning;
 
   String get kindLabel => switch (kind) {
     NotificationKind.earthquake => 'Gempa bumi',

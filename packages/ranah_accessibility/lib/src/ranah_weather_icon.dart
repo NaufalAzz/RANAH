@@ -12,12 +12,14 @@ class RanahWeatherIcon extends StatelessWidget {
   const RanahWeatherIcon({
     required this.condition,
     this.size = 28,
+    this.isDay = true,
     this.semanticLabel,
     super.key,
   });
 
   final String condition;
   final double size;
+  final bool isDay;
   final String? semanticLabel;
 
   @override
@@ -32,6 +34,7 @@ class RanahWeatherIcon extends StatelessWidget {
           painter: _WeatherIconPainter(
             tokens: context.ranah,
             atmosphere: ranahWeatherAtmosphereFor(condition),
+            isDay: isDay,
           ),
         ),
       ),
@@ -40,10 +43,15 @@ class RanahWeatherIcon extends StatelessWidget {
 }
 
 class _WeatherIconPainter extends CustomPainter {
-  const _WeatherIconPainter({required this.tokens, required this.atmosphere});
+  const _WeatherIconPainter({
+    required this.tokens,
+    required this.atmosphere,
+    this.isDay = true,
+  });
 
   final RanahThemeTokens tokens;
   final RanahWeatherAtmosphere atmosphere;
+  final bool isDay;
 
   static const _gold = Color(0xFFFFB43D);
   static const _goldLight = Color(0xFFFFE7AE);
@@ -65,10 +73,18 @@ class _WeatherIconPainter extends CustomPainter {
 
     switch (atmosphere) {
       case RanahWeatherAtmosphere.clear:
-        _sun(canvas, const Offset(50, 50), 27);
+        if (isDay) {
+          _sun(canvas, const Offset(50, 50), 27);
+        } else {
+          _moon(canvas, const Offset(50, 48), 26);
+        }
         break;
       case RanahWeatherAtmosphere.partlyCloudy:
-        _sun(canvas, const Offset(66, 34), 21);
+        if (isDay) {
+          _sun(canvas, const Offset(66, 34), 21);
+        } else {
+          _moon(canvas, const Offset(66, 32), 20);
+        }
         _cloud(canvas, const Offset(46, 62), 1, cloudTop, cloudBottom);
         break;
       case RanahWeatherAtmosphere.cloudy:
@@ -130,6 +146,28 @@ class _WeatherIconPainter extends CustomPainter {
         ray,
       );
     }
+  }
+
+  void _moon(Canvas canvas, Offset center, double radius) {
+    final disc = Rect.fromCircle(center: center, radius: radius);
+    final cut = Rect.fromCircle(
+      center: center + Offset(radius * .52, -radius * .18),
+      radius: radius * .88,
+    );
+    final crescent = Path.combine(
+      PathOperation.difference,
+      Path()..addOval(disc),
+      Path()..addOval(cut),
+    );
+    final glow = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          const Color(0xFFBFDDF5).withValues(alpha: .3),
+          const Color(0xFFBFDDF5).withValues(alpha: 0),
+        ],
+      ).createShader(Rect.fromCircle(center: center, radius: radius * 1.9));
+    canvas.drawCircle(center, radius * 1.9, glow);
+    canvas.drawPath(crescent, Paint()..color = const Color(0xFFE9F4FF));
   }
 
   void _cloud(

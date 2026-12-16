@@ -6,6 +6,7 @@ class KrbFeatureMatch {
     required this.zone,
     required this.sourceFeatureId,
     this.mapYear,
+    this.hazardDescription,
     this.distanceToBoundaryMeters,
     this.exitBearingDegrees,
   });
@@ -14,6 +15,7 @@ class KrbFeatureMatch {
   final String zone;
   final int sourceFeatureId;
   final int? mapYear;
+  final String? hazardDescription;
   final int? distanceToBoundaryMeters;
   final double? exitBearingDegrees;
 
@@ -28,6 +30,7 @@ class KrbFeatureMatch {
       volcanoName: name,
       zone: zone,
       sourceFeatureId: featureId,
+      hazardDescription: json['keterangan_bahaya'] as String?,
       mapYear: _intValue(json['tahun_peta']),
       distanceToBoundaryMeters: _intValue(json['jarak_batas_meter']),
       exitBearingDegrees: double.tryParse(

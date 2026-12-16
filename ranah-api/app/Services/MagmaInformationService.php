@@ -28,6 +28,25 @@ class MagmaInformationService
         return $this->storeActivityListing($this->readActivityListing(), $reportFor);
     }
 
+    /**
+     * Listing sync plus one fair detail refresh, for the low-frequency schedule.
+     *
+     * @return array{count:int,refreshed:?string}
+     */
+    public function synchronizeActivityListingAndOnePendingReport(): array
+    {
+        $activity = $this->readActivityListing();
+        $count = $this->storeActivityListing($activity);
+        // Fairness: one report per run, oldest detail first, so every volcano
+        // eventually refreshes even while the activity level stays the same.
+        $pending = $this->pendingDetailRow($activity);
+        if ($pending !== null) {
+            $this->synchronizeReportFromActivity($activity, $pending['name']);
+        }
+
+        return ['count' => $count, 'refreshed' => $pending['name'] ?? null];
+    }
+
     /** @return list<array{name:string,province:string,status:string,report_id:string,report_url:string}> */
     private function readActivityListing(): array
     {
@@ -104,6 +123,33 @@ class MagmaInformationService
         }
 
         return count($activity);
+    }
+
+    /**
+     * Rows whose newest stored MAGMA report is older than the listed report.
+     *
+     * @param  list<array{name:string,province:string,status:string,report_id:string,report_url:string}>  $activity
+     * @return array{name:string,province:string,status:string,report_id:string,report_url:string}|null
+     */
+    private function pendingDetailRow(array $activity): ?array
+    {
+        $pending = [];
+        foreach ($activity as $row) {
+            $gunung = $this->findByNameAndProvince($row['name'], $row['province']);
+            if ($gunung === null) {
+                continue;
+            }
+            $latest = LaporanGunung::query()->where('gunung_id', $gunung->id)
+                ->where('sumber', self::SOURCE)
+                ->orderByDesc('waktu_pengambilan')->orderByDesc('id')->first();
+            if ($latest !== null && (string) $latest->sumber_id === $row['report_id']) {
+                continue;
+            }
+            $pending[] = [$latest?->waktu_pengambilan?->timestamp ?? 0, $row];
+        }
+        usort($pending, fn (array $a, array $b): int => $a[0] <=> $b[0]);
+
+        return $pending[0][1] ?? null;
     }
 
     /**

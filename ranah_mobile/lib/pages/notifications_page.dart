@@ -272,7 +272,26 @@ class _NotificationsPageState extends State<NotificationsPage>
         future: _feed,
         builder: (context, snapshot) {
           final result = snapshot.data;
-          final allItems = result?.items ?? const <NotificationItem>[];
+          final simulated =
+              RanahSimulationScope.maybeOf(context)?.isActive == true;
+          final merged = <NotificationItem>[
+            if (simulated)
+              for (final (i, title) in RanahSimulationController.alerts.indexed)
+                NotificationItem(
+                  id: 'simulation-$i',
+                  title: 'SIMULASI · $title',
+                  summary: 'Skenario latihan Marapi, Sumatera Barat. Bukan peringatan resmi.',
+                  source: i == 0 ? 'PVMBG · SIMULASI' : 'BMKG · SIMULASI',
+                  status: 'aktif',
+                  kind: NotificationKind.latestNews,
+                  timeLabel: 'Sesi ini',
+                  icon: Icons.warning_amber_rounded,
+                  accent: context.ranah.eruption,
+                  category: 'Peringatan',
+                ),
+            ...?result?.items,
+          ];
+          final allItems = merged;
           const categories = ['Semua', 'Gempa', 'Cuaca', 'Peringatan'];
           final selected = _category == 'Semua'
               ? allItems
@@ -361,12 +380,15 @@ class _NotificationsPageState extends State<NotificationsPage>
                         padding: EdgeInsets.all(28),
                         child: Center(child: LoadingSkeleton()),
                       )
-                    else if (result?.error != null && result!.items.isEmpty)
+                    else if (result?.error != null &&
+                        result!.items.isEmpty &&
+                        !simulated)
                       _ErrorState(
-                        message: 'Periksa koneksi internet Anda, lalu coba lagi.',
+                        message:
+                            'Periksa koneksi internet Anda, lalu coba lagi.',
                         onRetry: _reload,
                       )
-                    else if (result != null) ...[
+                    else if (result != null || simulated) ...[
                       const SizedBox(height: 12),
                       Wrap(
                         spacing: 8,

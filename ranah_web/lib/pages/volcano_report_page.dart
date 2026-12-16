@@ -113,7 +113,14 @@ class _VolcanoReportPageState extends State<VolcanoReportPage> {
           const _ReportTitleBanner(),
           const SizedBox(height: RanahSpacing.sm),
           _ReportBackBar(
-            status: gunung?.statusAktivitas,
+            status:
+                RanahSimulationScope.maybeOf(context)?.isActive == true &&
+                    const {
+                      'marapi',
+                      'gunung marapi',
+                    }.contains(gunung?.nama.toLowerCase())
+                ? RanahSimulationController.status
+                : gunung?.statusAktivitas,
             onBack: widget.onBack,
           ),
           Expanded(

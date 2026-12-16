@@ -243,7 +243,12 @@ class _MapPageState extends State<MapPage> {
     return SiagaGuide(
       id: detail.gunung.id,
       name: volcanoReference(name)!.name,
-      status: detail.gunung.statusAktivitas ?? 'Belum tersedia',
+      status:
+          mounted &&
+              RanahSimulationScope.maybeOf(context)?.isActive == true &&
+              RanahSimulationScope.maybeOf(context)!.matches(name)
+          ? RanahSimulationController.status
+          : detail.gunung.statusAktivitas ?? 'Belum tersedia',
       recommendation: report?.rekomendasi,
       period: [
         report?.periodeMulai,
@@ -258,12 +263,23 @@ class _MapPageState extends State<MapPage> {
 
   void _openSiagaPreview() {
     final location = widget.currentLocation;
+    final simulation = RanahSimulationScope.maybeOf(context);
+    final active = simulation?.isActive == true;
+    final simulatedPoint = active ? simulation!.simulatedUserPosition : null;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SiagaLocationPage(
           autoLocate: true,
-          initialAssessment: _mapAssessment,
-          initialLocation: location == null
+          initialAssessment: active
+              ? simulation!.simulatedAssessment
+              : _mapAssessment,
+          initialLocation: simulatedPoint != null
+              ? SiagaLocation(
+                  simulatedPoint.latitude,
+                  simulatedPoint.longitude,
+                  null,
+                )
+              : location == null
               ? null
               : SiagaLocation(
                   location.latitude,
@@ -271,11 +287,17 @@ class _MapPageState extends State<MapPage> {
                   location.accuracyMeters,
                 ),
           readLocation: () async {
-            final fix = await widget.locationReader();
+            final fix = active ? simulation!.simulatedUserPosition : null;
+            final point = fix == null
+                ? await widget.locationReader()
+                : BrowserLocation(
+                    latitude: fix.latitude,
+                    longitude: fix.longitude,
+                  );
             return SiagaLocation(
-              fix.latitude,
-              fix.longitude,
-              fix.accuracyMeters,
+              point.latitude,
+              point.longitude,
+              point.accuracyMeters,
             );
           },
           loadGuide: _loadSiagaGuide,
@@ -300,6 +322,7 @@ class _MapPageState extends State<MapPage> {
   }
 
   void _enableSimulationMode() {
+    _simulationRequest++;
     setState(() {
       _simulationMode = true;
       _simulationPoint = null;
@@ -330,6 +353,7 @@ class _MapPageState extends State<MapPage> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SiagaLocationPage(
+          manualPoint: true,
           initialAssessment: _simulationAssessment,
           initialLocation: SiagaLocation(point.latitude, point.longitude, null),
           readLocation: () async {
@@ -379,6 +403,8 @@ class _MapPageState extends State<MapPage> {
               volcanoName: feature.volcanoName,
               zone: feature.zone,
               mapYear: feature.mapYear,
+              hazardDescription: feature.hazardDescription,
+              sourceFeatureId: feature.sourceFeatureId,
               distanceToBoundaryMeters: feature.distanceToBoundaryMeters,
               exitBearingDegrees: feature.exitBearingDegrees,
             ),
@@ -412,7 +438,7 @@ class _MapPageState extends State<MapPage> {
       setState(() {
         _simulationAnalyzing = false;
         _simulationError =
-            'Analisis titik simulasi belum dapat dimuat. Coba lagi.';
+            'Analisis lokasi manual belum dapat dimuat. Coba lagi.';
       });
     }
   }
@@ -665,8 +691,10 @@ class _MapPageState extends State<MapPage> {
       final area = await widget
           .areaLookup(location)
           .timeout(const Duration(seconds: 18));
-      if (!_isCurrentRequest(location, generation)) return null;
-      updateContactRegion(area?.regency, area?.province);
+      if (!mounted || !_isCurrentRequest(location, generation)) return null;
+      if (RanahSimulationScope.maybeOf(context)?.isActive != true) {
+        updateContactRegion(area?.regency, area?.province);
+      }
       widget.onAreaChanged(area);
       setState(() {
         _areaLoading = false;
@@ -686,6 +714,7 @@ class _MapPageState extends State<MapPage> {
   }
 
   Future<void> _findLocation() async {
+    if (_simulationMode) _disableSimulationMode();
     if (_locationLoading) return;
     _routingConsentGranted = true;
 
@@ -724,7 +753,9 @@ class _MapPageState extends State<MapPage> {
       _routeError = null;
       _routeLoading = false;
       _selectedOsmFeature = null;
-      updateContactRegion(null, null);
+      if (RanahSimulationScope.maybeOf(context)?.isActive != true) {
+        updateContactRegion(null, null);
+      }
       unawaited(_identifyArea(location, generation));
       setState(() {
         _mapGuide = null;
@@ -742,6 +773,8 @@ class _MapPageState extends State<MapPage> {
                 volcanoName: feature.volcanoName,
                 zone: feature.zone,
                 mapYear: feature.mapYear,
+                hazardDescription: feature.hazardDescription,
+                sourceFeatureId: feature.sourceFeatureId,
                 distanceToBoundaryMeters: feature.distanceToBoundaryMeters,
                 exitBearingDegrees: feature.exitBearingDegrees,
               ),
@@ -1019,9 +1052,10 @@ class _MapPageState extends State<MapPage> {
                 child: _buildSimulationPanel(),
               ),
             ],
-            if (location == null)
-              _buildMapActions(mobile)
-            else
+            _buildMapActions(mobile),
+            if (location != null &&
+                (!_simulationMode ||
+                    RanahSimulationScope.maybeOf(context)?.isActive == true))
               _buildLocationDetails(mobile, location),
           ],
         ),
@@ -1079,13 +1113,24 @@ class _MapPageState extends State<MapPage> {
               width: actionWidth,
               buttonKey: const ValueKey('simulate-point'),
               icon: Icons.touch_app_rounded,
-              label: _simulationMode
-                  ? 'Batal Pilih Titik'
-                  : 'Pilih Titik Simulasi',
+              label: _simulationMode ? 'Batal' : 'Atur Lokasi Manual',
               description: 'Uji paparan KRB dengan titik pilihan, bukan lokasi perangkat.',
               onTap: _simulationMode
                   ? _disableSimulationMode
                   : _enableSimulationMode,
+            ),
+            _MapAction(
+              width: actionWidth,
+              icon: Icons.school_outlined,
+              label: 'Mode Simulasi',
+              description: 'Ubah posisi dan status Marapi untuk sesi ini.',
+              onTap: () {
+                final simulation = RanahSimulationScope.maybeOf(context);
+                if (simulation?.isActive != true && _simulationMode) {
+                  _disableSimulationMode();
+                }
+                simulation?.toggle();
+              },
             ),
           ],
         );
@@ -1108,7 +1153,7 @@ class _MapPageState extends State<MapPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Simulasi titik',
+            'Lokasi manual',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
@@ -1122,6 +1167,20 @@ class _MapPageState extends State<MapPage> {
                 : 'Titik ${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)}',
             style: TextStyle(fontSize: 12, color: tokens.textSecondary),
           ),
+          if (assessment == null && !_simulationAnalyzing)
+            ManualCoordinateButton(
+              onSelected: (lat, lon) => setState(() {
+                _simulationPoint = BrowserLocation(
+                  latitude: lat,
+                  longitude: lon,
+                );
+                _simulationError = null;
+              }),
+            ),
+          if (point != null && assessment == null)
+            const Text(
+              'Dengan memilih Gunakan titik ini, koordinat dikirim ke layanan RANAH dan BIG untuk memeriksa peta.',
+            ),
           if (point != null && assessment == null) ...[
             const SizedBox(height: RanahSpacing.md),
             FilledButton.icon(
@@ -1137,7 +1196,7 @@ class _MapPageState extends State<MapPage> {
                     )
                   : const Icon(Icons.analytics_outlined, size: 18),
               label: Text(
-                _simulationAnalyzing ? 'Menganalisis…' : 'Analisis titik ini',
+                _simulationAnalyzing ? 'Menganalisis…' : 'Gunakan titik ini',
               ),
             ),
           ],
@@ -1151,7 +1210,7 @@ class _MapPageState extends State<MapPage> {
           if (assessment != null) ...[
             const SizedBox(height: RanahSpacing.md),
             SiagaMapCard(
-              volcanoName: _simulationGuide?.name ?? 'Titik simulasi',
+              volcanoName: _simulationGuide?.name ?? 'Lokasi manual',
               guide: _simulationGuide,
               assessment: assessment,
               onOpenGuide: _openSimulationGuide,
@@ -1176,7 +1235,7 @@ class _MapPageState extends State<MapPage> {
                   child: OutlinedButton(
                     key: const ValueKey('end-simulation'),
                     onPressed: _disableSimulationMode,
-                    child: const Text('Akhiri simulasi'),
+                    child: const Text('Hapus titik'),
                   ),
                 ),
               ],
@@ -1188,11 +1247,21 @@ class _MapPageState extends State<MapPage> {
   }
 
   Widget _buildLocationDetails(bool mobile, BrowserLocation location) {
+    final simulation = RanahSimulationScope.maybeOf(context);
+    final active = simulation?.isActive == true;
     final nearest = SiagaLocation(
       location.latitude,
       location.longitude,
       location.accuracyMeters,
     ).nearest;
+    final area = active
+        ? const BrowserAdministrativeArea(
+            province: RanahSimulationController.province,
+            regency: 'Kabupaten Agam',
+            locality: 'Batu Palano',
+            source: 'Mode simulasi',
+          )
+        : widget.currentArea;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         mobile ? RanahSpacing.xs : 0,
@@ -1205,31 +1274,35 @@ class _MapPageState extends State<MapPage> {
         children: [
           _CurrentLocationCard(
             location: location,
-            area: widget.currentArea,
-            loading: _areaLoading,
-            error: _areaError,
+            area: area,
+            loading: active ? false : _areaLoading,
+            error: active ? null : _areaError,
             onRetryArea: _retryArea,
             locationLoading: _locationLoading,
             onRefreshLocation: _findLocation,
           ),
           const SizedBox(height: RanahSpacing.md),
           SiagaMapCard(
-            volcanoName: nearest.name,
-            guide: _mapGuide,
-            assessment: _mapAssessment,
-            loading: _mapGuideLoading,
-            error: _mapGuideError,
-            onOpenGuide: _mapAssessment == null ? null : _openSiagaPreview,
+            volcanoName: active ? 'Marapi' : nearest.name,
+            guide: active ? null : _mapGuide,
+            assessment: active
+                ? simulation!.simulatedAssessment
+                : _mapAssessment,
+            loading: active ? false : _mapGuideLoading,
+            error: active ? null : _mapGuideError,
+            onOpenGuide: active || _mapAssessment != null
+                ? _openSiagaPreview
+                : null,
           ),
           const SizedBox(height: RanahSpacing.md),
           _NearbyVolcanoList(
-            area: widget.currentArea,
-            areaLoading: _areaLoading,
-            areaError: _areaError,
+            area: area,
+            areaLoading: active ? false : _areaLoading,
+            areaError: active ? null : _areaError,
             location: location,
             records: widget.gunung,
             isLoading: widget.gunungLoading,
-            error: widget.gunungError,
+            error: active ? null : widget.gunungError,
             onRetry: widget.onRetryGunung,
             onOpenReport: widget.onOpenReport,
           ),
@@ -1449,6 +1522,8 @@ class _InteractiveMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = RanahSimulationScope.maybeOf(context);
+    final active = session?.isActive == true;
     final deviceCenter = location == null
         ? null
         : LatLng(location!.latitude, location!.longitude);
@@ -1468,9 +1543,10 @@ class _InteractiveMap extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           FlutterMap(
+            key: ValueKey(active),
             options: MapOptions(
-              initialCenter: center,
-              initialCameraFit: hasFocus || onTap != null
+              initialCenter: active ? session!.simulatedUserPosition : center,
+              initialCameraFit: active || hasFocus || onTap != null
                   ? null
                   : CameraFit.bounds(
                       bounds: LatLngBounds(
@@ -1479,13 +1555,19 @@ class _InteractiveMap extends StatelessWidget {
                       ),
                       padding: const EdgeInsets.all(16),
                     ),
-              initialZoom: hasFocus ? 13 : (onTap != null ? 10 : 4.2),
+              initialZoom: active
+                  ? 11
+                  : hasFocus
+                  ? 13
+                  : (onTap != null ? 10 : 4.2),
               minZoom: 2,
               maxZoom: 18,
               interactionOptions: const InteractionOptions(
                 flags: InteractiveFlag.all,
               ),
-              onTap: onTap,
+              onTap:
+                  onTap ??
+                  (active ? (_, point) => session!.select(point) : null),
             ),
             children: [
               if (tilesEnabled)
@@ -1595,7 +1677,7 @@ class _InteractiveMap extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if (location != null)
+                      if (!active && location != null)
                         Marker(
                           point: LatLng(
                             location!.latitude,
@@ -1632,7 +1714,7 @@ class _InteractiveMap extends StatelessWidget {
                           height: 56,
                           child: IgnorePointer(
                             child: Semantics(
-                              label: 'Titik simulasi',
+                              label: 'Lokasi manual',
                               child: const Icon(
                                 Icons.touch_app_rounded,
                                 key: ValueKey('simulation-point-marker'),
@@ -1653,6 +1735,7 @@ class _InteractiveMap extends StatelessWidget {
                   );
                 },
               ),
+              if (active) SimulationRoadLayer(controller: session!),
               if (tilesEnabled)
                 const RichAttributionWidget(
                   attributions: [
@@ -2101,6 +2184,8 @@ class _CurrentLocationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.ranah;
+    final simulation = RanahSimulationScope.maybeOf(context);
+    final active = simulation?.isActive == true;
     final accuracy = location.accuracyMeters;
     final lowAccuracy = accuracy != null && accuracy > 1000;
     final street = _usableAddress(area?.street);
@@ -2113,7 +2198,11 @@ class _CurrentLocationCard extends StatelessWidget {
       regency,
       province,
     ].whereType<String>().toList(growable: false);
-    final primary = primaryCandidates.isEmpty ? null : primaryCandidates.first;
+    final primary = active
+        ? simulation!.simulatedAddress
+        : primaryCandidates.isEmpty
+        ? null
+        : primaryCandidates.first;
     final candidates = <(String, String?)>[
       ('Wilayah setempat', locality),
       ('Kecamatan', _usableAddress(area?.district)),
@@ -2148,14 +2237,40 @@ class _CurrentLocationCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Lokasi Anda',
-                      style: TextStyle(
-                        fontSize: 18,
-                        height: 1.25,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.textPrimary,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Lokasi Anda',
+                            style: TextStyle(
+                              fontSize: 18,
+                              height: 1.25,
+                              fontWeight: FontWeight.w600,
+                              color: tokens.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (active)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: tokens.eruptionBg,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: tokens.eruptionBorder),
+                            ),
+                            child: Text(
+                              'SIMULASI',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: tokens.eruptionText,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     Text(
                       primary ??
@@ -2211,13 +2326,21 @@ class _CurrentLocationCard extends StatelessWidget {
           ),
           Divider(color: tokens.line, height: 14),
           Text(
-            accuracy == null
+            active
+                ? '${RanahSimulationController.locationLabel} · '
+                      '${location.latitude.toStringAsFixed(5)}, '
+                      '${location.longitude.toStringAsFixed(5)}'
+                : accuracy == null
                 ? 'Akurasi perangkat: tidak tersedia'
                 : 'Akurasi perangkat: sekitar ±${accuracy.round()} meter${lowAccuracy ? ' · akurasi rendah' : ''}',
             style: TextStyle(
               fontSize: 13,
               height: 1.45,
-              color: lowAccuracy ? tokens.warningText : tokens.textSecondary,
+              color: active
+                  ? tokens.eruptionText
+                  : lowAccuracy
+                  ? tokens.warningText
+                  : tokens.textSecondary,
             ),
           ),
           Material(
@@ -2425,7 +2548,11 @@ class _NearbyVolcanoList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final province = area?.province;
+    final simulation = RanahSimulationScope.maybeOf(context);
+    final active = simulation?.isActive == true;
+    final province = active
+        ? RanahSimulationController.province
+        : area?.province;
     if (areaLoading && province == null) {
       return const _UnavailableCard(
         icon: Icons.hourglass_top,
@@ -2475,7 +2602,16 @@ class _NearbyVolcanoList extends StatelessWidget {
       );
     }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (active)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Provinsi: $province (Simulasi)',
+              style: TextStyle(fontSize: 13, color: context.ranah.eruptionText),
+            ),
+          ),
         for (final item in items)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),

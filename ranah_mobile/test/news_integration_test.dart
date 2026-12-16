@@ -76,6 +76,9 @@ void main() {
   testWidgets(
     'successful empty server response is shown as empty, not examples',
     (tester) async {
+      // Open the in-memory database in a real async zone first; otherwise the
+      // first write inside the widget's fake-async zone never completes.
+      await tester.runAsync(() => store.saveNewsPreview(const []));
       await tester.pumpWidget(
         _app(
           tester,

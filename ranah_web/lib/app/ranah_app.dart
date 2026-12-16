@@ -98,6 +98,7 @@ class _RanahShellState extends State<RanahShell> {
   StreamSubscription<void>? _webHistorySubscription;
   late final NewsRepository _newsRepository;
   late final GunungDataRepository _gunungRepository;
+  final CriticalAlertManager _alerts = CriticalAlertManager();
   List<HomeStory> _newsStories = const [];
   List<HomeStory> _homeStories = const [];
   bool _homeNewsLoading = false;
@@ -275,12 +276,18 @@ class _RanahShellState extends State<RanahShell> {
     _notificationRepository = NotificationsRepository();
     _page = _pageForPath(readWebPath());
     _webHistorySubscription = listenWebHistory(() {
-      if (mounted) _applyBrowserPath();
+      if (mounted) {
+        _applyBrowserPath();
+      }
     });
-    _loadNewsForPage();
-    if (_page == _Page.home) _loadGunung();
-    if (_page == _Page.activity || _page == _Page.volcanoReport) _loadGunung();
-    _loadEarthquakeCount();
+    {
+      _loadNewsForPage();
+      if (_page == _Page.home) _loadGunung();
+      if (_page == _Page.activity || _page == _Page.volcanoReport) {
+        _loadGunung();
+      }
+      _loadEarthquakeCount();
+    }
     _notificationTimer = Timer.periodic(
       const Duration(minutes: 5),
       (_) => _loadEarthquakeCount(),
@@ -303,6 +310,35 @@ class _RanahShellState extends State<RanahShell> {
       if (mounted) setState(() => _earthquakeCount = feed.total);
     } catch (_) {
       if (mounted) setState(() => _earthquakeCount = 0);
+    }
+    await _loadCriticalAlerts();
+  }
+
+  /// Real CAP warnings only; the exercise never reaches this manager.
+  Future<void> _loadCriticalAlerts() async {
+    try {
+      final feed = await _notificationRepository.load(
+        page: 1,
+        kind: 'peringatan',
+      );
+      if (!mounted) return;
+      _alerts.consider([
+        for (final item in feed.items)
+          if (item.isWarning)
+            CriticalAlert(
+              id: item.sourceId ?? item.id,
+              title: item.title,
+              summary: item.summary,
+              severity: parseCriticalAlertSeverity(item.importance),
+              source: item.source,
+              sourceUrl: item.sourceUrl,
+              region: item.region,
+              effectiveAt: item.eventAt,
+              expiresAt: item.expiresAt,
+            ),
+      ], now: DateTime.now());
+    } catch (_) {
+      // A failed warning check must not clear warnings already shown.
     }
   }
 
@@ -427,6 +463,7 @@ class _RanahShellState extends State<RanahShell> {
     _newsDebounce?.cancel();
     _notificationTimer?.cancel();
     _webHistorySubscription?.cancel();
+    _alerts.dispose();
     _newsRepository.close();
     if (_gunungRepository case final GunungRepository repository) {
       repository.close();
@@ -511,6 +548,11 @@ class _RanahShellState extends State<RanahShell> {
   bool _openWeatherTab = false;
 
   void _openNotifications({bool weather = false}) {
+    if (_alerts.hasPending) return;
+    if (_alerts.acknowledgedStillActive(DateTime.now()) != null) {
+      _alerts.reopen();
+      return;
+    }
     _loadEarthquakeCount();
     setState(() {
       if (_page != _Page.notifications) {
@@ -612,6 +654,9 @@ class _RanahShellState extends State<RanahShell> {
 
   @override
   Widget build(BuildContext context) {
+    RanahSimulationScope.maybeOf(context)?.openMap = () {
+      if (mounted) _navigate(_Page.map);
+    };
     if (_page == _Page.adminLogin) {
       return RanahPageReveal(
         child: AdminLoginPage(
@@ -629,135 +674,165 @@ class _RanahShellState extends State<RanahShell> {
       return WeatherPage(
         onBack: () => _back(_Page.home),
         repository: _notificationRepository,
+        bmkgWarning:
+            _alerts.current?.source?.toLowerCase().contains('bmkg') == true
+            ? _alerts.current?.title
+            : null,
       );
     }
-    return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 600;
-          final selected = _selectedDestination;
-          final overlayHome = _page == _Page.home;
-          final header = RanahHeader(
-            overlay: overlayHome && !_homeHeaderSolid,
-            selected: selected,
-            onSelect: _onDestination,
-            onNotifications: _openNotifications,
-            notificationCount: _earthquakeCount,
-            notificationsOpen: _page == _Page.notifications,
-          );
-          return Stack(
-            children: [
-              Column(
+    return CriticalAlertScope(
+      manager: _alerts,
+      child: CriticalAlertLayer(
+        manager: _alerts,
+        child: Scaffold(
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 600;
+              final selected = _selectedDestination;
+              final overlayHome = _page == _Page.home;
+              final header = RanahHeader(
+                overlay: overlayHome && !_homeHeaderSolid,
+                selected: selected,
+                onSelect: _onDestination,
+                onNotifications: _openNotifications,
+                notificationCount: _earthquakeCount,
+                notificationsOpen: _page == _Page.notifications,
+              );
+              return Stack(
                 children: [
-                  if (!overlayHome) header,
-                  Expanded(
-                    child: RanahBackground(
-                      showContours:
-                          _page != _Page.activity &&
-                          _page != _Page.contact &&
-                          _page != _Page.mitigation,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (_mapEverOpened)
-                            Positioned.fill(
-                              child: Offstage(
-                                offstage: _page != _Page.map,
-                                child: TickerMode(
-                                  enabled: _page == _Page.map,
-                                  child: _buildMapPage(),
-                                ),
-                              ),
-                            ),
-                          if (_page == _Page.news ||
-                              (_page == _Page.story &&
-                                  _storyReturnPage == _Page.news))
-                            Positioned.fill(
-                              key: const ValueKey('news-layer'),
-                              child: Offstage(
-                                offstage: _page != _Page.news,
-                                child: TickerMode(
-                                  enabled: _page == _Page.news,
-                                  child: RanahPageReveal(
-                                    child: _buildNewsPage(),
+                  Column(
+                    children: [
+                      if (!overlayHome) header,
+                      Expanded(
+                        child: RanahBackground(
+                          showContours:
+                              _page != _Page.activity &&
+                              _page != _Page.contact &&
+                              _page != _Page.mitigation,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (_mapEverOpened)
+                                Positioned.fill(
+                                  child: Offstage(
+                                    offstage: _page != _Page.map,
+                                    child: TickerMode(
+                                      enabled: _page == _Page.map,
+                                      child: _buildMapPage(),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                          if (_page != _Page.map && _page != _Page.news)
-                            Positioned.fill(
-                              child: RanahPageReveal(
-                                key: ValueKey(_page),
-                                child: overlayHome
-                                    ? NotificationListener<ScrollNotification>(
-                                        onNotification: _onHomeScroll,
-                                        child: _buildOtherPage(),
-                                      )
-                                    : _buildOtherPage(),
-                              ),
-                            ),
-                        ],
+                              if ((_page == _Page.news ||
+                                  (_page == _Page.story &&
+                                      _storyReturnPage == _Page.news)))
+                                Positioned.fill(
+                                  key: const ValueKey('news-layer'),
+                                  child: Offstage(
+                                    offstage: _page != _Page.news,
+                                    child: TickerMode(
+                                      enabled: _page == _Page.news,
+                                      child: RanahPageReveal(
+                                        child: _buildNewsPage(),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (_page != _Page.map && _page != _Page.news)
+                                Positioned.fill(
+                                  child: RanahPageReveal(
+                                    key: ValueKey(_page),
+                                    child: overlayHome
+                                        ? NotificationListener<
+                                            ScrollNotification
+                                          >(
+                                            onNotification: _onHomeScroll,
+                                            child: _buildOtherPage(),
+                                          )
+                                        : _buildOtherPage(),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+                      if (compact)
+                        RanahBottomNavigation(
+                          selected: selected,
+                          onSelect: _onDestination,
+                        ),
+                    ],
                   ),
-                  if (compact)
-                    RanahBottomNavigation(
-                      selected: selected,
-                      onSelect: _onDestination,
+                  if (overlayHome)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            // Pale light hero needs no dark scrim behind the header.
+                            colors: [
+                              Colors.black.withValues(
+                                alpha: context.ranah.blend(0, .45),
+                              ),
+                              const Color(0x00000000),
+                            ],
+                          ),
+                        ),
+                        child: SafeArea(bottom: false, child: header),
+                      ),
                     ),
                 ],
-              ),
-              if (overlayHome)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        // Pale light hero needs no dark scrim behind the header.
-                        colors: [
-                          Colors.black.withValues(
-                            alpha: context.ranah.blend(0, .45),
-                          ),
-                          const Color(0x00000000),
-                        ],
-                      ),
-                    ),
-                    child: SafeArea(bottom: false, child: header),
-                  ),
-                ),
-            ],
-          );
-        },
+              );
+            },
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildMapPage() => MapPage(
-    onActivityTap: () => _openActivity(_Page.map),
-    currentLocation: _mapLocation,
-    currentArea: _mapArea,
-    onLocationChanged: (location) => setState(() {
-      _mapLocation = location;
-      if (location == null) _mapArea = null;
-    }),
-    onAreaChanged: _onMapAreaChanged,
-    locationReader: widget.locationReader ?? readBrowserLocation,
-    areaLookup: widget.areaLookup ?? lookupBrowserAdministrativeArea,
-    hazardAnalysisRepository: widget.hazardAnalysisRepository,
-    osmLoader: widget.osmLoader,
-    gunung: _gunung,
-    gunungLoading: _gunungLoading,
-    gunungError: _gunungError,
-    onRetryGunung: _loadGunung,
-    volcanoLoader: _gunungRepository.loadGunung,
-    reportLoader: _gunungRepository.loadDetail,
-    onOpenReport: (volcano) => _openVolcanoReport(volcano, _Page.map),
-    onOpenEvacuation: () => _navigate(_Page.evacuationRoute),
-  );
+  Widget _buildMapPage() {
+    final session = RanahSimulationScope.maybeOf(context);
+    final active = session?.isActive == true;
+    if (active && !_gunungLoaded && !_gunungLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_gunungLoaded && !_gunungLoading) _loadGunung();
+      });
+    }
+    final p = session?.simulatedUserPosition;
+    final fix = active
+        ? BrowserLocation(latitude: p!.latitude, longitude: p.longitude)
+        : null;
+    return MapPage(
+      key: ValueKey(active),
+      onActivityTap: () => _openActivity(_Page.map),
+      currentLocation: fix ?? _mapLocation,
+      currentArea: active ? null : _mapArea,
+      onLocationChanged: active
+          ? (_) {}
+          : (location) => setState(() {
+              _mapLocation = location;
+              if (location == null) _mapArea = null;
+            }),
+      onAreaChanged: active ? (_) {} : _onMapAreaChanged,
+      locationReader: fix != null
+          ? () async => fix
+          : widget.locationReader ?? readBrowserLocation,
+      areaLookup: widget.areaLookup ?? lookupBrowserAdministrativeArea,
+      hazardAnalysisRepository: widget.hazardAnalysisRepository,
+      osmLoader: widget.osmLoader,
+      gunung: _visibleGunung,
+      gunungLoading: _gunungLoading,
+      gunungError: _gunungError,
+      onRetryGunung: _loadGunung,
+      volcanoLoader: _gunungRepository.loadGunung,
+      reportLoader: _gunungRepository.loadDetail,
+      onOpenReport: (volcano) => _openVolcanoReport(volcano, _Page.map),
+      onOpenEvacuation: () => _navigate(_Page.evacuationRoute),
+    );
+  }
 
   Widget _buildNewsPage() => NewsPage(
     stories: _newsStories,
@@ -772,6 +847,18 @@ class _RanahShellState extends State<RanahShell> {
     onStoryTap: (story) => _openStory(story, _Page.news),
   );
 
+  List<GunungRecord> get _visibleGunung {
+    final simulation = RanahSimulationScope.maybeOf(context);
+    if (simulation?.isActive != true) return _gunung;
+    return [
+      for (final record in _gunung)
+        if (simulation!.matches(record.nama))
+          record.withSimulationStatus()
+        else
+          record,
+    ];
+  }
+
   Widget _buildOtherPage() {
     if (_page == _Page.home) {
       return HomePage(
@@ -782,7 +869,7 @@ class _RanahShellState extends State<RanahShell> {
         onOpenContacts: _openContacts,
         onWeather: () => _navigate(_Page.weather),
         forecastRepository: _notificationRepository,
-        volcanoes: _gunung,
+        volcanoes: _visibleGunung,
         volcanoLoading: _gunungLoading,
         volcanoError: _gunungError,
         heroTopInset:
@@ -807,7 +894,7 @@ class _RanahShellState extends State<RanahShell> {
     if (_page == _Page.activity) {
       return VolcanicActivityPage(
         onBack: () => _back(_activityReturnPage),
-        gunung: _gunung,
+        gunung: _visibleGunung,
         isLoading: _gunungLoading,
         error: _gunungError,
         onRetry: _loadGunung,

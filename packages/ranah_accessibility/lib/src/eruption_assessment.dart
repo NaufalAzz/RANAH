@@ -7,24 +7,35 @@ class EruptionKrbFeature {
   const EruptionKrbFeature({
     required this.volcanoName,
     required this.zone,
+    this.hazardDescription,
+    this.sourceFeatureId,
     this.mapYear,
     this.distanceToBoundaryMeters,
     this.exitBearingDegrees,
   });
   final String volcanoName;
   final String zone;
+  final String? hazardDescription;
+  final int? sourceFeatureId;
   final int? mapYear;
   final int? distanceToBoundaryMeters;
   final double? exitBearingDegrees;
 }
 
-enum EruptionAssessmentKind { monitor, normalInKrb, noIntersection, unknown }
+enum EruptionAssessmentKind {
+  monitor,
+  normalInKrb,
+  mappedPotential,
+  noIntersection,
+  unknown,
+}
 
 class EruptionAssessment {
   const EruptionAssessment({
     required this.kind,
     required this.title,
     required this.reason,
+    this.sections = const {},
     this.guide,
     this.zone,
     this.mapYear,
@@ -35,14 +46,73 @@ class EruptionAssessment {
   final EruptionAssessmentKind kind;
   final String title;
   final String reason;
+  final Map<String, List<String>> sections;
   final SiagaGuide? guide;
   final String? zone;
   final int? mapYear;
   final int? distanceToBoundaryMeters;
   final double? exitBearingDegrees;
-  bool get showRecommendation => kind == EruptionAssessmentKind.monitor;
+
+  /// Shown only on independent evidence: the matched report is at a raised
+  /// activity level and was retrieved recently. Never derived from [kind].
+  bool get showRecommendation {
+    final guide = this.guide;
+    if (guide == null) return false;
+    final level = eruptionActivityLevel(guide.status);
+    final retrievedAt = guide.retrievedAt;
+    if (level == null || level < 2 || retrievedAt == null) return false;
+    return DateTime.now().difference(retrievedAt).inDays <= 7;
+  }
+
   String? get exitHint =>
       exitHintText(distanceToBoundaryMeters, exitBearingDegrees);
+}
+
+class AssessmentDetails extends StatelessWidget {
+  const AssessmentDetails(this.assessment, {super.key});
+  final EruptionAssessment assessment;
+
+  @override
+  Widget build(BuildContext context) {
+    if (assessment.sections.isEmpty) return Text(assessment.reason);
+    final theme = Theme.of(context);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final section in assessment.sections.entries) ...[
+              Semantics(
+                header: true,
+                child: Text(
+                  section.key,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: context.ranah.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              for (final line in section.value)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    section.value.length > 1 ? '•  $line' : line,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      height: 1.5,
+                      color: context.ranah.textPrimary,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 int? eruptionActivityLevel(String? status) {
@@ -114,7 +184,11 @@ EruptionAssessment assessEruptionLocation({
   required double? accuracyMeters,
   bool simulatedPoint = false,
 }) {
-  if (!simulatedPoint && (accuracyMeters == null || accuracyMeters > 1000)) {
+  if (!simulatedPoint &&
+      (accuracyMeters == null ||
+          !accuracyMeters.isFinite ||
+          accuracyMeters < 0 ||
+          accuracyMeters > 1000)) {
     return const EruptionAssessment(
       kind: EruptionAssessmentKind.unknown,
       title: 'Posisi perlu diperiksa lagi',
@@ -122,7 +196,7 @@ EruptionAssessment assessEruptionLocation({
           'Lokasi perangkat belum cukup tepat. Tekan Perbarui Lokasi untuk mencoba lagi.',
     );
   }
-  final subject = simulatedPoint ? 'Titik simulasi' : 'Lokasi Anda';
+  final subject = simulatedPoint ? 'Lokasi yang dipilih' : 'Lokasi Anda';
   if (spatialStatus == 'no_data') {
     return EruptionAssessment(
       kind: EruptionAssessmentKind.noIntersection,
@@ -142,58 +216,55 @@ EruptionAssessment assessEruptionLocation({
   final byName = {
     for (final report in reports) normalizeVolcanoName(report.name): report,
   };
-  final matches = <(EruptionKrbFeature, SiagaGuide, int)>[];
+  final first = features.first;
+  final maps = <String>{};
+  final hazards = <String>{};
+  final history = <String>{};
+  final preparation = <String>[];
   for (final feature in features) {
-    final report = byName[normalizeVolcanoName(feature.volcanoName)];
-    final level = eruptionActivityLevel(report?.status);
-    if (report == null || level == null) {
-      return EruptionAssessment(
-        kind: EruptionAssessmentKind.unknown,
-        title: '$subject berada di zona bahaya pada peta',
-        reason:
-            'Status gunung belum dapat dipastikan. Periksa pengumuman terbaru dari petugas.',
-      );
-    }
-    if (report.retrievedAt != null &&
-        DateTime.now().difference(report.retrievedAt!).inDays > 7) {
-      return EruptionAssessment(
-        kind: EruptionAssessmentKind.unknown,
-        title: '$subject berada di zona bahaya pada peta',
-        reason:
-            'Laporan terakhir sudah lebih dari tujuh hari. Tanyakan kondisi terbaru kepada petugas.',
-      );
-    }
-    matches.add((feature, report, level));
-  }
-  matches.sort((a, b) => b.$3.compareTo(a.$3));
-  final selected = matches.first;
-  final feature = selected.$1;
-  final guide = selected.$2;
-  if (selected.$3 == 1) {
-    return EruptionAssessment(
-      kind: EruptionAssessmentKind.normalInKrb,
-      title: simulatedPoint
-          ? 'Gunung berstatus normal, titik simulasi tetap di zona bahaya'
-          : 'Gunung berstatus normal, lokasi Anda tetap di zona bahaya',
-      reason:
-          'Gunung ${guide.name} berstatus Normal. Tetap patuhi larangan di sekitar gunung.',
-      guide: guide,
-      zone: feature.zone,
-      mapYear: feature.mapYear,
-      distanceToBoundaryMeters: feature.distanceToBoundaryMeters,
-      exitBearingDegrees: feature.exitBearingDegrees,
+    maps.add(
+      'Peta Kawasan Rawan Bencana (BIG): ${feature.zone} Gunung ${feature.volcanoName}, ${feature.mapYear ?? 'tahun belum diketahui'}.',
     );
+    final hazard = feature.hazardDescription?.trim();
+    if (hazard != null && hazard.isNotEmpty)
+      hazards.add(
+        features.map((f) => f.volcanoName).toSet().length > 1
+            ? '${feature.volcanoName}: $hazard'
+            : hazard,
+      );
+    final report = byName[normalizeVolcanoName(feature.volcanoName)];
+    if (report != null)
+      history.add(
+        'Riwayat ${report.name}: ${report.status}. Periode: ${report.displayPeriod}. Sumber: ${report.source}.',
+      );
   }
+  if (!simulatedPoint &&
+      features.any(
+        (f) =>
+            f.distanceToBoundaryMeters != null &&
+            f.distanceToBoundaryMeters! <= accuracyMeters!,
+      ))
+    preparation.add(
+      'Posisi GPS mungkin berada di sisi lain batas. Periksa ulang atau pilih titik manual.',
+    );
+  preparation.add(
+    'Kondisi terkini dan paparan abu belum dapat dipastikan. Kenali titik kumpul yang ditetapkan petugas. Siapkan masker dan pelindung mata.',
+  );
+  final sections = {
+    if (hazards.isNotEmpty) 'Potensi saat erupsi': hazards.toList(),
+    'Yang perlu disiapkan': preparation,
+    'Rujukan peta': maps.toList(),
+    if (history.isNotEmpty) 'Riwayat aktivitas': history.toList(),
+  };
   return EruptionAssessment(
-    kind: EruptionAssessmentKind.monitor,
-    title: 'Perhatikan rekomendasi Gunung ${guide.name}',
-    reason:
-        '$subject berada di zona bahaya Gunung ${guide.name}. Status gunung: ${guide.status}. Ikuti arahan petugas.',
-    guide: guide,
-    zone: feature.zone,
-    mapYear: feature.mapYear,
-    distanceToBoundaryMeters: feature.distanceToBoundaryMeters,
-    exitBearingDegrees: feature.exitBearingDegrees,
+    kind: EruptionAssessmentKind.mappedPotential,
+    title: '$subject masuk ${first.zone} Gunung ${first.volcanoName}',
+    sections: sections,
+    reason: sections.values.expand((lines) => lines).join('\n'),
+    zone: first.zone,
+    mapYear: first.mapYear,
+    guide: byName[normalizeVolcanoName(first.volcanoName)],
+    distanceToBoundaryMeters: first.distanceToBoundaryMeters,
   );
 }
 
@@ -214,15 +285,9 @@ String exitCompassLabel(double degrees) {
 
 /// One-line exit hint, or null when the polygon boundary is unknown.
 String? exitHintText(int? distanceMeters, double? bearingDegrees) {
-  if (distanceMeters == null ||
-      distanceMeters < 0 ||
-      bearingDegrees == null ||
-      !bearingDegrees.isFinite)
-    return null;
+  if (distanceMeters == null || distanceMeters < 0) return null;
   final distance = distanceMeters >= 1000
       ? '${(distanceMeters / 1000).toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '').replaceAll('.', ',')} km'
       : '$distanceMeters m';
-  return 'Batas zona terdekat ±$distance ke arah '
-      '${exitCompassLabel(bearingDegrees)}. Ini arah keluar darurat dari '
-      'poligon peta, bukan jalur evakuasi resmi.';
+  return 'Jarak ke batas poligon pada peta sekitar $distance. Jalur dari lokasi ini belum terverifikasi. Ikuti rambu dan arahan petugas setempat.';
 }

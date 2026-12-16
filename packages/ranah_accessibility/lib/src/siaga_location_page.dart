@@ -18,6 +18,7 @@ class SiagaLocationPage extends StatefulWidget {
     this.initialLocation,
     this.initialAssessment,
     this.autoLocate = false,
+    this.manualPoint = false,
     this.store,
     this.voiceEngine,
     super.key,
@@ -29,6 +30,7 @@ class SiagaLocationPage extends StatefulWidget {
   final SiagaLocation? initialLocation;
   final EruptionAssessment? initialAssessment;
   final bool autoLocate;
+  final bool manualPoint;
   final SiagaGuideStore? store;
   final VoiceEngine? voiceEngine;
   @override
@@ -63,8 +65,8 @@ class _SiagaLocationPageState extends State<SiagaLocationPage> {
     _guide = widget.initialAssessment?.showRecommendation == true
         ? widget.initialAssessment?.guide
         : null;
-    _restore();
-    if (widget.autoLocate) {
+    if (!widget.manualPoint) _restore();
+    if (!widget.manualPoint && widget.autoLocate) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (_location == null) {
@@ -239,7 +241,7 @@ class _SiagaLocationPageState extends State<SiagaLocationPage> {
         toolbarHeight: MediaQuery.textScalerOf(
           context,
         ).scale(56).clamp(76.0, 120.0).toDouble(),
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -252,7 +254,9 @@ class _SiagaLocationPageState extends State<SiagaLocationPage> {
               ),
             ),
             Text(
-              'Siaga di Lokasi Saya',
+              widget.manualPoint
+                  ? 'Siaga di Lokasi Pilihan'
+                  : 'Siaga di Lokasi Saya',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
@@ -287,7 +291,26 @@ class _SiagaLocationPageState extends State<SiagaLocationPage> {
               children: [
                 if (widget.initialAssessment case final assessment?)
                   _section(assessment.title, [
-                    Text(assessment.reason),
+                    if (widget.manualPoint && _location != null)
+                      Text(
+                        'Lokasi manual: ${_location!.latitude.toStringAsFixed(4)}, ${_location!.longitude.toStringAsFixed(4)}',
+                      ),
+                    const SizedBox(height: 12),
+                    AssessmentDetails(assessment),
+                    Semantics(
+                      header: true,
+                      child: const Text(
+                        'Jika abu mulai turun',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Jika abu mulai turun dan tidak ada perintah mengungsi atau bahaya langsung, berlindung dalam bangunan yang aman. Tutup pintu dan jendela. Jika harus keluar, lindungi pernapasan dan mata.',
+                    ),
+                    const SizedBox(height: 12),
+                    if (assessment.guide case final report?)
+                      OfficialKrbMapButton(name: report.name),
                   ], icon: Icons.info_outline),
                 if (guide != null &&
                     (widget.initialAssessment?.showRecommendation ?? true))

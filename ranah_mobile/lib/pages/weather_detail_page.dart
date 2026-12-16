@@ -5,11 +5,15 @@ class WeatherDetailPage extends StatefulWidget {
   const WeatherDetailPage({
     required this.forecast,
     required this.onRetry,
+    this.onPickPlace,
+    this.bmkgWarning,
     super.key,
   });
 
   final Future<HomeForecast> forecast;
   final Future<HomeForecast> Function() onRetry;
+  final Future<HomeForecast> Function()? onPickPlace;
+  final String? bmkgWarning;
 
   @override
   State<WeatherDetailPage> createState() => _WeatherDetailPageState();
@@ -17,42 +21,40 @@ class WeatherDetailPage extends StatefulWidget {
 
 class _WeatherDetailPageState extends State<WeatherDetailPage> {
   late Future<HomeForecast> _forecast = widget.forecast;
+  int _dayIndex = 0;
 
   void _retry() => setState(() => _forecast = widget.onRetry());
+
+  void _pick() {
+    final pick = widget.onPickPlace;
+    if (pick == null) return;
+    setState(() {
+      _forecast = pick();
+      _dayIndex = 0;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.ranah;
     return Scaffold(
       backgroundColor: tokens.pageBg,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        foregroundColor: tokens.textPrimary,
-        title: const Text('Prakiraan Cuaca'),
-      ),
       body: FutureBuilder<HomeForecast>(
         future: _forecast,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(
-                semanticsLabel: 'Memuat prakiraan cuaca',
-              ),
-            );
-          }
+          final loading = snapshot.connectionState == ConnectionState.waiting;
           final forecast = snapshot.data;
           final hasData = forecast != null && forecast.hasData;
           return Stack(
             fit: StackFit.expand,
             children: [
+              ColoredBox(color: tokens.pageBg),
               if (hasData)
                 Positioned.fill(
                   child: IgnorePointer(
                     child: RanahLivingWeatherSky(
                       condition: forecast.condition,
+                      isDay: forecast.isDay,
                       intensity: RanahSkyIntensity.fullScreen,
                     ),
                   ),
@@ -66,44 +68,31 @@ class _WeatherDetailPageState extends State<WeatherDetailPage> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            tokens.pageBg.withValues(alpha: 0),
-                            tokens.pageBg.withValues(alpha: .28),
+                            tokens.pageBg.withValues(alpha: .1),
+                            tokens.pageBg.withValues(alpha: .72),
                           ],
                         ),
                       ),
                     ),
                   ),
                 ),
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: ListView(
-                    padding: EdgeInsets.fromLTRB(
-                      18,
-                      MediaQuery.paddingOf(context).top + kToolbarHeight + 8,
-                      18,
-                      28,
+              SafeArea(
+                child: Column(
+                  children: [
+                    _TopBar(
+                      forecast: forecast,
+                      onBack: () => Navigator.of(context).maybePop(),
+                      onRefresh: _retry,
+                      onPick: widget.onPickPlace == null ? null : _pick,
                     ),
-                    children: [
-                      if (hasData)
-                        ..._details(context, forecast)
-                      else ...[
-                        const SizedBox(height: 96),
-                        Text(
-                          forecast?.notice ?? 'Prakiraan belum bisa dimuat.',
-                          style: TextStyle(color: tokens.textSecondary),
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            onPressed: _retry,
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('Coba lagi'),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                    Expanded(
+                      child: loading && forecast == null
+                          ? const Center(child: CircularProgressIndicator())
+                          : hasData
+                          ? _content(context, forecast)
+                          : _missing(context, forecast?.notice),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -113,382 +102,524 @@ class _WeatherDetailPageState extends State<WeatherDetailPage> {
     );
   }
 
-  List<Widget> _details(BuildContext context, HomeForecast forecast) {
-    final tokens = context.ranah;
-    final nextPeriod = forecast.periods.firstOrNull;
-    final firstDay = forecast.days.firstOrNull;
-    final heroDay =
-        firstDay != null &&
-            nextPeriod != null &&
-            DateUtils.isSameDay(firstDay.date, nextPeriod.time.toLocal())
-        ? firstDay
-        : null;
-    final updatedAt = forecast.updatedAt;
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 10, 8, 28),
-        child: Column(
-          children: [
-            Text(
-              forecast.location,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: tokens.textPrimary,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -.1,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              _degrees(forecast.temperature, unit: 'C'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: tokens.textPrimary,
-                fontSize: 84,
-                height: 1.05,
-                fontWeight: FontWeight.w300,
-                letterSpacing: -3,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            Text(
-              forecast.condition,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: tokens.textPrimary,
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            if (heroDay != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                'Maks ${_degrees(heroDay.high)} · Min ${_degrees(heroDay.low)}',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: tokens.textSecondary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-            if (nextPeriod != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Prakiraan ${homeForecastTime(nextPeriod.time)}',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: tokens.textSecondary, fontSize: 11.5),
-              ),
-            ],
-          ],
-        ),
-      ),
-      if (forecast.periods.isNotEmpty) ...[
-        RanahGlassBentoCard(
-          translucent: true,
-          radius: 22,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Prakiraan per 3 jam',
-                style: TextStyle(
-                  color: tokens.textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.2,
-                ),
-              ),
-              if (forecast.nextTime != null && forecast.nextCondition != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    '${homeForecastTime(forecast.nextTime!)}: ${forecast.nextCondition}',
-                    style: TextStyle(color: tokens.textMuted, fontSize: 11.5),
-                  ),
-                ),
-              const SizedBox(height: 12),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final period in forecast.periods)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Container(
-                          width: 66,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: tokens.surface.withValues(
-                              alpha: tokens.blend(.6, .34),
-                            ),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: tokens.line),
-                          ),
-                          child: Column(
-                            children: [
-                              Text(
-                                homeForecastTime(period.time),
-                                maxLines: 1,
-                                style: TextStyle(
-                                  color: tokens.textSecondary,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              RanahWeatherIcon(
-                                condition: period.condition,
-                                size: 30,
-                                semanticLabel: period.condition,
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                _degrees(period.temperature),
-                                style: TextStyle(
-                                  color: tokens.textPrimary,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-      ],
-      if (forecast.days.isNotEmpty) ...[
-        _dailyPanel(context, forecast.days),
-        const SizedBox(height: 12),
-      ],
-      RanahGlassBentoCard(
-        translucent: true,
-        radius: 22,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: Column(
+  Widget _content(BuildContext context, HomeForecast forecast) {
+    final days = forecast.days;
+    final index = _dayIndex.clamp(0, days.isEmpty ? 0 : days.length - 1);
+    final today = days.isEmpty ? null : days[index];
+    final condition = index == 0 ? forecast.condition : today?.condition ?? '';
+    final hours = _hoursFor(forecast, index);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+      children: [
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _Telemetry(
-                    icon: Icons.water_drop_outlined,
-                    label: 'Kelembapan',
-                    value: forecast.humidity == null
-                        ? '—'
-                        : '${forecast.humidity}%',
-                  ),
-                ),
-                Expanded(
-                  child: _Telemetry(
-                    icon: Icons.air_rounded,
-                    label: 'Angin',
-                    value:
-                        forecast.windSpeed == null ||
-                            !forecast.windSpeed!.isFinite
-                        ? '—'
-                        : '${forecast.windSpeed!.toStringAsFixed(1)} km/j',
-                  ),
-                ),
-              ],
+            RanahWeatherIcon(
+              condition: condition,
+              isDay: index == 0 ? forecast.isDay : true,
+              size: 72,
+              semanticLabel: condition,
             ),
-            const SizedBox(height: 10),
-            Text(
-              [
-                'Sumber: BMKG',
-                if (updatedAt != null) 'Terbit ${homeForecastTime(updatedAt)}',
-                if (forecast.isStale) 'Data tersimpan; mungkin tidak terbaru',
-              ].join(' · '),
-              style: TextStyle(
-                color: tokens.textSecondary,
-                fontSize: 10.5,
-                height: 1.4,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ];
-  }
-
-  Widget _dailyPanel(BuildContext context, List<HomeForecastDay> days) {
-    final tokens = context.ranah;
-    double? coldest;
-    double? warmest;
-    for (final day in days) {
-      final low = day.low;
-      final high = day.high;
-      if (low != null && (coldest == null || low < coldest)) coldest = low;
-      if (high != null && (warmest == null || high > warmest)) warmest = high;
-    }
-    final min = coldest;
-    final span = min == null || warmest == null ? 0.0 : warmest - min;
-    final barGradient = LinearGradient(
-      colors: [tokens.info, tokens.accentWarm],
-    );
-    return RanahGlassBentoCard(
-      translucent: true,
-      radius: 22,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Prakiraan harian',
-            style: TextStyle(
-              color: tokens.textPrimary,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -.2,
-            ),
-          ),
-          const SizedBox(height: 6),
-          for (final (index, day) in days.indexed) ...[
-            if (index > 0) const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${day.label}, ${day.date.day}/${day.date.month}',
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    index == 0
+                        ? '${forecast.temperature?.round() ?? '-'}°'
+                        : '${today?.high?.round() ?? '-'}°',
                     style: TextStyle(
-                      color: tokens.textSecondary,
-                      fontSize: 12.5,
+                      color: context.ranah.textPrimary,
+                      fontSize: 58,
+                      height: .95,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -2.4,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    condition,
+                    style: TextStyle(
+                      color: context.ranah.textPrimary,
+                      fontSize: 18,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-                RanahWeatherIcon(
-                  condition: day.condition,
-                  size: 26,
-                  semanticLabel: day.condition,
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  _degrees(day.low),
-                  style: TextStyle(
-                    color: tokens.textMuted,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SizedBox(
-                    height: 5,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final low = day.low;
-                        final high = day.high;
-                        if (min == null ||
-                            low == null ||
-                            high == null ||
-                            span <= 0) {
-                          return ColoredBox(color: tokens.line);
-                        }
-                        final start = (low - min) / span;
-                        final end = (high - min) / span;
-                        assert(start >= 0 && start <= end && end <= 1);
-                        return Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ColoredBox(color: tokens.line),
-                            Positioned(
-                              left: start * constraints.maxWidth,
-                              right: (1 - end) * constraints.maxWidth,
-                              top: 0,
-                              bottom: 0,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: barGradient,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
+                  if (today != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Maks ${today.high?.round() ?? '-'}° · Min ${today.low?.round() ?? '-'}°'
+                      ' · Peluang hujan ${today.probability ?? 0}%',
+                      style: TextStyle(
+                        color: context.ranah.textSecondary,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        _telemetry(context, forecast),
+        if (widget.bmkgWarning != null) ...[
+          const SizedBox(height: 14),
+          _warning(context, widget.bmkgWarning!),
+        ],
+        const SizedBox(height: 20),
+        _sectionTitle(context, 'Prakiraan 7 hari'),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 138,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: days.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, itemIndex) => _DayChip(
+              day: days[itemIndex],
+              index: itemIndex,
+              selected: itemIndex == index,
+              onTap: () => setState(() => _dayIndex = itemIndex),
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        Row(
+          children: [
+            Expanded(child: _sectionTitle(context, 'Per jam')),
+            Text(
+              index == 0
+                  ? 'Mulai sekarang'
+                  : '${days[index].date.day}/${days[index].date.month}',
+              style: TextStyle(color: context.ranah.textMuted, fontSize: 11),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(
+            color: context.ranah.surface.withValues(alpha: .72),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: context.ranah.line),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < hours.length; i++)
+                _HourRow(hour: hours[i], showLabel: i == 0),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          forecast.simulated
+              ? 'SIMULASI · Prakiraan: Open-Meteo · Peringatan Dini: BMKG'
+              : forecast.sourceLabel == 'Open-Meteo'
+              ? 'Prakiraan: Open-Meteo · Peringatan Dini: BMKG'
+              : 'Sumber: BMKG',
+          style: TextStyle(color: context.ranah.textMuted, fontSize: 10.5),
+        ),
+        if (forecast.isStale) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Data tersimpan · sambungkan internet untuk memperbarui',
+            style: TextStyle(color: context.ranah.textMuted, fontSize: 10.5),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _sectionTitle(BuildContext context, String text) => Text(
+    text,
+    style: TextStyle(
+      color: context.ranah.textPrimary,
+      fontSize: 15,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+
+  Widget _telemetry(BuildContext context, HomeForecast forecast) {
+    final tokens = context.ranah;
+    final values = [
+      (
+        'Terasa seperti',
+        forecast.feelsLike == null ? '-' : '${forecast.feelsLike!.round()}°',
+      ),
+      ('Kelembapan', forecast.humidity == null ? '-' : '${forecast.humidity}%'),
+      (
+        'Angin',
+        forecast.windSpeed == null
+            ? '-'
+            : '${forecast.windSpeed!.toStringAsFixed(1)} km/j',
+      ),
+      (
+        'Curah hujan',
+        forecast.precipitation == null
+            ? '-'
+            : '${forecast.precipitation!.toStringAsFixed(1)} mm',
+      ),
+      (
+        'Tutupan awan',
+        forecast.cloudCover == null ? '-' : '${forecast.cloudCover}%',
+      ),
+    ];
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final (label, value) in values)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: tokens.surface.withValues(alpha: .62),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: tokens.line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  _degrees(day.high),
+                  label,
+                  style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
                   style: TextStyle(
                     color: tokens.textPrimary,
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
             ),
-          ],
+          ),
+      ],
+    );
+  }
+
+  Widget _warning(BuildContext context, String text) {
+    final tokens = context.ranah;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tokens.eruptionBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: tokens.eruptionBorder),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.warning_amber_rounded,
+            color: tokens.eruptionText,
+            size: 18,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Peringatan Dini BMKG · $text',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: tokens.eruptionText, fontSize: 12),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  String _degrees(double? value, {String unit = ''}) =>
-      value == null || !value.isFinite ? '—' : '${value.round()}°$unit';
+  Widget _missing(BuildContext context, String? notice) => Padding(
+    padding: const EdgeInsets.all(20),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          notice ?? 'Prakiraan belum bisa dimuat.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: context.ranah.textSecondary),
+        ),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          onPressed: _retry,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Coba lagi'),
+        ),
+      ],
+    ),
+  );
+
+  static List<RanahWeatherHour> _hoursFor(HomeForecast forecast, int index) {
+    final hours = forecast.hours;
+    if (hours.isEmpty) return const [];
+    if (index == 0) {
+      final start = hours.indexWhere((hour) => hour.isNow);
+      return hours.sublist(start < 0 ? 0 : start).take(24).toList();
+    }
+    final day = forecast.days[index];
+    return hours
+        .where(
+          (hour) =>
+              hour.time.year == day.date.year &&
+              hour.time.month == day.date.month &&
+              hour.time.day == day.date.day,
+        )
+        .take(24)
+        .toList();
+  }
 }
 
-class _Telemetry extends StatelessWidget {
-  const _Telemetry({
-    required this.icon,
-    required this.label,
-    required this.value,
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.forecast,
+    required this.onBack,
+    required this.onRefresh,
+    this.onPick,
   });
 
-  final IconData icon;
-  final String label;
-  final String value;
+  final HomeForecast? forecast;
+  final VoidCallback onBack, onRefresh;
+  final VoidCallback? onPick;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.ranah;
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: tokens.textMuted),
-        const SizedBox(width: 8),
-        Expanded(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 4, 8, 4),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: onBack,
+            tooltip: 'Kembali',
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  forecast?.areaLabel ?? forecast?.location ?? 'Lokasi cuaca',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  forecast?.simulated == true
+                      ? 'SIMULASI · titik KRB Gunung Marapi'
+                      : 'Diperbarui ${_timeLabel(forecast?.updatedAt)} WIB',
+                  style: TextStyle(color: tokens.textMuted, fontSize: 10.5),
+                ),
+              ],
+            ),
+          ),
+          if (onPick != null)
+            IconButton(
+              onPressed: onPick,
+              tooltip: 'Pilih lokasi cuaca',
+              icon: const Icon(Icons.location_searching_rounded, size: 20),
+            ),
+          IconButton(
+            onPressed: onRefresh,
+            tooltip: 'Perbarui cuaca',
+            icon: const Icon(Icons.refresh_rounded, size: 20),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _timeLabel(DateTime? time) {
+  if (time == null) return '-';
+  final local = time.toLocal();
+  return '${local.hour.toString().padLeft(2, '0')}:'
+      '${local.minute.toString().padLeft(2, '0')}';
+}
+
+class _DayChip extends StatelessWidget {
+  const _DayChip({
+    required this.day,
+    required this.index,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final HomeForecastDay day;
+  final int index;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: '${index == 0 ? 'Hari Ini' : day.label}, ${day.condition}',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          width: 102,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? tokens.surfaceRaised
+                : tokens.surface.withValues(alpha: .5),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? tokens.accent : tokens.line,
+              width: selected ? 1.4 : 1,
+            ),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                label,
-                style: TextStyle(color: tokens.textMuted, fontSize: 10.5),
-              ),
-              Text(
-                value,
+                index == 0 ? 'Hari Ini' : day.label,
                 style: TextStyle(
                   color: tokens.textPrimary,
-                  fontSize: 14,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
+              ),
+              Text(
+                '${day.date.day}/${day.date.month}',
+                style: TextStyle(color: tokens.textMuted, fontSize: 10),
+              ),
+              const SizedBox(height: 6),
+              RanahWeatherIcon(condition: day.condition, size: 26),
+              const SizedBox(height: 6),
+              Text(
+                '${day.probability ?? 0}%',
+                style: TextStyle(
+                  color: (day.probability ?? 0) >= 10
+                      ? tokens.info
+                      : tokens.textMuted,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Text(
+                    '${day.low?.round() ?? '-'}°',
+                    style: TextStyle(color: tokens.textMuted, fontSize: 11),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Container(
+                      height: 4,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4),
+                        gradient: LinearGradient(
+                          colors: [tokens.info, tokens.accentWarm],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    '${day.high?.round() ?? '-'}°',
+                    style: TextStyle(
+                      color: tokens.textPrimary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
-      ],
+      ),
+    );
+  }
+}
+
+class _HourRow extends StatelessWidget {
+  const _HourRow({required this.hour, required this.showLabel});
+
+  final RanahWeatherHour hour;
+  final bool showLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.ranah;
+    final time =
+        '${hour.time.hour.toString().padLeft(2, '0')}:'
+        '${hour.time.minute.toString().padLeft(2, '0')}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        border: Border(
+          top: showLabel ? BorderSide.none : BorderSide(color: tokens.line),
+        ),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 58,
+            child: Text(
+              hour.isNow ? 'Sekarang' : time,
+              style: TextStyle(
+                color: hour.isNow ? tokens.accent : tokens.textSecondary,
+                fontSize: 11,
+                fontWeight: hour.isNow ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+          RanahWeatherIcon(
+            condition: hour.condition,
+            isDay: hour.isDay,
+            size: 24,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              hour.condition,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: tokens.textSecondary, fontSize: 11.5),
+            ),
+          ),
+          Text(
+            '${hour.precipitationProbability}%',
+            style: TextStyle(
+              color: hour.precipitationProbability >= 15
+                  ? tokens.info
+                  : tokens.textMuted,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 42,
+            child: Text(
+              '${hour.temperature.round()}°',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

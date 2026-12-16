@@ -294,7 +294,22 @@ class _NotificationsPageState extends State<NotificationsPage>
       final width = constraints.maxWidth > 1060 ? 1060.0 : constraints.maxWidth;
       final horizontal = width < 600 ? 20.0 : 36.0;
       final feed = _feed;
-      final visibleItems = (feed?.items ?? const <BmkgNotification>[])
+      final simulated = RanahSimulationScope.maybeOf(context)?.isActive == true;
+      final merged = <BmkgNotification>[
+        if (simulated)
+          for (final (i, title) in RanahSimulationController.alerts.indexed)
+            BmkgNotification(
+              id: 'simulation-$i',
+              title: 'SIMULASI · $title',
+              summary: 'Skenario latihan Marapi, Sumatera Barat. Bukan peringatan resmi.',
+              source: i == 0 ? 'PVMBG · SIMULASI' : 'BMKG · SIMULASI',
+              status: 'aktif',
+              kind: 'peringatan',
+              category: 'Peringatan',
+            ),
+        ...?feed?.items,
+      ];
+      final visibleItems = merged
           .where(
             (item) => switch (_category) {
               'Gempa' => item.kind == 'kejadian',
@@ -401,12 +416,15 @@ class _NotificationsPageState extends State<NotificationsPage>
                 ),
                 child: _SourceStatusPanel(statuses: feed.sourceStatuses),
               ),
-            if (_loading && feed == null && _category != 'Cuaca')
+            if (_loading && feed == null && !simulated && _category != 'Cuaca')
               const Padding(
                 padding: EdgeInsets.all(RanahSpacing.xxxl),
                 child: Center(child: LoadingSkeleton()),
               )
-            else if (_error != null && feed == null && _category != 'Cuaca')
+            else if (_error != null &&
+                feed == null &&
+                !simulated &&
+                _category != 'Cuaca')
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   horizontal,
@@ -461,7 +479,7 @@ class _NotificationsPageState extends State<NotificationsPage>
                         : () => _loadWeatherForecast(_selectedWeatherArea!),
                   ),
                 )
-              else if (feed == null || visibleItems.isEmpty)
+              else if (visibleItems.isEmpty)
                 Padding(
                   padding: EdgeInsets.fromLTRB(
                     horizontal,
@@ -472,19 +490,20 @@ class _NotificationsPageState extends State<NotificationsPage>
                   child: _EmptyFeed(message: _emptyMessage()),
                 )
               else ...[
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    horizontal,
-                    0,
-                    horizontal,
-                    RanahSpacing.sm,
+                if (feed != null)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      horizontal,
+                      0,
+                      horizontal,
+                      RanahSpacing.sm,
+                    ),
+                    child: _FeedMessage(
+                      text:
+                          '${feed.total} informasi · halaman ${feed.currentPage} dari ${feed.lastPage}',
+                      color: context.ranah.textSecondary,
+                    ),
                   ),
-                  child: _FeedMessage(
-                    text:
-                        '${feed.total} informasi · halaman ${feed.currentPage} dari ${feed.lastPage}',
-                    color: context.ranah.textSecondary,
-                  ),
-                ),
                 for (var index = 0; index < visibleItems.length; index++)
                   Padding(
                     padding: EdgeInsets.fromLTRB(
@@ -498,7 +517,7 @@ class _NotificationsPageState extends State<NotificationsPage>
                       index: index,
                     ),
                   ),
-                if (feed.lastPage > 1)
+                if (feed != null && feed.lastPage > 1)
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       horizontal,

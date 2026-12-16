@@ -64,7 +64,7 @@ class SiagaMapCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        selectedGuide?.status ??
+                        (assessment == null ? selectedGuide?.status : null) ??
                             (assessment == null
                                 ? 'Status sedang dimuat'
                                 : 'Hasil pemeriksaan lokasi'),
@@ -82,12 +82,7 @@ class SiagaMapCard extends StatelessWidget {
             if (error != null)
               Text(error!, style: TextStyle(color: tokens.warningText)),
             if (assessment != null) ...[
-              Text(
-                assessment!.reason,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: tokens.textPrimary,
-                ),
-              ),
+              AssessmentDetails(assessment!),
               const SizedBox(height: 8),
             ],
             if (assessment?.exitHint case final hint?) ...[
@@ -133,8 +128,6 @@ class SiagaMapCard extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     RegExp(r'^\d+[.)]\s').hasMatch(point) ? point : '• $point',
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: tokens.textPrimary,
                     ),
@@ -155,11 +148,7 @@ class SiagaMapCard extends StatelessWidget {
                 minimumSize: const Size(48, 48),
               ),
               icon: const Icon(Icons.health_and_safety_outlined),
-              label: Text(
-                showRecommendation
-                    ? 'Buka Panduan Siaga Lengkap'
-                    : 'Lihat penjelasan',
-              ),
+              label: Text('Lihat panduan'),
             ),
           ],
         ),

@@ -214,7 +214,8 @@ class _VolcanicActivityPageState extends State<VolcanicActivityPage> {
   }
 
   Widget _buildActivityList(double inset, {required bool tablet}) {
-    final all = _items;
+    final session = RanahSimulationScope.maybeOf(context);
+    final all = [for (final item in _items) session?.project(item) ?? item];
     final groups = <String?, List<Map<String, dynamic>>>{};
     final counts = <String?, int>{};
     DateTime? retrievedAt;

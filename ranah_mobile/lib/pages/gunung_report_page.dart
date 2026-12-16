@@ -146,6 +146,10 @@ class _GunungReportPageState extends State<GunungReportPage> {
     final gunung = data['gunung'] is Map
         ? Map<String, dynamic>.from(data['gunung'] as Map)
         : <String, dynamic>{};
+    final session = RanahSimulationScope.maybeOf(context);
+    if (session?.isActive == true && session!.matches('${gunung['nama']}')) {
+      gunung['status_aktivitas'] = RanahSimulationController.status;
+    }
     final rawReports = data['laporan'];
     final reports = rawReports is List
         ? rawReports.whereType<Map>().map(Map<String, dynamic>.from).toList()

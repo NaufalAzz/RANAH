@@ -86,6 +86,7 @@ class HomePage extends StatefulWidget {
     this.onActivity,
     this.onWeather,
     this.onReloadForecast,
+    this.onPickLocation,
     this.volcanoes,
     this.items = const [],
     this.isUsingFallback = false,
@@ -98,6 +99,7 @@ class HomePage extends StatefulWidget {
 
   final Future<HomeForecast> forecast;
   final VoidCallback? onMap, onActivity, onWeather, onReloadForecast;
+  final VoidCallback? onPickLocation;
   final Future<List<dynamic>>? volcanoes;
   final VoidCallback? onAllNews;
   final VoidCallback? onOpenContacts;
@@ -129,6 +131,7 @@ class _HomePageState extends State<HomePage> {
           forecast: widget.forecast,
           onTap: widget.onWeather,
           onReload: widget.onReloadForecast,
+          onPickLocation: widget.onPickLocation,
         ),
         const SizedBox(height: 14),
         _MapTile(onTap: widget.onMap),
@@ -183,11 +186,17 @@ class _HomePageState extends State<HomePage> {
 
 /// Living BMKG weather card. Unavailable data stays one honest line.
 class _WeatherBar extends StatelessWidget {
-  const _WeatherBar({required this.forecast, this.onTap, this.onReload});
+  const _WeatherBar({
+    required this.forecast,
+    this.onTap,
+    this.onReload,
+    this.onPickLocation,
+  });
 
   final Future<HomeForecast> forecast;
   final VoidCallback? onTap;
   final VoidCallback? onReload;
+  final VoidCallback? onPickLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -269,6 +278,7 @@ class _WeatherBar extends StatelessWidget {
           if (humidity != null) 'Kelembapan $humidity%',
           if (wind != null && wind.isFinite)
             'Angin ${wind.toStringAsFixed(1)} km/j',
+          'Hujan ${data.precipitationProbability}%',
         ].join(' \u00b7 ');
         final days = data.days;
         final today = days.isEmpty ? null : days.first;
@@ -287,6 +297,7 @@ class _WeatherBar extends StatelessWidget {
                 child: IgnorePointer(
                   child: RanahLivingWeatherSky(
                     condition: data.condition,
+                    isDay: data.isDay,
                     borderRadius: BorderRadius.circular(22),
                   ),
                 ),
@@ -301,6 +312,7 @@ class _WeatherBar extends StatelessWidget {
                       children: [
                         RanahWeatherIcon(
                           condition: data.condition,
+                          isDay: data.isDay,
                           size: 46,
                           semanticLabel: data.condition,
                         ),
@@ -385,6 +397,17 @@ class _WeatherBar extends StatelessWidget {
                             ),
                           ],
                         ),
+                        if (onPickLocation != null)
+                          IconButton(
+                            onPressed: onPickLocation,
+                            tooltip: 'Pilih lokasi cuaca',
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              Icons.location_searching_rounded,
+                              size: 18,
+                              color: tokens.textSecondary,
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -437,12 +460,23 @@ class _WeatherBar extends StatelessWidget {
                       spacing: 5,
                       children: [
                         Text(
-                          'Sumber: BMKG',
+                          data.sourceLabel == 'Open-Meteo'
+                              ? 'Open-Meteo · Peringatan: BMKG'
+                              : 'Sumber: BMKG',
                           style: TextStyle(
                             color: tokens.textMuted,
                             fontSize: 9.5,
                           ),
                         ),
+                        if (data.simulated)
+                          Text(
+                            'SIMULASI',
+                            style: TextStyle(
+                              color: tokens.eruptionText,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         if (data.updatedAt case final updated?)
                           Text(
                             '· ${homeForecastTime(updated)}',
@@ -486,8 +520,12 @@ class _ForecastCapsule extends StatelessWidget {
     final range = high != null && low != null
         ? '${low.round()} sampai ${high.round()} derajat'
         : 'suhu tidak tersedia';
+    final probability = day.probability;
+    final rainChance = probability ?? (day.isRainy ? 50 : 0);
     return Semantics(
-      label: '${day.label}, ${day.condition}, $range',
+      label:
+          '${day.label}, ${day.condition}, $range'
+          '${probability != null ? ', peluang hujan $probability persen' : ''}',
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
@@ -497,13 +535,13 @@ class _ForecastCapsule extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            if (day.isRainy)
+            if (rainChance > 0)
               Positioned.fill(
                 child: Align(
                   alignment: Alignment.bottomCenter,
                   child: FractionallySizedBox(
                     widthFactor: 1,
-                    heightFactor: .5,
+                    heightFactor: (.2 + rainChance / 100 * .55).clamp(.2, .75),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -728,7 +766,11 @@ class _VolcanoTile extends StatelessWidget {
       child: FutureBuilder<List<dynamic>>(
         future: volcanoes,
         builder: (context, snapshot) {
-          final items = snapshot.data?.whereType<Map>().toList() ?? const [];
+          final session = RanahSimulationScope.maybeOf(context);
+          final items = [
+            for (final raw in snapshot.data?.whereType<Map>() ?? const <Map>[])
+              session?.project(Map<String, dynamic>.from(raw)) ?? raw,
+          ];
           final levelPattern = RegExp(
             r'\b(?:level\s*)?(IV|III|II|I)\b',
             caseSensitive: false,

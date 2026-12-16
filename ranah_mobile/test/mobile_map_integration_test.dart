@@ -115,21 +115,24 @@ void main() {
       await tester.tap(find.text('Temukan Lokasi Saya'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Perhatikan rekomendasi Gunung Marapi'),
+        find.text('Lokasi Anda masuk KRB II Gunung Marapi'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Perhatikan rekomendasi Gunung Marapi'), findsOneWidget);
+      expect(
+        find.text('Lokasi Anda masuk KRB II Gunung Marapi'),
+        findsOneWidget,
+      );
       expect(repository.requestedId, 1);
       expect(
         find.textContaining('Arahan resmi untuk uji mobile.'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.textContaining('Sumber: MAGMA Indonesia'), findsOneWidget);
       await tester.drag(find.byType(ListView), const Offset(0, -260));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Buka Panduan Siaga Lengkap'));
-      await tester.tap(find.text('Buka Panduan Siaga Lengkap'));
+      await tester.ensureVisible(find.text('Lihat panduan'));
+      await tester.tap(find.text('Lihat panduan'));
       await tester.pumpAndSettle();
       expect(find.text('Siaga di Lokasi Saya'), findsOneWidget);
       expect(tester.takeException(), isNull);

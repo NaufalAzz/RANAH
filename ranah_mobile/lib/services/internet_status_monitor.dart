@@ -35,8 +35,13 @@ class InternetStatusMonitor {
     }
   }
 
-  void dispose() {
+  void stop() {
     _timer?.cancel();
+    _timer = null;
+  }
+
+  void dispose() {
+    stop();
     isOnline.dispose();
   }
 

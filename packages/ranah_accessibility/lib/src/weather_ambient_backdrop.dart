@@ -60,12 +60,14 @@ enum RanahSkyIntensity { card, fullScreen }
 class RanahLivingWeatherSky extends StatefulWidget {
   const RanahLivingWeatherSky({
     this.condition,
+    this.isDay = true,
     this.borderRadius = BorderRadius.zero,
     this.intensity = RanahSkyIntensity.card,
     super.key,
   });
 
   final String? condition;
+  final bool isDay;
   final BorderRadius borderRadius;
   final RanahSkyIntensity intensity;
 
@@ -111,6 +113,7 @@ class _RanahLivingWeatherSkyState extends State<RanahLivingWeatherSky>
             tokens: context.ranah,
             atmosphere: atmosphere,
             intensity: widget.intensity,
+            isDay: widget.isDay,
             animation: _controller,
           ),
           isComplex: true,
@@ -143,12 +146,14 @@ class _SkyPainter extends CustomPainter {
     required this.tokens,
     required this.atmosphere,
     required this.intensity,
+    this.isDay = true,
     required this.animation,
   }) : super(repaint: animation);
 
   final RanahThemeTokens tokens;
   final RanahWeatherAtmosphere atmosphere;
   final RanahSkyIntensity intensity;
+  final bool isDay;
   final Animation<double> animation;
 
   bool get _full => intensity == RanahSkyIntensity.fullScreen;
@@ -171,10 +176,20 @@ class _SkyPainter extends CustomPainter {
 
     switch (atmosphere) {
       case RanahWeatherAtmosphere.clear:
-        _sun(canvas, size, t);
+        if (isDay) {
+          _sun(canvas, size, t);
+        } else {
+          _stars(canvas, size);
+          _moon(canvas, size, t);
+        }
         break;
       case RanahWeatherAtmosphere.partlyCloudy:
-        _sun(canvas, size, t);
+        if (isDay) {
+          _sun(canvas, size, t);
+        } else {
+          _stars(canvas, size);
+          _moon(canvas, size, t);
+        }
         _cloudBank(canvas, size, t, 3, .55);
         break;
       case RanahWeatherAtmosphere.cloudy:
@@ -200,33 +215,94 @@ class _SkyPainter extends CustomPainter {
   }
 
   /// Real sky tones blended by theme progress so light and dark stay calm.
-  (Color, Color) _palette() => switch (atmosphere) {
-    RanahWeatherAtmosphere.clear => (
-      tokens.blendColor(const Color(0xFF9FD3F2), const Color(0xFF0B3350)),
-      tokens.blendColor(const Color(0xFFE8F6FF), const Color(0xFF071E31)),
-    ),
-    RanahWeatherAtmosphere.partlyCloudy => (
-      tokens.blendColor(const Color(0xFFB7D8EE), const Color(0xFF0E2B42)),
-      tokens.blendColor(const Color(0xFFEDF6FD), const Color(0xFF0A1D2D)),
-    ),
-    RanahWeatherAtmosphere.cloudy => (
-      tokens.blendColor(const Color(0xFFC7D6E3), const Color(0xFF18303F)),
-      tokens.blendColor(const Color(0xFFF0F5F9), const Color(0xFF0B1823)),
-    ),
-    RanahWeatherAtmosphere.mist => (
-      tokens.blendColor(const Color(0xFFDCE5EC), const Color(0xFF223542)),
-      tokens.blendColor(const Color(0xFFF6F9FB), const Color(0xFF101F2A)),
-    ),
-    RanahWeatherAtmosphere.rain => (
-      tokens.blendColor(const Color(0xFFA9C1D4), const Color(0xFF14293B)),
-      tokens.blendColor(const Color(0xFFDFEAF3), const Color(0xFF091722)),
-    ),
-    RanahWeatherAtmosphere.storm => (
-      tokens.blendColor(const Color(0xFF899FB2), const Color(0xFF0B1C2A)),
-      tokens.blendColor(const Color(0xFFC7D6E2), const Color(0xFF050D16)),
-    ),
-    RanahWeatherAtmosphere.neutral => (tokens.surfaceRaised, tokens.surface),
-  };
+  (Color, Color) _palette() {
+    if (!isDay &&
+        (atmosphere == RanahWeatherAtmosphere.clear ||
+            atmosphere == RanahWeatherAtmosphere.partlyCloudy)) {
+      return (
+        tokens.blendColor(const Color(0xFF26496B), const Color(0xFF04101D)),
+        tokens.blendColor(const Color(0xFF7FA4C2), const Color(0xFF020811)),
+      );
+    }
+    return switch (atmosphere) {
+      RanahWeatherAtmosphere.clear => (
+        tokens.blendColor(const Color(0xFF9FD3F2), const Color(0xFF0B3350)),
+        tokens.blendColor(const Color(0xFFE8F6FF), const Color(0xFF071E31)),
+      ),
+      RanahWeatherAtmosphere.partlyCloudy => (
+        tokens.blendColor(const Color(0xFFB7D8EE), const Color(0xFF0E2B42)),
+        tokens.blendColor(const Color(0xFFEDF6FD), const Color(0xFF0A1D2D)),
+      ),
+      RanahWeatherAtmosphere.cloudy => (
+        tokens.blendColor(const Color(0xFFC7D6E3), const Color(0xFF18303F)),
+        tokens.blendColor(const Color(0xFFF0F5F9), const Color(0xFF0B1823)),
+      ),
+      RanahWeatherAtmosphere.mist => (
+        tokens.blendColor(const Color(0xFFDCE5EC), const Color(0xFF223542)),
+        tokens.blendColor(const Color(0xFFF6F9FB), const Color(0xFF101F2A)),
+      ),
+      RanahWeatherAtmosphere.rain => (
+        tokens.blendColor(const Color(0xFFA9C1D4), const Color(0xFF14293B)),
+        tokens.blendColor(const Color(0xFFDFEAF3), const Color(0xFF091722)),
+      ),
+      RanahWeatherAtmosphere.storm => (
+        tokens.blendColor(const Color(0xFF899FB2), const Color(0xFF0B1C2A)),
+        tokens.blendColor(const Color(0xFFC7D6E2), const Color(0xFF050D16)),
+      ),
+      RanahWeatherAtmosphere.neutral => (tokens.surfaceRaised, tokens.surface),
+    };
+  }
+
+  void _stars(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFFE7F2FF).withValues(alpha: .7);
+    const spots = [
+      (.12, .18),
+      (.28, .32),
+      (.44, .12),
+      (.58, .38),
+      (.71, .22),
+      (.86, .46),
+      (.22, .55),
+      (.52, .66),
+      (.66, .08),
+      (.92, .18),
+    ];
+    for (final (x, y) in spots) {
+      canvas.drawCircle(
+        Offset(size.width * x, size.height * y),
+        _full ? 1.6 : 1.1,
+        paint,
+      );
+    }
+  }
+
+  void _moon(Canvas canvas, Size size, double t) {
+    final center = Offset(size.width * .8, size.height * .16);
+    final glow = math.min(size.width, size.height) * (_full ? .7 : .55);
+    canvas.drawCircle(
+      center,
+      glow,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFBFDDF5).withValues(alpha: _full ? .28 : .18),
+            const Color(0xFFBFDDF5).withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromCircle(center: center, radius: glow)),
+    );
+    final radius = math.min(size.width, size.height) * (_full ? .06 : .08);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()..color = const Color(0xFFEAF5FF).withValues(alpha: .92),
+    );
+    canvas.drawCircle(
+      center + Offset(radius * .55, -radius * .2),
+      radius * .9,
+      Paint()..color = _palette().$1.withValues(alpha: .92),
+    );
+  }
 
   void _sun(Canvas canvas, Size size, double t) {
     final center = Offset(size.width * .8, size.height * .16);

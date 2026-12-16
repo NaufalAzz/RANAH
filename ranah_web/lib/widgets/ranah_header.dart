@@ -507,6 +507,22 @@ class _NavigationButtonState extends State<_NavigationButton> {
   }
 }
 
+Widget _simulationBell(BuildContext context, Widget child) {
+  final simulation = RanahSimulationScope.maybeOf(context);
+  if (simulation != null && simulation.isActive) {
+    return AlertBellBadge(
+      alertOpen: !simulation.emergencyPopupDismissed,
+      child: child,
+    );
+  }
+  final alerts = CriticalAlertScope.maybeOf(context);
+  // Pulsing while a real warning waits, static once it is acknowledged.
+  final pulsing = alerts?.hasPending ?? false;
+  final acknowledged = alerts?.acknowledgedStillActive(DateTime.now()) != null;
+  if (!pulsing && !acknowledged) return child;
+  return AlertBellBadge(alertOpen: pulsing, child: child);
+}
+
 class _NotificationButton extends StatelessWidget {
   const _NotificationButton({
     required this.onPressed,
@@ -523,8 +539,15 @@ class _NotificationButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.ranah;
+    final simulation = RanahSimulationScope.maybeOf(context);
+    final simulating = simulation?.isActive ?? false;
+    final label = simulating
+        ? 'Buka peringatan simulasi'
+        : count == 0
+        ? 'Info BMKG'
+        : '$count gempa tercatat di Info BMKG';
     return RanahTooltip(
-      message: count == 0 ? 'Info BMKG' : '$count gempa tercatat di Info BMKG',
+      message: label,
       child: IconButton(
         onPressed: onPressed,
         isSelected: selected,
@@ -533,41 +556,39 @@ class _NotificationButton extends StatelessWidget {
           photoInk: photoInk,
           selected: selected,
         ),
-        icon: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Icon(
-              Icons.notifications_none_rounded,
-              semanticLabel: count == 0
-                  ? 'Info BMKG'
-                  : '$count gempa tercatat di Info BMKG',
-            ),
-            if (count > 0)
-              Positioned(
-                right: -3,
-                top: -3,
-                child: Container(
-                  constraints: const BoxConstraints(
-                    minWidth: 18,
-                    minHeight: 18,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: tokens.eruption,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    count > 99 ? '99+' : '$count',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      height: 1,
+        icon: _simulationBell(
+          context,
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(Icons.notifications_none_rounded, semanticLabel: label),
+              if (count > 0)
+                Positioned(
+                  right: -3,
+                  top: -3,
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      minWidth: 18,
+                      minHeight: 18,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: tokens.eruption,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      count > 99 ? '99+' : '$count',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        height: 1,
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

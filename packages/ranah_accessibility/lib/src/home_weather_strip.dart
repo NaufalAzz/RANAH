@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'ranah_glass_bento_card.dart';
 import 'ranah_theme_system.dart';
+import 'ranah_weather.dart';
 import 'ranah_weather_icon.dart';
 import 'weather_ambient_backdrop.dart';
 
@@ -26,7 +27,66 @@ class HomeForecast {
     this.areaLabel,
     this.days = const [],
     this.periods = const [],
+    this.isDay = true,
+    this.feelsLike,
+    this.cloudCover,
+    this.precipitation,
+    this.precipitationProbability = 0,
+    this.sourceLabel = 'BMKG',
+    this.simulated = false,
+    this.hours = const [],
+    this.nowTime,
   });
+
+  /// Maps an Open-Meteo bundle; the active hour is already reconciled.
+  factory HomeForecast.fromWeather(RanahWeatherBundle bundle) {
+    final hours = bundle.hours;
+    final nowIndex = hours.indexWhere((hour) => hour.isNow);
+    final next = nowIndex >= 0 && nowIndex + 1 < hours.length
+        ? hours[nowIndex + 1]
+        : null;
+    final nowHour = nowIndex < 0 ? null : hours[nowIndex];
+    return HomeForecast(
+      location: bundle.place.label,
+      areaLabel: bundle.place.label,
+      condition: bundle.condition,
+      temperature: bundle.now.temperature,
+      humidity: bundle.now.humidity,
+      windSpeed: bundle.now.windSpeed,
+      nextTime: next?.time,
+      nextCondition: next?.condition,
+      nextTemperature: next?.temperature,
+      updatedAt: bundle.fetchedAt,
+      isStale: bundle.stale,
+      days: [
+        for (final day in bundle.days)
+          HomeForecastDay(
+            date: day.date,
+            condition: day.condition,
+            high: day.high,
+            low: day.low,
+            probability: day.precipitationProbabilityMax,
+          ),
+      ],
+      periods: [
+        for (final hour in hours.take(24))
+          (
+            time: hour.time,
+            condition: hour.condition,
+            temperature: hour.temperature,
+          ),
+      ],
+      isDay: bundle.now.isDay,
+      feelsLike: bundle.now.apparentTemperature,
+      cloudCover: bundle.now.cloudCover,
+      precipitation: bundle.now.precipitation,
+      precipitationProbability: nowHour?.precipitationProbability ?? 0,
+      sourceLabel: 'Open-Meteo',
+      simulated: bundle.place.isSimulated,
+      hours: hours,
+      nowTime: bundle.now.time,
+    );
+  }
 
   const HomeForecast.notice(this.notice)
     : location = '',
@@ -41,7 +101,16 @@ class HomeForecast {
       updatedAt = null,
       isStale = false,
       days = const [],
-      periods = const [];
+      periods = const [],
+      isDay = true,
+      feelsLike = null,
+      cloudCover = null,
+      precipitation = null,
+      precipitationProbability = 0,
+      sourceLabel = 'BMKG',
+      simulated = false,
+      hours = const [],
+      nowTime = null;
 
   final String location;
   final String condition;
@@ -62,6 +131,17 @@ class HomeForecast {
   final List<HomeForecastDay> days;
   final List<HomeForecastPeriod> periods;
 
+  /// True while Open-Meteo says it is daytime at the chosen place.
+  final bool isDay;
+  final double? feelsLike;
+  final int? cloudCover;
+  final double? precipitation;
+  final int precipitationProbability;
+  final String sourceLabel;
+  final bool simulated;
+  final List<RanahWeatherHour> hours;
+  final DateTime? nowTime;
+
   bool get hasData => notice == null;
 }
 
@@ -79,12 +159,14 @@ class HomeForecastDay {
     required this.condition,
     this.high,
     this.low,
+    this.probability,
   });
 
   final DateTime date;
   final String condition;
   final double? high;
   final double? low;
+  final int? probability;
 
   String get label => homeForecastDayLabel(date);
 
@@ -143,11 +225,13 @@ class HomeWeatherStrip extends StatelessWidget {
   const HomeWeatherStrip({
     required this.forecast,
     required this.onTap,
+    this.onPickLocation,
     super.key,
   });
 
   final Future<HomeForecast>? forecast;
   final VoidCallback? onTap;
+  final VoidCallback? onPickLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -178,6 +262,7 @@ class HomeWeatherStrip extends StatelessWidget {
                     child: _SkyFill(
                       child: RanahLivingWeatherSky(
                         condition: loaded ? data.condition : null,
+                        isDay: loaded ? data.isDay : true,
                         borderRadius: BorderRadius.circular(20),
                       ),
                     ),
@@ -188,7 +273,7 @@ class HomeWeatherStrip extends StatelessWidget {
                       vertical: 20,
                     ),
                     child: loaded
-                        ? _current(context, data, wide)
+                        ? _current(context, data, wide, onPickLocation)
                         : _message(context, message),
                   ),
                 ],
@@ -212,7 +297,12 @@ class _SkyFill extends StatelessWidget {
       IgnorePointer(child: RepaintBoundary(child: child));
 }
 
-Widget _current(BuildContext context, HomeForecast data, bool wide) {
+Widget _current(
+  BuildContext context,
+  HomeForecast data,
+  bool wide,
+  VoidCallback? onPickLocation,
+) {
   final tokens = context.ranah;
   final temperature = data.temperature;
   final humidity = data.humidity;
@@ -228,7 +318,7 @@ Widget _current(BuildContext context, HomeForecast data, bool wide) {
         children: [
           Icon(Icons.place_outlined, size: 13, color: tokens.textMuted),
           const SizedBox(width: 4),
-          Flexible(
+          Expanded(
             child: Text(
               data.location,
               maxLines: 1,
@@ -240,6 +330,18 @@ Widget _current(BuildContext context, HomeForecast data, bool wide) {
               ),
             ),
           ),
+          if (onPickLocation != null)
+            SizedBox(
+              width: 30,
+              height: 30,
+              child: IconButton(
+                onPressed: onPickLocation,
+                tooltip: 'Pilih lokasi cuaca',
+                padding: EdgeInsets.zero,
+                iconSize: 16,
+                icon: const Icon(Icons.edit_location_alt_outlined),
+              ),
+            ),
         ],
       ),
       const SizedBox(height: 6),
@@ -287,6 +389,16 @@ Widget _current(BuildContext context, HomeForecast data, bool wide) {
               icon: Icons.air_rounded,
               label: 'Angin ${wind.toStringAsFixed(1)} km/jam',
             ),
+          _Tone(
+            icon: Icons.umbrella_outlined,
+            label: 'Peluang hujan ${data.precipitationProbability}%',
+          ),
+          if (data.simulated)
+            _Tone(
+              icon: Icons.science_outlined,
+              label: 'SIMULASI',
+              tone: tokens.eruptionText,
+            ),
           if (data.isStale)
             _Tone(
               icon: Icons.schedule_rounded,
@@ -306,6 +418,8 @@ Widget _current(BuildContext context, HomeForecast data, bool wide) {
       Text(
         nextTime == null
             ? 'Prakiraan berikutnya'
+            : nextTime.day != data.nowTime?.day
+            ? 'Besok · ${homeForecastTime(nextTime)}'
             : 'Prakiraan ${homeForecastTime(nextTime)}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -326,7 +440,11 @@ Widget _current(BuildContext context, HomeForecast data, bool wide) {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            RanahWeatherIcon(condition: nextCondition, size: 30),
+            RanahWeatherIcon(
+              condition: nextCondition,
+              size: 30,
+              isDay: data.isDay,
+            ),
             const SizedBox(width: 8),
             Text(
               nextTemperature != null && nextTemperature.isFinite
@@ -356,10 +474,16 @@ Widget _current(BuildContext context, HomeForecast data, bool wide) {
             ),
           ],
         ),
-      if (data.updatedAt case final updatedAt?) ...[
+      if (data.updatedAt case final updated?) ...[
         const SizedBox(height: 8),
         Text(
-          'Sumber: BMKG · ${homeForecastTime(updatedAt)}',
+          data.sourceLabel == 'Open-Meteo'
+              ? 'Prakiraan: Open-Meteo · Peringatan Dini: BMKG'
+              : 'Sumber: BMKG',
+          style: TextStyle(color: tokens.textMuted, fontSize: 10.5),
+        ),
+        Text(
+          '· ${homeForecastTime(updated)}',
           style: TextStyle(color: tokens.textMuted, fontSize: 10.5),
         ),
       ],
@@ -388,7 +512,11 @@ Widget _current(BuildContext context, HomeForecast data, bool wide) {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            RanahWeatherIcon(condition: data.condition, size: 58),
+            RanahWeatherIcon(
+              condition: data.condition,
+              size: 58,
+              isDay: data.isDay,
+            ),
             const SizedBox(width: 14),
             Expanded(child: meta),
           ],
@@ -401,7 +529,7 @@ Widget _current(BuildContext context, HomeForecast data, bool wide) {
   return Row(
     crossAxisAlignment: CrossAxisAlignment.center,
     children: [
-      RanahWeatherIcon(condition: data.condition, size: 64),
+      RanahWeatherIcon(condition: data.condition, size: 64, isDay: data.isDay),
       const SizedBox(width: 16),
       Expanded(flex: 5, child: meta),
       const SizedBox(width: 20),

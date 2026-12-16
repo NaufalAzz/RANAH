@@ -169,23 +169,26 @@ class BrandHeader extends StatelessWidget {
                   () => ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Info BMKG belum tersedia.')),
                   ),
-              icon: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  const Icon(
-                    Icons.notifications_none_rounded,
-                    semanticLabel: 'Info BMKG',
-                    size: AppSizes.iconMedium,
-                  ),
-                  if (notificationCount != null && notificationCount! > 0)
-                    Positioned(
-                      right: -4,
-                      top: -4,
-                      child: ExcludeSemantics(
-                        child: _NotificationBadge(count: notificationCount),
-                      ),
+              icon: _simulationBell(
+                context,
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Icon(
+                      Icons.notifications_none_rounded,
+                      semanticLabel: 'Info BMKG',
+                      size: AppSizes.iconMedium,
                     ),
-                ],
+                    if (notificationCount != null && notificationCount! > 0)
+                      Positioned(
+                        right: -4,
+                        top: -4,
+                        child: ExcludeSemantics(
+                          child: _NotificationBadge(count: notificationCount),
+                        ),
+                      ),
+                  ],
+                ),
               ),
               style: ranahHeaderActionStyle(context),
             ),
@@ -212,6 +215,22 @@ class _ConnectionIndicator extends StatelessWidget {
       color: isOnline ? const Color(0xFF74D8AE) : AppColors.danger,
     ),
   );
+}
+
+Widget _simulationBell(BuildContext context, Widget child) {
+  final simulation = RanahSimulationScope.maybeOf(context);
+  if (simulation != null && simulation.isActive) {
+    return AlertBellBadge(
+      alertOpen: !simulation.emergencyPopupDismissed,
+      child: child,
+    );
+  }
+  final alerts = CriticalAlertScope.maybeOf(context);
+  // Pulsing while a real warning waits, static once it is acknowledged.
+  final pulsing = alerts?.hasPending ?? false;
+  final acknowledged = alerts?.acknowledgedStillActive(DateTime.now()) != null;
+  if (!pulsing && !acknowledged) return child;
+  return AlertBellBadge(alertOpen: pulsing, child: child);
 }
 
 class _NotificationBadge extends StatelessWidget {

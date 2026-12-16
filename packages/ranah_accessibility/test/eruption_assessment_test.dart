@@ -3,13 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 
 void main() {
-  const marapi = SiagaGuide(
+  final marapi = SiagaGuide(
     id: 1,
     name: 'Marapi',
     status: 'Level II (Waspada)',
     recommendation: 'Ikuti arahan PVMBG.',
     period: '23 November 2026',
-    retrievedAt: null,
+    retrievedAt: DateTime.now(),
   );
   const krb = EruptionKrbFeature(
     volcanoName: 'Marapi',
@@ -19,17 +19,17 @@ void main() {
 
   test('outside polygons does not claim absolute safety', () {
     expect(exitCompassLabel(-45), 'barat laut');
-    expect(exitHintText(1062, 90), contains('1,1 km ke arah timur'));
-    expect(exitHintText(1062, null), isNull);
+    expect(exitHintText(1062, 90), contains('1,1 km'));
+    expect(exitHintText(1062, null), contains('1,1 km'));
     expect(
       assessEruptionLocation(
         spatialStatus: 'hasil_tersedia',
         features: const [krb],
-        reports: const [marapi],
+        reports: [marapi],
         accuracyMeters: null,
         simulatedPoint: true,
-      ).reason,
-      startsWith('Titik simulasi'),
+      ).title,
+      startsWith('Lokasi yang dipilih'),
     );
     final result = assessEruptionLocation(
       spatialStatus: 'no_data',
@@ -60,9 +60,9 @@ void main() {
         ],
         accuracyMeters: 20,
       );
-      expect(result.kind, EruptionAssessmentKind.normalInKrb);
+      expect(result.kind, EruptionAssessmentKind.mappedPotential);
       expect(result.showRecommendation, isFalse);
-      expect(result.reason, contains('patuhi larangan'));
+      expect(result.reason, contains('Riwayat Marapi: Level I'));
     },
   );
 
@@ -70,22 +70,44 @@ void main() {
     final result = assessEruptionLocation(
       spatialStatus: 'hasil_tersedia',
       features: const [krb],
-      reports: const [marapi],
+      reports: [
+        SiagaGuide(
+          id: 1,
+          name: 'Marapi',
+          status: 'Level II (Waspada)',
+          recommendation: 'Ikuti arahan PVMBG.',
+          period: '',
+          retrievedAt: DateTime.now().subtract(const Duration(days: 1)),
+        ),
+      ],
       accuracyMeters: 20,
     );
-    expect(result.kind, EruptionAssessmentKind.monitor);
+    expect(result.kind, EruptionAssessmentKind.mappedPotential);
     expect(result.guide?.name, 'Marapi');
     expect(result.showRecommendation, isTrue);
   });
 
+  test('stale raised-level report does not show recommendation', () {
+    final result = assessEruptionLocation(
+      spatialStatus: 'hasil_tersedia',
+      features: const [krb],
+      reports: [
+        SiagaGuide(
+          id: 1,
+          name: 'Marapi',
+          status: 'Level II (Waspada)',
+          recommendation: 'Ikuti arahan PVMBG.',
+          period: '',
+          retrievedAt: DateTime.now().subtract(const Duration(days: 8)),
+        ),
+      ],
+      accuracyMeters: 20,
+    );
+    expect(result.showRecommendation, isFalse);
+  });
+
   test('missing status, unverified coverage and poor GPS are unknown', () {
     for (final result in [
-      assessEruptionLocation(
-        spatialStatus: 'hasil_tersedia',
-        features: const [krb],
-        reports: const [],
-        accuracyMeters: 20,
-      ),
       assessEruptionLocation(
         spatialStatus: 'di_luar_cakupan_layer',
         features: const [],
@@ -95,7 +117,7 @@ void main() {
       assessEruptionLocation(
         spatialStatus: 'hasil_tersedia',
         features: const [krb],
-        reports: const [marapi],
+        reports: [marapi],
         accuracyMeters: 1500,
       ),
     ]) {
@@ -139,8 +161,12 @@ void main() {
       ],
       accuracyMeters: 20,
     );
-    expect(result.kind, EruptionAssessmentKind.unknown);
-    expect(result.reason, contains('lebih dari tujuh hari'));
+    expect(result.kind, EruptionAssessmentKind.mappedPotential);
+    expect(
+      result.reason,
+      contains('Kondisi terkini dan paparan abu belum dapat dipastikan'),
+    );
+    expect(result.mapYear, 2010);
   });
 
   testWidgets('map card hides volcano recommendation outside known KRB', (
@@ -169,6 +195,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Ikuti arahan PVMBG'), findsNothing);
-    expect(find.text('Lihat penjelasan'), findsOneWidget);
+    expect(find.text('Lihat panduan'), findsOneWidget);
   });
 }

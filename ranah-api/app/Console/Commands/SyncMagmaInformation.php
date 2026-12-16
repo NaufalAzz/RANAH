@@ -61,13 +61,18 @@ class SyncMagmaInformation extends Command
             }
 
             $name = trim((string) $this->option('gunung'));
-            $count = $service->synchronizeActivityListing($name !== '' ? $name : null);
-            $this->info("Daftar status MAGMA berhasil diproses: {$count} gunung yang tercantum.");
-            $this->warn('Daftar ini bukan inventaris lengkap seluruh gunung api Indonesia. Data yang tidak tercantum tidak dinonaktifkan.');
-
             if ($name !== '') {
+                $count = $service->synchronizeActivityListing($name);
+                $this->info("Daftar status MAGMA berhasil diproses: {$count} gunung yang tercantum.");
                 $this->info("Satu laporan MAGMA untuk {$name} disimpan atau diperbarui.");
+            } else {
+                $result = $service->synchronizeActivityListingAndOnePendingReport();
+                $this->info("Daftar status MAGMA berhasil diproses: {$result['count']} gunung yang tercantum.");
+                $this->info($result['refreshed'] === null
+                    ? 'Tidak ada laporan yang perlu diperbarui; rincian tersimpan masih sesuai daftar.'
+                    : "Satu laporan MAGMA diperbarui: {$result['refreshed']}.");
             }
+            $this->warn('Daftar ini bukan inventaris lengkap seluruh gunung api Indonesia. Data yang tidak tercantum tidak dinonaktifkan.');
 
             Cache::put('ranah:magma-next-allowed-at', now()->addHours(6), now()->addHours(6));
 

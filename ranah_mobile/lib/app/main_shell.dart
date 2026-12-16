@@ -89,6 +89,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   NewsFeedSnapshot? _homeNews;
   bool _homeNewsFetching = false;
   late Future<HomeForecast> _homeForecast;
+  final CriticalAlertManager _alerts = CriticalAlertManager();
+  final RanahOpenMeteoService _weatherService = RanahOpenMeteoService();
+  RanahWeatherPlace? _weatherManualPlace;
+  bool? _weatherSimActive;
+  String? _weatherSimPointKey;
 
   @override
   void initState() {
@@ -100,7 +105,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _internetStatusMonitor =
         widget.internetStatusMonitor ?? InternetStatusMonitor();
     _internetStatusMonitor.start();
-    _homeForecast = loadHomeForecast(_notificationsRepository);
+    _homeForecast = Future.value(
+      const HomeForecast.notice('Memuat prakiraan cuaca...'),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _refreshWeather();
+    });
     _loadHomeNews();
     _loadEarthquakeCount();
     _notificationTimer = Timer.periodic(
@@ -116,6 +126,97 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final simulation = RanahSimulationScope.maybeOf(context);
+    final active = simulation?.isActive == true;
+    final point = active
+        ? '${simulation!.simulatedUserPosition.latitude},'
+              '${simulation.simulatedUserPosition.longitude}'
+        : null;
+    if (_weatherSimActive == active && _weatherSimPointKey == point) return;
+    final changed = _weatherSimActive != null;
+    _weatherSimActive = active;
+    _weatherSimPointKey = point;
+    if (changed) _refreshWeather(forceRefresh: true);
+  }
+
+  void _refreshWeather({bool forceRefresh = false}) {
+    final next = _loadWeather(forceRefresh: forceRefresh);
+    if (mounted) setState(() => _homeForecast = next);
+  }
+
+  Future<HomeForecast> _loadWeather({bool forceRefresh = false}) async {
+    final simulation = RanahSimulationScope.maybeOf(context);
+    RanahWeatherPlace place;
+    if (simulation?.isActive == true) {
+      place = RanahWeatherPlace(
+        latitude: simulation!.simulatedUserPosition.latitude,
+        longitude: simulation.simulatedUserPosition.longitude,
+        label: simulation.simulatedAddress,
+        province: RanahSimulationController.province,
+        source: RanahWeatherPlaceSource.simulation,
+      );
+    } else if (_weatherManualPlace != null) {
+      place = _weatherManualPlace!;
+    } else {
+      final saved = await readSavedRanahWeatherPlace();
+      if (saved?.source == RanahWeatherPlaceSource.manual) {
+        _weatherManualPlace = saved;
+        place = saved!;
+      } else {
+        place = await resolveGpsRanahWeatherPlace(
+          locate: () async {
+            final provider =
+                widget.locationProvider ?? const GeolocatorLocationProvider();
+            final fix = await provider.currentFix();
+            return (fix.latitude, fix.longitude);
+          },
+        );
+      }
+    }
+    final bundle = await _weatherService.load(
+      place,
+      forceRefresh: forceRefresh,
+    );
+    if (bundle != null) return HomeForecast.fromWeather(bundle);
+    // BMKG stays the honest fallback when Open-Meteo cannot answer.
+    return loadHomeForecast(_notificationsRepository);
+  }
+
+  Future<HomeForecast> _pickWeatherPlace() async {
+    final place = await showRanahWeatherPlacePicker(
+      context,
+      useGps: () async {
+        final provider =
+            widget.locationProvider ?? const GeolocatorLocationProvider();
+        try {
+          final fix = await provider.currentFix();
+          final resolved = await reverseGeocodeRanahWeatherPlace(
+            fix.latitude,
+            fix.longitude,
+          );
+          return resolved ??
+              coordinateRanahWeatherPlace(
+                fix.latitude,
+                fix.longitude,
+                source: RanahWeatherPlaceSource.gps,
+              );
+        } catch (_) {
+          return null;
+        }
+      },
+    );
+    if (place != null) {
+      _weatherManualPlace = place;
+      await saveRanahWeatherPlace(place);
+    }
+    final next = _loadWeather(forceRefresh: true);
+    if (mounted) setState(() => _homeForecast = next);
+    return next;
+  }
+
   Future<void> _loadEarthquakeCount() async {
     final feed = await _notificationsRepository.load();
     if (!mounted) return;
@@ -125,6 +226,25 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           .where((item) => item.kind == NotificationKind.earthquake)
           .length,
     );
+    _considerCriticalAlerts(feed.items);
+  }
+
+  void _considerCriticalAlerts(List<NotificationItem> items) {
+    _alerts.consider([
+      for (final item in items)
+        if (item.isWarning)
+          CriticalAlert(
+            id: item.id,
+            title: item.title,
+            summary: item.summary,
+            severity: parseCriticalAlertSeverity(item.importance),
+            source: item.source,
+            sourceUrl: item.sourceUrl,
+            region: item.region,
+            effectiveAt: item.eventAt,
+            expiresAt: item.expiresAt,
+          ),
+    ], now: DateTime.now());
   }
 
   Future<void> _loadHomeNews() async {
@@ -231,10 +351,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<HomeForecast> _reloadHomeForecast() {
-    setState(() {
-      _homeForecast = loadHomeForecast(_notificationsRepository);
-    });
-    return _homeForecast;
+    final next = _loadWeather(forceRefresh: true);
+    if (mounted) setState(() => _homeForecast = next);
+    return next;
   }
 
   void _openWeather() {
@@ -244,6 +363,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         builder: (_) => WeatherDetailPage(
           forecast: _homeForecast,
           onRetry: _reloadHomeForecast,
+          onPickPlace: _pickWeatherPlace,
+          bmkgWarning:
+              _alerts.current?.source?.toLowerCase().contains('bmkg') == true
+              ? _alerts.current?.title
+              : null,
         ),
       ),
     );
@@ -253,6 +377,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     contactRepository.lock();
+    _alerts.dispose();
     _newsTimer?.cancel();
     _newsDebounce?.cancel();
     _notificationTimer?.cancel();
@@ -383,6 +508,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _openWeatherTab = false;
 
   void _toggleNotifications({bool weather = false}) {
+    if (_alerts.hasPending) return;
+    if (_alerts.acknowledgedStillActive(DateTime.now()) != null) {
+      _alerts.reopen();
+      return;
+    }
     if (!_showingNotifications) _loadEarthquakeCount();
     setState(() {
       _openWeatherTab = weather;
@@ -416,6 +546,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    RanahSimulationScope.maybeOf(context)?.openMap = () {
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      _openTab(1);
+    };
+    final session = RanahSimulationScope.maybeOf(context);
+    final active = session?.isActive == true;
+    final p = session?.simulatedUserPosition;
     final homeNews = _homeNews;
     final usesPreview = _newsRepository.hasPreviewApi;
     final scaledNavigationLabelSize = MediaQuery.textScalerOf(context)
@@ -436,6 +574,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         onWeather: _openWeather,
         forecast: _homeForecast,
         onReloadForecast: _reloadHomeForecast,
+        onPickLocation: _pickWeatherPlace,
         items: usesPreview ? homeNews?.items ?? const [] : _newsItems,
         isUsingFallback: usesPreview ? false : _newsUsingFallback,
         isFromCache: usesPreview
@@ -446,7 +585,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         onRetry: _loadHomeNews,
       ),
       MapPage(
-        initialLocation: _sharedLocation,
+        key: ValueKey(active),
+        initialLocation: active
+            ? DeviceLocationFix(
+                latitude: p!.latitude,
+                longitude: p.longitude,
+                accuracyMeters: 0,
+                measuredAt: DateTime.utc(2026),
+              )
+            : _sharedLocation,
         tilesEnabled: widget.mapTilesEnabled,
         onOpenReport: (item) {
           final id = int.tryParse(item['id']?.toString() ?? '');
@@ -487,179 +634,198 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       ),
     ];
 
-    return PopScope<Object?>(
-      canPop: !_showingNotifications,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _showingNotifications) {
-          setState(() => _showingNotifications = false);
-        }
-      },
-      child: Scaffold(
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final contentWidth =
-                  constraints.maxWidth < AppSizes.maxContentWidth
-                  ? constraints.maxWidth
-                  : AppSizes.maxContentWidth;
+    return CriticalAlertScope(
+      manager: _alerts,
+      child: CriticalAlertLayer(
+        manager: _alerts,
+        child: PopScope<Object?>(
+          canPop: !_showingNotifications,
+          onPopInvokedWithResult: (didPop, result) {
+            if (!didPop && _showingNotifications) {
+              setState(() => _showingNotifications = false);
+            }
+          },
+          child: Scaffold(
+            body: SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final contentWidth =
+                      constraints.maxWidth < AppSizes.maxContentWidth
+                      ? constraints.maxWidth
+                      : AppSizes.maxContentWidth;
 
-              return Center(
-                child: SizedBox(
-                  width: contentWidth,
-                  height: constraints.maxHeight,
-                  child: Column(
-                    children: [
-                      ValueListenableBuilder<bool>(
-                        valueListenable: _internetStatusMonitor.isOnline,
-                        builder: (context, isOnline, child) =>
-                            FutureBuilder<HomeForecast>(
-                              future: _homeForecast,
-                              builder: (context, snapshot) => BrandHeader(
-                                isOnline: isOnline,
-                                onOpenNotifications: _toggleNotifications,
-                                notificationCount: _earthquakeCount,
-                                locationLabel: snapshot.data?.areaLabel,
-                                locationPending:
-                                    snapshot.connectionState ==
-                                    ConnectionState.waiting,
-                                onSelectLocation: () =>
-                                    _toggleNotifications(weather: true),
+                  return Center(
+                    child: SizedBox(
+                      width: contentWidth,
+                      height: constraints.maxHeight,
+                      child: Column(
+                        children: [
+                          ValueListenableBuilder<bool>(
+                            valueListenable: _internetStatusMonitor.isOnline,
+                            builder: (context, isOnline, child) =>
+                                FutureBuilder<HomeForecast>(
+                                  future: _homeForecast,
+                                  builder: (context, snapshot) => BrandHeader(
+                                    isOnline: isOnline,
+                                    onOpenNotifications: _toggleNotifications,
+                                    notificationCount: _earthquakeCount,
+                                    locationLabel: snapshot.data?.areaLabel,
+                                    locationPending:
+                                        snapshot.connectionState ==
+                                        ConnectionState.waiting,
+                                    onSelectLocation: () =>
+                                        _toggleNotifications(weather: true),
+                                  ),
+                                ),
+                          ),
+                          Expanded(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.translucent,
+                              onHorizontalDragEnd: _swipeToPage,
+                              child: RanahTabStack(
+                                index: _showingNotifications
+                                    ? pages.length
+                                    : _selectedIndex,
+                                children: [
+                                  for (
+                                    var index = 0;
+                                    index < pages.length;
+                                    index++
+                                  )
+                                    _visitedTabs.contains(index)
+                                        ? pages[index]
+                                        : const SizedBox.shrink(),
+                                  if (_visitedTabs.contains(_tabCount))
+                                    NotificationsPage(
+                                      key: ValueKey(_openWeatherTab),
+                                      initialWeather: _openWeatherTab,
+                                      repository: _notificationsRepository,
+                                      onWeatherAreaSelected: () {
+                                        _reloadHomeForecast();
+                                      },
+                                    )
+                                  else
+                                    const SizedBox.shrink(),
+                                ],
                               ),
                             ),
-                      ),
-                      Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onHorizontalDragEnd: _swipeToPage,
-                          child: RanahTabStack(
-                            index: _showingNotifications
-                                ? pages.length
-                                : _selectedIndex,
-                            children: [
-                              for (var index = 0; index < pages.length; index++)
-                                _visitedTabs.contains(index)
-                                    ? pages[index]
-                                    : const SizedBox.shrink(),
-                              if (_visitedTabs.contains(_tabCount))
-                                NotificationsPage(
-                                  key: ValueKey(_openWeatherTab),
-                                  initialWeather: _openWeatherTab,
-                                  repository: _notificationsRepository,
-                                  onWeatherAreaSelected: () {
-                                    _reloadHomeForecast();
-                                  },
-                                )
-                              else
-                                const SizedBox.shrink(),
-                            ],
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        bottomNavigationBar: SizedBox(
-          height:
-              responsiveNavigationHeight + MediaQuery.paddingOf(context).bottom,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final contentWidth =
-                  constraints.maxWidth < AppSizes.maxContentWidth
-                  ? constraints.maxWidth
-                  : AppSizes.maxContentWidth;
+                    ),
+                  );
+                },
+              ),
+            ),
+            bottomNavigationBar: SizedBox(
+              height:
+                  responsiveNavigationHeight +
+                  MediaQuery.paddingOf(context).bottom,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final contentWidth =
+                      constraints.maxWidth < AppSizes.maxContentWidth
+                      ? constraints.maxWidth
+                      : AppSizes.maxContentWidth;
 
-              return Center(
-                child: Container(
-                  width: contentWidth,
-                  decoration: BoxDecoration(
-                    color: context.ranah.headerBg,
-                    border: Border(
-                      top: BorderSide(color: context.ranah.line, width: 1.0),
-                    ),
-                    boxShadow: context.ranah.elevation,
-                  ),
-                  child: NavigationBarTheme(
-                    data: NavigationBarThemeData(
-                      backgroundColor: Colors.transparent,
-                      surfaceTintColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      indicatorColor: Colors.transparent,
-                      elevation: 0,
-                      labelTextStyle: WidgetStateProperty.resolveWith((states) {
-                        final selected = states.contains(WidgetState.selected);
-                        return TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: selected
-                              ? context.ranah.accent
-                              : context.ranah.textMuted,
-                        );
-                      }),
-                      iconTheme: WidgetStateProperty.resolveWith(
-                        (states) => IconThemeData(
-                          size: 22,
-                          color: states.contains(WidgetState.selected)
-                              ? context.ranah.accent
-                              : context.ranah.textMuted,
+                  return Center(
+                    child: Container(
+                      width: contentWidth,
+                      decoration: BoxDecoration(
+                        color: context.ranah.headerBg,
+                        border: Border(
+                          top: BorderSide(
+                            color: context.ranah.line,
+                            width: 1.0,
+                          ),
+                        ),
+                        boxShadow: context.ranah.elevation,
+                      ),
+                      child: NavigationBarTheme(
+                        data: NavigationBarThemeData(
+                          backgroundColor: Colors.transparent,
+                          surfaceTintColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          indicatorColor: Colors.transparent,
+                          elevation: 0,
+                          labelTextStyle: WidgetStateProperty.resolveWith((
+                            states,
+                          ) {
+                            final selected = states.contains(
+                              WidgetState.selected,
+                            );
+                            return TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: selected
+                                  ? context.ranah.accent
+                                  : context.ranah.textMuted,
+                            );
+                          }),
+                          iconTheme: WidgetStateProperty.resolveWith(
+                            (states) => IconThemeData(
+                              size: 22,
+                              color: states.contains(WidgetState.selected)
+                                  ? context.ranah.accent
+                                  : context.ranah.textMuted,
+                            ),
+                          ),
+                        ),
+                        child: NavigationBar(
+                          height: responsiveNavigationHeight,
+                          animationDuration:
+                              MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 220),
+                          selectedIndex: _selectedIndex < 2
+                              ? _selectedIndex
+                              : _selectedIndex + 1,
+                          onDestinationSelected: (index) {
+                            if (index == 2) {
+                              _openVoice();
+                            } else {
+                              _openTab(index < 2 ? index : index - 1);
+                            }
+                          },
+                          labelBehavior:
+                              NavigationDestinationLabelBehavior.alwaysShow,
+                          destinations: const [
+                            NavigationDestination(
+                              icon: Icon(Icons.home_outlined),
+                              selectedIcon: Icon(Icons.home_rounded),
+                              label: 'Beranda',
+                            ),
+                            NavigationDestination(
+                              icon: Icon(Icons.map_outlined),
+                              selectedIcon: Icon(Icons.map_rounded),
+                              label: 'Peta',
+                            ),
+                            NavigationDestination(
+                              icon: RanahVoiceNavIcon(
+                                key: ValueKey('voice-navigation-circle'),
+                              ),
+                              label: 'Suara',
+                            ),
+                            NavigationDestination(
+                              icon: Icon(Icons.newspaper_outlined),
+                              selectedIcon: Icon(Icons.newspaper_rounded),
+                              label: 'Berita',
+                            ),
+                            NavigationDestination(
+                              icon: Icon(Icons.menu_rounded),
+                              selectedIcon: Icon(Icons.grid_view_rounded),
+                              label: 'Menu',
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    child: NavigationBar(
-                      height: responsiveNavigationHeight,
-                      animationDuration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 220),
-                      selectedIndex: _selectedIndex < 2
-                          ? _selectedIndex
-                          : _selectedIndex + 1,
-                      onDestinationSelected: (index) {
-                        if (index == 2) {
-                          _openVoice();
-                        } else {
-                          _openTab(index < 2 ? index : index - 1);
-                        }
-                      },
-                      labelBehavior:
-                          NavigationDestinationLabelBehavior.alwaysShow,
-                      destinations: const [
-                        NavigationDestination(
-                          icon: Icon(Icons.home_outlined),
-                          selectedIcon: Icon(Icons.home_rounded),
-                          label: 'Beranda',
-                        ),
-                        NavigationDestination(
-                          icon: Icon(Icons.map_outlined),
-                          selectedIcon: Icon(Icons.map_rounded),
-                          label: 'Peta',
-                        ),
-                        NavigationDestination(
-                          icon: RanahVoiceNavIcon(
-                            key: ValueKey('voice-navigation-circle'),
-                          ),
-                          label: 'Suara',
-                        ),
-                        NavigationDestination(
-                          icon: Icon(Icons.newspaper_outlined),
-                          selectedIcon: Icon(Icons.newspaper_rounded),
-                          label: 'Berita',
-                        ),
-                        NavigationDestination(
-                          icon: Icon(Icons.menu_rounded),
-                          selectedIcon: Icon(Icons.grid_view_rounded),
-                          label: 'Menu',
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),

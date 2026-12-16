@@ -227,6 +227,7 @@ class NotificationsRepository {
       publishedAt: published,
       retrievedAt: retrievedAt,
       expiresAt: DateTime.tryParse(json['waktu_berakhir']?.toString() ?? ''),
+      isWarning: kindValue == 'peringatan' && status == 'aktif',
     );
   }
 

@@ -61,7 +61,9 @@ class _RanahAppState extends State<RanahApp> {
         builder: (_, child) => RanahThemeTransitionHost(
           controller: ranahThemeController,
           child: RanahTextSize(
-            child: RanahTooltipFocus(child: child ?? const SizedBox.shrink()),
+            child: RanahGlobalSimulationHost(
+              child: RanahTooltipFocus(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         ),
         home: Builder(
