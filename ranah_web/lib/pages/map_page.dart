@@ -14,12 +14,9 @@ import '../services/osm_assembly_point_repository.dart';
 import '../services/route_simulation_repository.dart';
 import '../theme/ranah_theme.dart';
 import '../widgets/ranah_full_width_title_background.dart';
-import '../widgets/ranah_header.dart';
 
 typedef BrowserLocationReader = Future<BrowserLocation> Function();
 typedef MapOsmReferenceLoader = Future<OsmAssemblyPointDataset> Function();
-
-const _maximumAutomaticRouteDistanceKm = 10.0;
 
 class MapPage extends StatefulWidget {
   const MapPage({
@@ -72,102 +69,360 @@ class MapPage extends StatefulWidget {
 }
 
 class _MapPageState extends State<MapPage> {
-  bool _locationLoading = false;
-  bool _mapGuideLoading = false;
-  SiagaGuide? _mapGuide;
-  EruptionAssessment? _mapAssessment;
-  String? _mapGuideError;
-  bool _routingConsentGranted = false;
-  BrowserLocation? _simulationPoint;
-  bool _simulationMode = false;
-  bool _simulationAnalyzing = false;
-  EruptionAssessment? _simulationAssessment;
-  SiagaGuide? _simulationGuide;
-  String? _simulationError;
-  bool _areaLoading = false;
-  String? _areaError;
-  bool _analysisLoading = false;
-  String? _analysisError;
-  HazardAnalysisResult? _analysisResult;
-  late final HazardAnalysisRepository _hazardRepository;
-  late final bool _ownsHazardRepository;
-  OsmAssemblyPointRepository? _ownedOsmRepository;
-  bool _ownsOsmRepository = false;
-  // ignore: unused_field
-  bool _osmLoading = false;
-  // ignore: unused_field
-  String? _osmError;
-  OsmAssemblyPointDataset? _osmDataset;
-  Future<OsmAssemblyPointDataset?>? _osmLoadFuture;
-  OsmAssemblyPoint? _selectedOsmFeature;
-  late final RouteSimulationRepository _routeRepository;
-  late final bool _ownsRouteRepository;
-  // ignore: unused_field
-  RouteSimulationResult? _routeResult;
-  // ignore: unused_field
-  String? _routeError;
-  // ignore: unused_field
-  bool _routeLoading = false;
-  int _routeRequestGeneration = 0;
-  int _requestGeneration = 0;
-  int _simulationRequest = 0;
-  BrowserLocation? _pendingLocationUpdate;
-  String? _areaResolvedKey;
-  String? _hazardResolvedKey;
+  final _advisor = RanahEvacuationAdvisorService();
 
+  late final _hazardRepository =
+      widget.hazardAnalysisRepository ?? HazardAnalysisRepository();
+  RanahResolvedMapLocation? _active;
+  BrowserLocation? _fix;
+  EruptionAssessment? _mapAssessment;
+  String? _exposed;
+  String? _krbKey;
+  bool _picking = false, _locationLoading = false;
+  int _generation = 0, _gpsRequest = 0;
+  RanahSimulationController? _session;
+  bool get _sim => _session?.isActive == true;
+  List<GunungRecord> get _records =>
+      widget.gunung.isNotEmpty ? widget.gunung : _overviewRecords;
+  String? _status(String key) => _sim && key == 'marapi'
+      ? RanahSimulationController.status
+      : _records
+            .where((r) => normalizeVolcanoName(r.nama) == key)
+            .firstOrNull
+            ?.statusAktivitas;
   @override
-  void initState() {
-    super.initState();
-    _ownsHazardRepository = widget.hazardAnalysisRepository == null;
-    _hazardRepository =
-        widget.hazardAnalysisRepository ?? HazardAnalysisRepository();
-    _ownsRouteRepository = widget.routeSimulationRepository == null;
-    _routeRepository =
-        widget.routeSimulationRepository ?? RouteSimulationRepository();
-    _ownsOsmRepository =
-        widget.osmRepository == null && widget.osmLoader == null;
-    if (_ownsOsmRepository) {
-      _ownedOsmRepository = OsmAssemblyPointRepository();
-    }
-    if (widget.currentLocation != null) {
-      unawaited(_loadOsmReferences());
-    }
+  void dispose() {
+    _advisor.dispose();
+    if (widget.hazardAnalysisRepository == null) _hazardRepository.close();
+    super.dispose();
   }
 
   @override
-  void didUpdateWidget(covariant MapPage oldWidget) {
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _session = RanahSimulationScope.maybeOf(context);
+    if (_sim || _active?.source != RanahMapLocationSource.manual) _sync();
+  }
+
+  @override
+  void didUpdateWidget(MapPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final oldLocation = oldWidget.currentLocation;
-    final newLocation = widget.currentLocation;
-    var locationWasSetByCurrentAction = false;
-    if (oldLocation?.latitude != newLocation?.latitude ||
-        oldLocation?.longitude != newLocation?.longitude) {
-      final expected = _pendingLocationUpdate;
-      if (expected != null && _sameCoordinates(expected, newLocation)) {
-        locationWasSetByCurrentAction = true;
-        _pendingLocationUpdate = null;
-      } else {
-        _routeRequestGeneration++;
-        // ignore: unused_field
-        _routeResult = null;
-        // ignore: unused_field
-        _routeError = null;
-        _routeLoading = false;
-        _pendingLocationUpdate = null;
-        _requestGeneration++;
-        _areaLoading = false;
-        _areaError = null;
-        _analysisResult = null;
-        _analysisError = null;
-        _analysisLoading = false;
-        _areaResolvedKey = null;
-        _hazardResolvedKey = null;
-      }
+    if (oldWidget.currentLocation != widget.currentLocation) _sync();
+  }
+
+  void _sync() {
+    final fix = widget.currentLocation;
+    final point = _sim
+        ? _session!.simulatedUserPosition
+        : fix == null
+        ? null
+        : LatLng(fix.latitude, fix.longitude);
+    if (point != null &&
+        (_active?.position != point ||
+            (_active?.source == RanahMapLocationSource.simulation) != _sim)) {
+      resolveMapLocation(
+        _sim
+            ? BrowserLocation(
+                latitude: point.latitude,
+                longitude: point.longitude,
+              )
+            : fix!,
+        _sim ? RanahMapLocationSource.simulation : RanahMapLocationSource.gps,
+        restore: true,
+      );
+    } else if (point == null && _active?.source == RanahMapLocationSource.gps) {
+      _generation++;
+      _active = null;
+      _fix = null;
+      _krbKey = null;
+      _advisor.clear();
     }
-    if (oldLocation == null &&
-        newLocation != null &&
-        !locationWasSetByCurrentAction) {
-      unawaited(_loadOsmReferences());
+    if (_sim) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _sim && _session!.takeEvacuationRequest()) {
+          _analyzeEvacuation();
+        }
+      });
+    }
+  }
+
+  void _analyzeEvacuation() {
+    final value = _active;
+    if (value == null) return;
+    _advisor.analyze(
+      origin: value.position,
+      source: value.source,
+      readStatus: (key) async {
+        var known = _status(key);
+        if (known == null && widget.volcanoLoader != null) {
+          final records = await widget.volcanoLoader!();
+          known = records
+              .where((r) => normalizeVolcanoName(r.nama) == key)
+              .firstOrNull
+              ?.statusAktivitas;
+        }
+        String? recommendation;
+        try {
+          final name = volcanoReference(key)?.name;
+          if (name != null) {
+            recommendation = (await _loadSiagaGuide(name)).recommendation;
+          }
+        } catch (_) {
+          /* Radius falls back to the PVMBG level baseline. */
+        }
+        return (status: known, recommendation: recommendation);
+      },
+    );
+  }
+
+  void _pick() {
+    _gpsRequest++;
+    setState(() {
+      _locationLoading = false;
+      _picking = !_picking;
+    });
+    final target = _advisor.mapKey.currentContext;
+    if (_picking && target != null) {
+      Scrollable.ensureVisible(target, alignment: .25);
+    }
+  }
+
+  void _select(LatLng point) {
+    if (_sim) {
+      setState(() => _picking = false);
+      _session!.select(point);
+      return;
+    }
+    resolveMapLocation(
+      BrowserLocation(latitude: point.latitude, longitude: point.longitude),
+      RanahMapLocationSource.manual,
+    );
+  }
+
+  Future<void> _findLocation() async {
+    if (_sim) {
+      _pick();
+      return;
+    }
+    final request = ++_gpsRequest;
+    _advisor.clear();
+    setState(() {
+      _locationLoading = true;
+      _picking = false;
+    });
+    try {
+      final fix = await widget.locationReader().timeout(
+        const Duration(seconds: 22),
+      );
+      if (!mounted || request != _gpsRequest) return;
+      if (!fix.isValid) {
+        throw const BrowserLocationException(
+          BrowserLocationFailure.unavailable,
+        );
+      }
+      resolveMapLocation(fix, RanahMapLocationSource.gps);
+    } catch (e) {
+      if (!mounted || request != _gpsRequest) return;
+      setState(() => _locationLoading = false);
+      _showMessage(
+        _locationError(
+          e is BrowserLocationException
+              ? e.failure
+              : e is TimeoutException
+              ? BrowserLocationFailure.timeout
+              : BrowserLocationFailure.unavailable,
+        ),
+      );
+    }
+  }
+
+  void resolveMapLocation(
+    BrowserLocation location,
+    RanahMapLocationSource source, {
+    bool restore = false,
+  }) {
+    final generation = ++_generation;
+    _gpsRequest++;
+    _advisor.clear();
+    final point = LatLng(location.latitude, location.longitude);
+    final start = _sim && point == RanahSimulationController.start;
+    setState(() {
+      _fix = location;
+      _picking = false;
+      _locationLoading = false;
+      _mapAssessment = null;
+      _exposed = null;
+      _krbKey = null;
+      _active = RanahResolvedMapLocation(
+        position: point,
+        source: source,
+        accuracyMeters: source == RanahMapLocationSource.gps
+            ? location.accuracyMeters
+            : null,
+        displayAddress: start ? 'Batu Palano, Sungai Pua, Agam' : null,
+        detailAddress: start ? RanahSimulationController.address : null,
+        province: _sim ? RanahSimulationController.province : null,
+        isResolvingAddress: !start,
+      );
+    });
+    if (source == RanahMapLocationSource.gps && !restore) {
+      widget.onAreaChanged(null);
+      widget.onLocationChanged(location);
+      updateContactRegion(null, null);
+    }
+    if (!restore && !_sim && _records.isEmpty && !widget.gunungLoading) {
+      widget.onRetryGunung();
+    }
+    if (!start) {
+      _address(
+        location,
+        generation,
+        restore && !_sim ? widget.currentArea : null,
+      );
+    }
+    _check(location, generation);
+  }
+
+  Future<void> _address(
+    BrowserLocation point,
+    int generation,
+    BrowserAdministrativeArea? cached,
+  ) async {
+    BrowserAdministrativeArea? area = cached;
+    try {
+      area ??= await widget
+          .areaLookup(point)
+          .timeout(const Duration(seconds: 12));
+    } catch (_) {
+      /* Coordinates remain available. */
+    }
+    if (!mounted || generation != _generation) return;
+    String join(List<String?> parts) => parts
+        .whereType<String>()
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .join(', ');
+    final label = join([
+      area?.village ?? area?.locality ?? area?.street,
+      area?.district,
+      area?.regency,
+    ]);
+    final detail = join([
+      area?.street,
+      area?.district,
+      area?.regency,
+      area?.province,
+    ]);
+    setState(
+      () => _active = _active!.copyWith(
+        displayAddress: label.isEmpty ? area?.province : label,
+        detailAddress: detail.isEmpty ? area?.displayName : detail,
+        province: area?.province,
+        isResolvingAddress: false,
+      ),
+    );
+    if (_active!.source == RanahMapLocationSource.gps && cached == null) {
+      widget.onAreaChanged(area);
+      updateContactRegion(area?.regency, area?.province);
+    }
+  }
+
+  Future<void> _check(BrowserLocation location, int generation) async {
+    final value = _active!;
+    final local =
+        await RanahEvacuationAdvisorService.inspectPoint(value.position)
+            .then<({String name, String? zone, bool covered})?>(
+              (v) => v,
+              onError: (_) => null,
+            );
+    if (!mounted || generation != _generation) return;
+    if (local != null && local.covered) {
+      setState(() => _krbKey = normalizeVolcanoName(local.name));
+    }
+    final simulated = _sim;
+    if (simulated) {
+      final v = local;
+      _exposed = v?.zone == null ? null : v!.name;
+      setState(
+        () => _mapAssessment = assessEruptionLocation(
+          spatialStatus: v?.covered != true
+              ? 'unknown'
+              : v!.zone == null
+              ? 'no_data'
+              : 'hasil_tersedia',
+          features: [
+            if (v?.zone != null)
+              EruptionKrbFeature(volcanoName: v!.name, zone: v.zone!),
+          ],
+          reports: const [],
+          accuracyMeters: null,
+          simulatedPoint: true,
+        ),
+      );
+    }
+    try {
+      final spatial = await _hazardRepository
+          .analyze(latitude: location.latitude, longitude: location.longitude)
+          .timeout(const Duration(seconds: 40));
+      final features = spatial.volcano.features
+          .map(
+            (feature) => EruptionKrbFeature(
+              volcanoName: feature.volcanoName,
+              zone: feature.zone,
+              mapYear: feature.mapYear,
+              hazardDescription: feature.hazardDescription,
+              sourceFeatureId: feature.sourceFeatureId,
+              distanceToBoundaryMeters: feature.distanceToBoundaryMeters,
+              exitBearingDegrees: feature.exitBearingDegrees,
+            ),
+          )
+          .toList();
+      if (!mounted || generation != _generation) return;
+      if (features.isEmpty && local?.zone != null) {
+        features.add(
+          EruptionKrbFeature(volcanoName: local!.name, zone: local.zone!),
+        );
+      }
+      _exposed = features.firstOrNull?.volcanoName;
+      final reports = <SiagaGuide>[];
+      for (final name in features.map((f) => f.volcanoName).toSet()) {
+        try {
+          reports.add(await _loadSiagaGuide(name));
+        } catch (_) {
+          /* Unknown status remains unknown. */
+        }
+      }
+      final assessment = assessEruptionLocation(
+        spatialStatus: features.isNotEmpty
+            ? 'hasil_tersedia'
+            : spatial.volcano.status,
+        features: features,
+        reports: reports,
+        accuracyMeters: value.accuracyMeters,
+        simulatedPoint: value.source != RanahMapLocationSource.gps,
+      );
+
+      if (mounted && generation == _generation) {
+        setState(() => _mapAssessment = assessment);
+      }
+    } catch (_) {
+      if (simulated) return;
+      final v = local;
+      if (!mounted || generation != _generation) return;
+      _exposed = v?.zone == null ? null : v!.name;
+      setState(
+        () => _mapAssessment = assessEruptionLocation(
+          spatialStatus: v?.zone == null ? 'unknown' : 'hasil_tersedia',
+          features: [
+            if (v?.zone != null)
+              EruptionKrbFeature(volcanoName: v!.name, zone: v.zone!),
+          ],
+          reports: const [],
+          accuracyMeters: value.accuracyMeters,
+          simulatedPoint: value.source != RanahMapLocationSource.gps,
+        ),
+      );
     }
   }
 
@@ -262,44 +517,20 @@ class _MapPageState extends State<MapPage> {
   }
 
   void _openSiagaPreview() {
-    final location = widget.currentLocation;
-    final simulation = RanahSimulationScope.maybeOf(context);
-    final active = simulation?.isActive == true;
-    final simulatedPoint = active ? simulation!.simulatedUserPosition : null;
+    final fix = _fix!;
+    final point = SiagaLocation(
+      fix.latitude,
+      fix.longitude,
+      _active!.accuracyMeters,
+    );
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SiagaLocationPage(
           autoLocate: true,
-          initialAssessment: active
-              ? simulation!.simulatedAssessment
-              : _mapAssessment,
-          initialLocation: simulatedPoint != null
-              ? SiagaLocation(
-                  simulatedPoint.latitude,
-                  simulatedPoint.longitude,
-                  null,
-                )
-              : location == null
-              ? null
-              : SiagaLocation(
-                  location.latitude,
-                  location.longitude,
-                  location.accuracyMeters,
-                ),
-          readLocation: () async {
-            final fix = active ? simulation!.simulatedUserPosition : null;
-            final point = fix == null
-                ? await widget.locationReader()
-                : BrowserLocation(
-                    latitude: fix.latitude,
-                    longitude: fix.longitude,
-                  );
-            return SiagaLocation(
-              point.latitude,
-              point.longitude,
-              point.accuracyMeters,
-            );
-          },
+          manualPoint: _active!.source != RanahMapLocationSource.gps,
+          initialAssessment: _mapAssessment,
+          initialLocation: point,
+          readLocation: () async => point,
           loadGuide: _loadSiagaGuide,
           onOpenReport: (guide) {
             Navigator.of(context).pop();
@@ -319,616 +550,6 @@ class _MapPageState extends State<MapPage> {
         ),
       ),
     );
-  }
-
-  void _enableSimulationMode() {
-    _simulationRequest++;
-    setState(() {
-      _simulationMode = true;
-      _simulationPoint = null;
-      _simulationAnalyzing = false;
-      _simulationAssessment = null;
-      _simulationGuide = null;
-      _simulationError = null;
-      _routingConsentGranted = false;
-    });
-  }
-
-  void _disableSimulationMode() {
-    _simulationRequest++;
-    setState(() {
-      _simulationMode = false;
-      _simulationPoint = null;
-      _simulationAnalyzing = false;
-      _simulationAssessment = null;
-      _simulationGuide = null;
-      _simulationError = null;
-      _routingConsentGranted = false;
-    });
-  }
-
-  void _openSimulationGuide() {
-    final point = _simulationPoint;
-    if (point == null) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SiagaLocationPage(
-          manualPoint: true,
-          initialAssessment: _simulationAssessment,
-          initialLocation: SiagaLocation(point.latitude, point.longitude, null),
-          readLocation: () async {
-            final fix = await widget.locationReader();
-            return SiagaLocation(
-              fix.latitude,
-              fix.longitude,
-              fix.accuracyMeters,
-            );
-          },
-          loadGuide: _loadSiagaGuide,
-          onOpenReport: (guide) {
-            Navigator.of(context).pop();
-            widget.onOpenReport(GunungRecord(id: guide.id, nama: guide.name));
-          },
-          contacts: [
-            for (final contact in emergencyContacts.take(3))
-              QuickEmergencyContact(
-                name: contact.organization,
-                numbers: contact.dialNumbers,
-                verified: contact.numberVerified,
-                icon: contact.icon,
-                source:
-                    '${contact.sourceTitle} (${contact.sourceOrganization}), ${contact.sourceAccessedAt}.\n${contact.sourceUrl}',
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _analyzeSimulationPoint(BrowserLocation point) async {
-    final request = ++_simulationRequest;
-    setState(() {
-      _simulationAnalyzing = true;
-      _simulationAssessment = null;
-      _simulationGuide = null;
-      _simulationError = null;
-    });
-    try {
-      final spatial = await _hazardRepository
-          .analyze(latitude: point.latitude, longitude: point.longitude)
-          .timeout(const Duration(seconds: 40));
-      final features = spatial.volcano.features
-          .map(
-            (feature) => EruptionKrbFeature(
-              volcanoName: feature.volcanoName,
-              zone: feature.zone,
-              mapYear: feature.mapYear,
-              hazardDescription: feature.hazardDescription,
-              sourceFeatureId: feature.sourceFeatureId,
-              distanceToBoundaryMeters: feature.distanceToBoundaryMeters,
-              exitBearingDegrees: feature.exitBearingDegrees,
-            ),
-          )
-          .toList();
-      final reports = <SiagaGuide>[];
-      for (final name in features.map((f) => f.volcanoName).toSet()) {
-        try {
-          reports.add(await _loadSiagaGuide(name));
-        } catch (_) {
-          /* Unknown status remains unknown. */
-        }
-      }
-      final assessment = assessEruptionLocation(
-        spatialStatus: spatial.volcano.status,
-        features: features,
-        reports: reports,
-        accuracyMeters: null,
-        simulatedPoint: true,
-      );
-      if (!mounted || request != _simulationRequest) return;
-      final guide = assessment.guide;
-      setState(() {
-        _simulationPoint = point;
-        _simulationAnalyzing = false;
-        _simulationAssessment = assessment;
-        _simulationGuide = guide;
-      });
-    } catch (_) {
-      if (!mounted || request != _simulationRequest) return;
-      setState(() {
-        _simulationAnalyzing = false;
-        _simulationError =
-            'Analisis lokasi manual belum dapat dimuat. Coba lagi.';
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    if (_ownsHazardRepository) _hazardRepository.close();
-    if (_ownsOsmRepository) _ownedOsmRepository?.close();
-    if (_ownsRouteRepository) _routeRepository.close();
-    super.dispose();
-  }
-
-  void _selectOsmFeature(OsmAssemblyPoint feature) {
-    _routeRequestGeneration++;
-    setState(() {
-      _selectedOsmFeature = feature;
-      _routeResult = null;
-      _routeError = null;
-      _routeLoading = false;
-    });
-  }
-
-  // ignore: unused_element
-  Future<void> _showOsmFeatureDetail(OsmAssemblyPoint feature) async {
-    _selectOsmFeature(feature);
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: context.ranah.surface,
-      builder: (sheetContext) => _OsmFeatureQuickDetail(
-        feature: feature,
-        onShowRoute: feature.geometryType == 'Point'
-            ? () {
-                Navigator.of(sheetContext).pop();
-                _calculateRoute(feature);
-              }
-            : null,
-      ),
-    );
-  }
-
-  Future<void> _calculateRoute(
-    OsmAssemblyPoint feature, {
-    bool consentAlreadyGranted = false,
-  }) async {
-    final origin = widget.currentLocation ?? _pendingLocationUpdate;
-    if (origin == null || feature.geometryType != 'Point') return;
-    if (!consentAlreadyGranted && !_routingConsentGranted) {
-      final accepted = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => _RanahConsentDialog(
-          title: const Text('Kirim koordinat untuk simulasi rute?'),
-          content: const Text(
-            'Koordinat lokasi perangkat dan tujuan akan diproses server RANAH '
-            'dan diteruskan ke Valhalla demo untuk menghitung jalur. Data ini '
-            'tidak menunjukkan jalan aman atau tujuan evakuasi resmi.',
-          ),
-          actions: [
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: dialogContext.ranah.textPrimary,
-                backgroundColor: dialogContext.ranah.surfaceRaised,
-                side: BorderSide(color: dialogContext.ranah.lineStrong),
-                minimumSize: const Size(0, 48),
-              ),
-              key: const ValueKey('cancel-route-coordinate-sharing'),
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                foregroundColor: dialogContext.ranah.onAccent,
-                backgroundColor: dialogContext.ranah.accent,
-                minimumSize: const Size(0, 48),
-              ),
-              key: const ValueKey('confirm-route-coordinate-sharing'),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Kirim dan hitung rute'),
-            ),
-          ],
-        ),
-      );
-      if (accepted != true) return;
-      _routingConsentGranted = true;
-    }
-    if (!mounted ||
-        !(_sameCoordinates(origin, widget.currentLocation) ||
-            _sameCoordinates(origin, _pendingLocationUpdate)) ||
-        _selectedOsmFeature?.id != feature.id) {
-      return;
-    }
-
-    final generation = ++_routeRequestGeneration;
-    setState(() {
-      _selectedOsmFeature = feature;
-      _routeLoading = true;
-      _routeError = null;
-      _routeResult = null;
-    });
-    try {
-      final result = await _routeRepository.calculate(
-        latitude: origin.latitude,
-        longitude: origin.longitude,
-        destinationId: feature.id,
-      );
-      if (!_isCurrentRouteRequest(generation, origin, feature.id)) return;
-      if (result.destinationId != feature.id) {
-        throw const FormatException(
-          'Respons routing mengembalikan tujuan berbeda.',
-        );
-      }
-      setState(() {
-        _routeResult = result;
-        _routeLoading = false;
-      });
-    } catch (error) {
-      if (!_isCurrentRouteRequest(generation, origin, feature.id)) return;
-      setState(() {
-        _routeError = _routeErrorText(error);
-        _routeLoading = false;
-        _routeResult = null;
-      });
-    }
-  }
-
-  bool _isCurrentRouteRequest(
-    int generation,
-    BrowserLocation origin,
-    String destinationId,
-  ) =>
-      mounted &&
-      generation == _routeRequestGeneration &&
-      (_sameCoordinates(origin, widget.currentLocation) ||
-          _sameCoordinates(origin, _pendingLocationUpdate)) &&
-      _selectedOsmFeature?.id == destinationId;
-
-  String _routeErrorText(Object error) => error is FormatException
-      ? 'Respons routing tidak dapat divalidasi.'
-      : 'Rute sementara tidak dapat dimuat. Tidak ada garis rute yang ditampilkan.';
-
-  // ignore: unused_element
-  void _closeRoute() {
-    _routeRequestGeneration++;
-    setState(() {
-      _routeResult = null;
-      _routeError = null;
-      _routeLoading = false;
-      _selectedOsmFeature = null;
-    });
-  }
-
-  String _coordinateKey(BrowserLocation location) =>
-      '${location.latitude.toStringAsFixed(5)},${location.longitude.toStringAsFixed(5)}';
-
-  bool _isCurrentRequest(BrowserLocation location, int generation) =>
-      mounted &&
-      generation == _requestGeneration &&
-      (_sameCoordinates(location, widget.currentLocation) ||
-          _sameCoordinates(location, _pendingLocationUpdate));
-
-  Future<OsmAssemblyPointDataset?> _loadOsmReferences() {
-    if ((widget.currentLocation ?? _pendingLocationUpdate) == null ||
-        _osmDataset != null) {
-      return Future.value(_osmDataset);
-    }
-    final pending = _osmLoadFuture;
-    if (pending != null) return pending;
-    final future = _fetchOsmReferences();
-    _osmLoadFuture = future;
-    return future;
-  }
-
-  Future<OsmAssemblyPointDataset?> _fetchOsmReferences() async {
-    setState(() {
-      _osmLoading = true;
-      // ignore: unused_field
-      _osmError = null;
-    });
-    try {
-      final dataset =
-          await (widget.osmLoader?.call() ??
-                  (widget.osmRepository ?? _ownedOsmRepository!).load())
-              .timeout(const Duration(seconds: 18));
-      if (!mounted) return null;
-      setState(() {
-        _osmDataset = dataset;
-        _osmLoading = false;
-      });
-      return dataset;
-    } catch (_) {
-      if (!mounted) return null;
-      setState(() {
-        _osmError = 'Referensi peta pendukung belum dapat dimuat.';
-        _osmLoading = false;
-        _osmLoadFuture = null;
-      });
-      return null;
-    }
-  }
-
-  Future<void> _analyzeHazards(
-    BrowserLocation location,
-    int generation, {
-    bool force = false,
-  }) async {
-    final key = _coordinateKey(location);
-    if (_analysisLoading || (!force && _hazardResolvedKey == key)) return;
-    setState(() {
-      _analysisLoading = true;
-      _analysisError = null;
-      _analysisResult = null;
-    });
-    try {
-      final result = await _hazardRepository
-          .analyze(latitude: location.latitude, longitude: location.longitude)
-          .timeout(const Duration(seconds: 40));
-      if (!_isCurrentRequest(location, generation)) return;
-      setState(() {
-        _analysisLoading = false;
-        _analysisResult = result;
-        _hazardResolvedKey = key;
-      });
-    } catch (error) {
-      if (!_isCurrentRequest(location, generation)) return;
-      setState(() {
-        _analysisLoading = false;
-        _analysisError = 'Analisis potensi bencana belum dapat dimuat.';
-      });
-    }
-  }
-
-  bool _sameCoordinates(BrowserLocation location, BrowserLocation? current) =>
-      current != null &&
-      current.latitude == location.latitude &&
-      current.longitude == location.longitude;
-
-  Future<BrowserAdministrativeArea?> _identifyArea(
-    BrowserLocation location,
-    int generation, {
-    bool force = false,
-  }) async {
-    final key = _coordinateKey(location);
-    if (_areaLoading || (!force && _areaResolvedKey == key)) {
-      return widget.currentArea;
-    }
-    setState(() {
-      _areaLoading = true;
-      _areaError = null;
-    });
-    try {
-      final area = await widget
-          .areaLookup(location)
-          .timeout(const Duration(seconds: 18));
-      if (!mounted || !_isCurrentRequest(location, generation)) return null;
-      if (RanahSimulationScope.maybeOf(context)?.isActive != true) {
-        updateContactRegion(area?.regency, area?.province);
-      }
-      widget.onAreaChanged(area);
-      setState(() {
-        _areaLoading = false;
-        _areaError = area == null ? 'Data alamat belum tersedia.' : null;
-        _areaResolvedKey = key;
-      });
-      return area;
-    } catch (_) {
-      if (!_isCurrentRequest(location, generation)) return null;
-      setState(() {
-        _areaLoading = false;
-        _areaError =
-            'Wilayah belum dapat dimuat. Periksa koneksi lalu coba lagi.';
-      });
-      return null;
-    }
-  }
-
-  Future<void> _findLocation() async {
-    if (_simulationMode) _disableSimulationMode();
-    if (_locationLoading) return;
-    _routingConsentGranted = true;
-
-    setState(() => _locationLoading = true);
-    try {
-      final location = await widget.locationReader().timeout(
-        const Duration(seconds: 22),
-      );
-      if (!location.isValid) {
-        throw const BrowserLocationException(
-          BrowserLocationFailure.unavailable,
-        );
-      }
-      if (!mounted) return;
-      final generation = ++_requestGeneration;
-      final sameLocation = _sameCoordinates(location, widget.currentLocation);
-      setState(() {
-        _areaLoading = false;
-        _analysisLoading = false;
-        _areaError = null;
-        _analysisError = null;
-      });
-      if (!sameLocation) {
-        _areaResolvedKey = null;
-        _hazardResolvedKey = null;
-        setState(() {
-          _analysisResult = null;
-        });
-        widget.onAreaChanged(null);
-      }
-      _pendingLocationUpdate = location;
-      widget.onLocationChanged(location);
-      setState(() => _locationLoading = false);
-      _routeRequestGeneration++;
-      _routeResult = null;
-      _routeError = null;
-      _routeLoading = false;
-      _selectedOsmFeature = null;
-      if (RanahSimulationScope.maybeOf(context)?.isActive != true) {
-        updateContactRegion(null, null);
-      }
-      unawaited(_identifyArea(location, generation));
-      setState(() {
-        _mapGuide = null;
-        _mapAssessment = null;
-        _mapGuideError = null;
-        _mapGuideLoading = true;
-      });
-      try {
-        final spatial = await _hazardRepository
-            .analyze(latitude: location.latitude, longitude: location.longitude)
-            .timeout(const Duration(seconds: 40));
-        final features = spatial.volcano.features
-            .map(
-              (feature) => EruptionKrbFeature(
-                volcanoName: feature.volcanoName,
-                zone: feature.zone,
-                mapYear: feature.mapYear,
-                hazardDescription: feature.hazardDescription,
-                sourceFeatureId: feature.sourceFeatureId,
-                distanceToBoundaryMeters: feature.distanceToBoundaryMeters,
-                exitBearingDegrees: feature.exitBearingDegrees,
-              ),
-            )
-            .toList();
-        final reports = <SiagaGuide>[];
-        for (final name in features.map((f) => f.volcanoName).toSet()) {
-          try {
-            reports.add(await _loadSiagaGuide(name));
-          } catch (_) {
-            /* Unknown status remains unknown. */
-          }
-        }
-        final assessment = assessEruptionLocation(
-          spatialStatus: spatial.volcano.status,
-          features: features,
-          reports: reports,
-          accuracyMeters: location.accuracyMeters,
-        );
-        if (mounted && generation == _requestGeneration) {
-          setState(() {
-            _mapAssessment = assessment;
-            _mapGuide = assessment.guide;
-          });
-        }
-      } catch (_) {
-        if (mounted && generation == _requestGeneration) {
-          setState(() {
-            _mapAssessment = const EruptionAssessment(
-              kind: EruptionAssessmentKind.unknown,
-              title: 'Paparan erupsi belum dapat ditentukan',
-              reason: 'Layanan KRB atau laporan gunung tidak dapat dihubungi. Periksa informasi terbaru PVMBG/BPBD.',
-            );
-            _mapGuideError = null;
-          });
-        }
-      } finally {
-        if (mounted && generation == _requestGeneration) {
-          setState(() => _mapGuideLoading = false);
-        }
-      }
-      if ((location.accuracyMeters ?? 0) > 1000) {
-        _showMessage(
-          'Lokasi ditemukan, tetapi akurasinya rendah '
-          '(±${location.accuracyMeters!.round()} m).',
-        );
-      }
-    } on BrowserLocationException catch (error) {
-      if (!mounted) return;
-      setState(() => _locationLoading = false);
-      _showMessage(_locationError(error.failure));
-    } on TimeoutException {
-      if (!mounted) return;
-      setState(() => _locationLoading = false);
-      _showMessage(_locationError(BrowserLocationFailure.timeout));
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _locationLoading = false);
-      _showMessage(
-        'Lokasi tidak dapat diperoleh. Pastikan browser mendukung lokasi dan situs dibuka melalui HTTPS atau localhost.',
-      );
-    }
-  }
-
-  void _retryArea() {
-    final location = widget.currentLocation;
-    if (location != null) {
-      unawaited(_identifyArea(location, _requestGeneration, force: true));
-    }
-  }
-
-  void _retryHazards() {
-    final location = widget.currentLocation;
-    if (location != null) {
-      unawaited(_analyzeHazards(location, _requestGeneration, force: true));
-    }
-  }
-
-  // ignore: unused_element
-  void _retryOsm() => unawaited(_loadOsmReferences());
-
-  // ignore: unused_element
-  Future<void> _calculateAutomaticNearbyRoute(
-    BrowserLocation location,
-    int generation,
-    Future<OsmAssemblyPointDataset?> osmFuture,
-    Future<BrowserAdministrativeArea?> areaFuture,
-  ) async {
-    final results = await Future.wait<Object?>([osmFuture, areaFuture]);
-    if (!_isCurrentRequest(location, generation)) return;
-    final dataset = results[0] as OsmAssemblyPointDataset?;
-    final area = results[1] as BrowserAdministrativeArea?;
-    if (!_isPadangCity(area?.regency)) {
-      _showMessage(
-        'Wilayah Kota Padang belum terkonfirmasi; simulasi jalur tidak dijalankan.',
-      );
-      return;
-    }
-    if (dataset == null) {
-      _showMessage(
-        'Belum tersedia titik kumpul yang dapat dirutekan di sekitar lokasi Anda.',
-      );
-      return;
-    }
-
-    final origin = LatLng(location.latitude, location.longitude);
-    final candidates =
-        dataset.features
-            .where(
-              (feature) =>
-                  feature.geometryType == 'Point' &&
-                  feature.point != null &&
-                  feature.point!.latitude >= -90 &&
-                  feature.point!.latitude <= 90 &&
-                  feature.point!.longitude >= -180 &&
-                  feature.point!.longitude <= 180,
-            )
-            .map(
-              (feature) => (
-                feature: feature,
-                distanceKm: const Distance().as(
-                  LengthUnit.Kilometer,
-                  origin,
-                  feature.point!,
-                ),
-              ),
-            )
-            .where(
-              (candidate) =>
-                  candidate.distanceKm <= _maximumAutomaticRouteDistanceKm,
-            )
-            .toList()
-          ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
-
-    if (candidates.isEmpty) {
-      _showMessage(
-        'Belum tersedia titik kumpul yang dapat dirutekan di sekitar lokasi Anda.',
-      );
-      return;
-    }
-
-    final destination = candidates.first.feature;
-    if (!_isCurrentRequest(location, generation)) return;
-    _selectOsmFeature(destination);
-    await _calculateRoute(destination, consentAlreadyGranted: true);
-  }
-
-  bool _isPadangCity(String? regency) {
-    final normalized = regency
-        ?.toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    return normalized == 'padang' || normalized == 'kota padang';
   }
 
   String _locationError(BrowserLocationFailure failure) => switch (failure) {
@@ -953,17 +574,107 @@ class _MapPageState extends State<MapPage> {
     builder: (context, constraints) {
       final width = constraints.maxWidth;
       final mobile = width < 700;
-      final contentWidth = width > RanahLayout.maxContentWidth
-          ? RanahLayout.maxContentWidth
-          : width;
+      final contentWidth = width > 1360.0 ? 1360.0 : width;
       final horizontalInset = mobile ? 8.0 : 20.0;
       final viewportHeight = MediaQuery.sizeOf(context).height;
       final mapHeight = RanahMapLayout.heightFor(
         screenWidth: width,
         screenHeight: viewportHeight,
       );
-      final location = widget.currentLocation;
 
+      final t = context.ranah;
+      final value = _active;
+      final scale = MediaQuery.textScalerOf(context).scale(1);
+      final wide = width >= 1024 && scale < 1.30;
+      final manual = value?.source == RanahMapLocationSource.manual;
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      final primary = dark ? t.accent : const Color(0xff10283e);
+      final ink = dark ? t.onAccent : Colors.white;
+      final duration = MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220);
+      Widget tile(
+        String label,
+        String subtitle,
+        IconData icon,
+        VoidCallback? tap, {
+        Key? key,
+        bool main = false,
+        Color? rim,
+      }) => RanahGlassBentoCard(
+        key: key,
+        onTap: tap,
+        background: main ? primary : t.surface,
+        padding: EdgeInsets.zero,
+        child: Container(
+          padding: EdgeInsets.all(width < 500 ? 10 : 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: rim == null ? null : Border.all(color: rim, width: 1.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Icon(icon, size: 20, color: main ? ink : rim ?? t.accent),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      color: main ? ink : t.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: main ? ink : t.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      final tiles = [
+        tile(
+          _locationLoading ? 'Mencari Lokasi...' : 'Temukan Lokasi Saya',
+          'Lihat gunung terdekat & rekomendasi erupsi',
+          Icons.my_location,
+          _locationLoading ? null : _findLocation,
+          key: const ValueKey('find-device-location'),
+          main: true,
+        ),
+        tile(
+          'Atur Lokasi Manual',
+          'Pilih titik di peta dengan analisis lengkap seperti GPS',
+          Icons.touch_app_outlined,
+          _pick,
+          key: const ValueKey('simulate-point'),
+          rim: manual || _picking ? t.info : null,
+        ),
+        tile(
+          'Laporan Aktivitas Gunung',
+          'Buka data aktivitas gunung dari RANAH',
+          Icons.landscape_outlined,
+          widget.onActivityTap,
+        ),
+        tile(
+          'Mode Simulasi',
+          'Ubah posisi dan status Marapi untuk sesi ini',
+          Icons.shield_outlined,
+          _session?.toggle,
+          rim: _sim ? t.eruption : null,
+        ),
+      ];
+      final columns = width >= 960 && scale < 1.25 ? 4 : 2;
       return RanahPageScrollLayout(
         maxContentWidth: contentWidth,
         horizontalInset: horizontalInset,
@@ -971,531 +682,501 @@ class _MapPageState extends State<MapPage> {
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(height: mobile ? RanahSpacing.sm : RanahSpacing.lg),
-            if (location != null) ...[
-              Padding(
-                padding: EdgeInsets.only(bottom: RanahSpacing.lg),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: RanahBackButton(
-                    label: 'Kembali ke peta',
-                    onPressed: () {
-                      widget.onLocationChanged(null);
-                      widget.onAreaChanged(null);
+            RanahFullBleed(
+              key: _advisor.mapKey,
+              height: mapHeight,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _InteractiveMap(
+                    key: ValueKey(value?.position),
+                    advisor: _advisor,
+                    krbKey: _krbKey,
+                    location: manual ? null : _fix,
+                    simulationPoint: manual ? _fix : null,
+                    tilesEnabled: widget.tilesEnabled,
+                    statuses: {
+                      for (final r in _records)
+                        normalizeVolcanoName(r.nama): r.statusAktivitas,
+                      if (_sim) 'marapi': RanahSimulationController.status,
                     },
+                    osmFeatures: const [],
+                    selectedFeatureId: null,
+                    route: null,
+                    onFeatureTap: (_) {},
+                    onVolcanoTap: _openOverviewReport,
+                    onTap: _picking ? (_, p) => _select(p) : null,
+                  ),
+                  if (_picking)
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      right: 12,
+                      child: Center(
+                        child: RanahGlassBentoCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              const Text(
+                                'Ketuk titik mana saja di peta untuk menentukan lokasi',
+                              ),
+                              TextButton(
+                                onPressed: _pick,
+                                child: const Text('Batal'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 16,
+              runSpacing: 6,
+              children: [
+                const EruptionLevelLegend(),
+                Text(
+                  '© OpenStreetMap contributors · ODbL',
+                  style: TextStyle(color: t.textSecondary, fontSize: 12),
+                ),
+              ],
+            ),
+            for (int i = 0; i < 4; i += columns)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (int j = i; j < i + columns; j++) ...[
+                        if (j > i) const SizedBox(width: 12),
+                        Expanded(child: tiles[j]),
+                      ],
+                    ],
                   ),
                 ),
               ),
-            ],
-            RanahFullBleed(
-              height: mapHeight,
-              child: _InteractiveMap(
-                key: ValueKey(
-                  _simulationMode
-                      ? 'simulation-map'
-                      : location == null
-                      ? 'indonesia-map'
-                      : 'user-map-${location.latitude},${location.longitude}',
-                ),
-                location: location,
-                tilesEnabled: widget.tilesEnabled,
-                statuses: {
-                  for (final r
-                      in (widget.gunung.isNotEmpty
-                          ? widget.gunung
-                          : _overviewRecords))
-                    normalizeVolcanoName(r.nama): r.statusAktivitas,
-                },
-                osmFeatures: const [],
-                selectedFeatureId: null,
-                route: null,
-                onFeatureTap: (_) {},
-                onVolcanoTap: _openOverviewReport,
-                simulationPoint: _simulationPoint,
-                onTap:
-                    _simulationMode &&
-                        !_simulationAnalyzing &&
-                        _simulationAssessment == null
-                    ? (_, point) {
-                        final selection = BrowserLocation(
-                          latitude: point.latitude,
-                          longitude: point.longitude,
-                        );
-                        setState(() {
-                          _simulationPoint = selection;
-                          _simulationAssessment = null;
-                          _simulationGuide = null;
-                          _simulationError = null;
-                        });
-                      }
-                    : null,
-              ),
+            AnimatedSize(
+              duration: duration,
+              alignment: Alignment.topCenter,
+              child: value == null
+                  ? const SizedBox.shrink()
+                  : _workspace(
+                      value,
+                      wide,
+                      width,
+                      scale,
+                      duration,
+                      primary,
+                      ink,
+                    ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: EruptionLevelLegend(),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Text(
-                'Data peta: © OpenStreetMap contributors · ODbL. Ikon gunung menampilkan lokasi laporan.',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: context.ranah.textSecondary,
-                ),
-              ),
-            ),
-            if (_simulationMode) ...[
-              const SizedBox(height: RanahSpacing.md),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: horizontalInset),
-                child: _buildSimulationPanel(),
-              ),
-            ],
-            _buildMapActions(mobile),
-            if (location != null &&
-                (!_simulationMode ||
-                    RanahSimulationScope.maybeOf(context)?.isActive == true))
-              _buildLocationDetails(mobile, location),
+            const SizedBox(height: 32),
           ],
         ),
       );
     },
   );
+  String? _estimatedProvince(LatLng point) {
+    double best = 50000;
+    String? province;
+    for (final r in _records) {
+      if (r.statusValidasiKoordinat != 'terverifikasi' ||
+          r.latitude == null ||
+          r.longitude == null ||
+          r.provinsi == null) {
+        continue;
+      }
+      final meters = const Distance()(point, LatLng(r.latitude!, r.longitude!));
+      if (meters < best) {
+        best = meters;
+        province = r.provinsi;
+      }
+    }
+    return province;
+  }
 
-  Widget _buildMapActions(bool mobile) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      mobile ? RanahSpacing.sm : 0,
-      RanahSpacing.lg,
-      mobile ? RanahSpacing.sm : 0,
-      0,
-    ),
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        final gap = mobile ? RanahSpacing.md : RanahSpacing.xl;
-        final actionWidth = mobile
-            ? constraints.maxWidth
-            : (constraints.maxWidth - gap) / 2;
-        return Wrap(
-          spacing: gap,
-          runSpacing: RanahSpacing.lg,
-          children: [
-            SizedBox(
-              width: constraints.maxWidth,
-              child: Text(
-                'Tekan tombol untuk melihat gunung terdekat, status, dan rekomendasi erupsi sesuai lokasi.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: context.ranah.textSecondary,
-                  height: 1.4,
-                ),
-              ),
-            ),
-            _MapAction(
-              width: actionWidth,
-              buttonKey: const ValueKey('find-device-location'),
-              icon: Icons.location_on_rounded,
-              label: _locationLoading
-                  ? 'Mencari Lokasi...'
-                  : 'Temukan Lokasi Saya',
-              description: 'Lihat gunung terdekat dan rekomendasi erupsi.',
-              onTap: _locationLoading ? null : _findLocation,
-              loading: _locationLoading,
-            ),
-            _MapAction(
-              width: actionWidth,
-              icon: Icons.landscape_rounded,
-              label: 'Laporan Aktivitas Gunung',
-              description: 'Buka data aktivitas gunung dari RANAH.',
-              onTap: widget.onActivityTap,
-            ),
-            _MapAction(
-              width: actionWidth,
-              buttonKey: const ValueKey('simulate-point'),
-              icon: Icons.touch_app_rounded,
-              label: _simulationMode ? 'Batal' : 'Atur Lokasi Manual',
-              description: 'Uji paparan KRB dengan titik pilihan, bukan lokasi perangkat.',
-              onTap: _simulationMode
-                  ? _disableSimulationMode
-                  : _enableSimulationMode,
-            ),
-            _MapAction(
-              width: actionWidth,
-              icon: Icons.school_outlined,
-              label: 'Mode Simulasi',
-              description: 'Ubah posisi dan status Marapi untuk sesi ini.',
-              onTap: () {
-                final simulation = RanahSimulationScope.maybeOf(context);
-                if (simulation?.isActive != true && _simulationMode) {
-                  _disableSimulationMode();
-                }
-                simulation?.toggle();
-              },
-            ),
-          ],
-        );
-      },
-    ),
-  );
-
-  Widget _buildSimulationPanel() {
-    final tokens = context.ranah;
-    final point = _simulationPoint;
-    final assessment = _simulationAssessment;
-    return Container(
-      padding: const EdgeInsets.all(RanahSpacing.md),
+  Widget _workspace(
+    RanahResolvedMapLocation v,
+    bool wide,
+    double width,
+    double scale,
+    Duration duration,
+    Color primary,
+    Color ink,
+  ) {
+    final t = context.ranah;
+    final gps = v.source == RanahMapLocationSource.gps;
+    final a = _mapAssessment;
+    final outside = a?.kind == EruptionAssessmentKind.noIntersection;
+    final status = _exposed == null
+        ? null
+        : _status(normalizeVolcanoName(_exposed!)) ?? a?.guide?.status;
+    final heading = TextStyle(
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
+      color: t.textPrimary,
+    );
+    final small = TextStyle(
+      fontSize: 13,
+      color: t.textSecondary,
+      height: 1.5,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    Widget badge(String label, Color color) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: tokens.surfaceRaised,
-        borderRadius: BorderRadius.circular(RanahRadii.md),
-        border: Border.all(color: tokens.line),
+        color: color.withValues(alpha: .09),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: color.withValues(alpha: .35)),
       ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+    final coords =
+        '${v.position.latitude.toStringAsFixed(4)}, ${v.position.longitude.toStringAsFixed(4)}';
+    final meta = _sim
+        ? 'Titik simulasi zona KRB Marapi'
+        : !gps
+        ? 'Titik pilihan manual'
+        : v.accuracyMeters == null
+        ? 'Akurasi tidak tersedia'
+        : 'Akurasi ±${v.accuracyMeters!.round()} meter';
+    final left = RanahGlassBentoCard(
+      key: const ValueKey('current-device-location'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Lokasi manual',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: tokens.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            point == null
-                ? 'Ketuk peta untuk memilih titik. Analisis hanya memakai titik ini, bukan lokasi perangkat.'
-                : 'Titik ${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)}',
-            style: TextStyle(fontSize: 12, color: tokens.textSecondary),
-          ),
-          if (assessment == null && !_simulationAnalyzing)
-            ManualCoordinateButton(
-              onSelected: (lat, lon) => setState(() {
-                _simulationPoint = BrowserLocation(
-                  latitude: lat,
-                  longitude: lon,
-                );
-                _simulationError = null;
-              }),
-            ),
-          if (point != null && assessment == null)
-            const Text(
-              'Dengan memilih Gunakan titik ini, koordinat dikirim ke layanan RANAH dan BIG untuk memeriksa peta.',
-            ),
-          if (point != null && assessment == null) ...[
-            const SizedBox(height: RanahSpacing.md),
-            FilledButton.icon(
-              key: const ValueKey('analyze-simulation-point'),
-              onPressed: _simulationAnalyzing
-                  ? null
-                  : () => _analyzeSimulationPoint(point),
-              icon: _simulationAnalyzing
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.analytics_outlined, size: 18),
-              label: Text(
-                _simulationAnalyzing ? 'Menganalisis…' : 'Gunakan titik ini',
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Text('Lokasi Anda', style: heading),
+              badge(
+                v.sourceLabel,
+                _sim
+                    ? t.eruptionText
+                    : gps
+                    ? t.accent
+                    : t.info,
               ),
-            ),
-          ],
-          if (_simulationError case final message?) ...[
-            const SizedBox(height: RanahSpacing.sm),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            v.displayAddress ??
+                (v.isResolvingAddress
+                    ? 'Mengambil perkiraan alamat...'
+                    : 'Alamat belum tersedia'),
+            style: heading.copyWith(fontSize: 16),
+          ),
+          Text('Koordinat: $coords · $meta', style: small),
+          if (!_sim && v.displayAddress != null)
             Text(
-              message,
-              style: TextStyle(fontSize: 12, color: tokens.warningText),
+              'Alamat perkiraan · © OpenStreetMap contributors',
+              style: small,
             ),
-          ],
-          if (assessment != null) ...[
-            const SizedBox(height: RanahSpacing.md),
-            SiagaMapCard(
-              volcanoName: _simulationGuide?.name ?? 'Lokasi manual',
-              guide: _simulationGuide,
-              assessment: assessment,
-              onOpenGuide: _openSimulationGuide,
+          if (!v.isResolvingAddress && v.displayAddress == null)
+            TextButton(
+              onPressed: () {
+                setState(() => _active = v.copyWith(isResolvingAddress: true));
+                _address(_fix!, _generation, null);
+              },
+              child: const Text('Coba Lagi'),
             ),
-            const SizedBox(height: RanahSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    key: const ValueKey('change-simulation-point'),
-                    onPressed: () => setState(() {
-                      _simulationPoint = null;
-                      _simulationAssessment = null;
-                      _simulationGuide = null;
-                      _simulationError = null;
-                    }),
-                    child: const Text('Ganti titik'),
-                  ),
-                ),
-                const SizedBox(width: RanahSpacing.sm),
-                Expanded(
-                  child: OutlinedButton(
-                    key: const ValueKey('end-simulation'),
-                    onPressed: _disableSimulationMode,
-                    child: const Text('Hapus titik'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLocationDetails(bool mobile, BrowserLocation location) {
-    final simulation = RanahSimulationScope.maybeOf(context);
-    final active = simulation?.isActive == true;
-    final nearest = SiagaLocation(
-      location.latitude,
-      location.longitude,
-      location.accuracyMeters,
-    ).nearest;
-    final area = active
-        ? const BrowserAdministrativeArea(
-            province: RanahSimulationController.province,
-            regency: 'Kabupaten Agam',
-            locality: 'Batu Palano',
-            source: 'Mode simulasi',
-          )
-        : widget.currentArea;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        mobile ? RanahSpacing.xs : 0,
-        RanahSpacing.md,
-        mobile ? RanahSpacing.xs : 0,
-        0,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _CurrentLocationCard(
-            location: location,
-            area: area,
-            loading: active ? false : _areaLoading,
-            error: active ? null : _areaError,
-            onRetryArea: _retryArea,
-            locationLoading: _locationLoading,
-            onRefreshLocation: _findLocation,
+          Divider(color: t.line, height: 24),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: const Text('Detail lokasi'),
+            expandedCrossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (v.detailAddress != null &&
+                  v.detailAddress != v.displayAddress)
+                Text(v.detailAddress!, style: small),
+              Text(
+                'Koordinat: ${v.position.latitude.toStringAsFixed(6)}, ${v.position.longitude.toStringAsFixed(6)}',
+                style: small,
+              ),
+            ],
           ),
-          const SizedBox(height: RanahSpacing.md),
-          SiagaMapCard(
-            volcanoName: active ? 'Marapi' : nearest.name,
-            guide: active ? null : _mapGuide,
-            assessment: active
-                ? simulation!.simulatedAssessment
-                : _mapAssessment,
-            loading: active ? false : _mapGuideLoading,
-            error: active ? null : _mapGuideError,
-            onOpenGuide: active || _mapAssessment != null
-                ? _openSiagaPreview
-                : null,
-          ),
-          const SizedBox(height: RanahSpacing.md),
-          _NearbyVolcanoList(
-            area: area,
-            areaLoading: active ? false : _areaLoading,
-            areaError: active ? null : _areaError,
-            location: location,
-            records: widget.gunung,
-            isLoading: widget.gunungLoading,
-            error: active ? null : widget.gunungError,
-            onRetry: widget.onRetryGunung,
-            onOpenReport: widget.onOpenReport,
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ignore: unused_element
-  Widget _legacyLocationDetails(bool mobile, BrowserLocation location) =>
-      Padding(
-        padding: EdgeInsets.fromLTRB(
-          mobile ? RanahSpacing.xs : 0,
-          RanahSpacing.md,
-          mobile ? RanahSpacing.xs : 0,
-          0,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _CurrentLocationCard(
-              location: location,
-              area: widget.currentArea,
-              loading: _areaLoading,
-              error: _areaError,
-              onRetryArea: _retryArea,
-              locationLoading: _locationLoading,
-              onRefreshLocation: _findLocation,
-            ),
-            const SizedBox(height: RanahSpacing.lg),
-            const _SectionHeading(
-              icon: Icons.alt_route_rounded,
-              title: 'Simulasi Rute',
-              subtitle: 'Bukan jalur evakuasi resmi',
-            ),
-            const SizedBox(height: RanahSpacing.sm),
-            _UnavailableCard(
-              icon: Icons.alt_route_rounded,
-              title: 'Referensi OSM ditampilkan pada peta.',
-              description: 'Fitur yang terlihat belum diverifikasi sebagai fasilitas evakuasi, tidak menyatakan titik aman untuk tsunami, dan tidak berarti sebagai tujuan terdekat.',
-              action: widget.onOpenEvacuation == null
-                  ? null
-                  : TextButton.icon(
-                      key: const ValueKey('open-osm-evacuation-references'),
-                      onPressed: widget.onOpenEvacuation,
-                      icon: const Icon(Icons.map_outlined),
-                      label: const Text('Detail sumber OSM'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: context.ranah.accent,
-                      ),
-                    ),
-            ),
-            const SizedBox(height: RanahSpacing.lg),
-            _SectionHeading(
-              icon: Icons.landscape_outlined,
-              title: 'Gunung Aktif Sekitar',
-              subtitle: widget.currentArea?.province == null
-                  ? 'Data ditampilkan setelah wilayah ditemukan'
-                  : 'Provinsi ${widget.currentArea!.province}',
-              trailing: TextButton(
-                onPressed: widget.onActivityTap,
-                child: const Text('Lihat daftar'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('refresh-device-location'),
+              onPressed: gps ? _findLocation : _pick,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(
+                gps
+                    ? 'Perbarui Lokasi'
+                    : _sim
+                    ? 'Pindah Titik di Peta'
+                    : 'Ganti Titik Manual',
               ),
             ),
-            const SizedBox(height: RanahSpacing.sm),
-            _NearbyVolcanoList(
-              area: widget.currentArea,
-              areaLoading: _areaLoading,
-              areaError: _areaError,
-              location: location,
-              records: widget.gunung,
-              isLoading: widget.gunungLoading,
-              error: widget.gunungError,
-              onRetry: widget.onRetryGunung,
-              onOpenReport: widget.onOpenReport,
-            ),
-            const SizedBox(height: RanahSpacing.lg),
-            const _SectionHeading(
-              icon: Icons.monitor_heart_outlined,
-              title: 'Potensi Bencana di Lokasi',
-              subtitle: 'Analisis data geospasial tersedia atas permintaan',
-            ),
-            const SizedBox(height: RanahSpacing.sm),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+        ],
+      ),
+    );
+    final right = RanahGlassBentoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.shield_outlined, color: t.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Status KRB & Siaga Erupsi', style: heading),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              badge(
+                a == null
+                    ? 'Memeriksa KRB…'
+                    : outside
+                    ? '✓ DI LUAR ZONA BAHAYA KRB'
+                    : a.zone == null
+                    ? 'KRB BELUM TERKONFIRMASI'
+                    : 'DI DALAM ZONA KRB · ${a.zone}',
+                outside
+                    ? t.accent
+                    : a?.zone != null
+                    ? t.eruptionText
+                    : t.warningText,
+              ),
+              if (status != null) badge('$_exposed · $status', t.textPrimary),
+            ],
+          ),
+          if (a != null) ...[
+            const SizedBox(height: 12),
+            Text(a.title, style: heading),
+            Text(a.reason, style: small),
+          ],
+          const SizedBox(height: 16),
+          Text(
+            'Saat diminta, titik dalam KRB dikirim ke layanan jalan OSM. RANAH menerima koordinat perkiraan untuk panduan.',
+            style: small,
+          ),
+          const SizedBox(height: 10),
+          ListenableBuilder(
+            listenable: _advisor,
+            builder: (context, _) => Wrap(
+              spacing: 12,
+              runSpacing: 8,
               children: [
-                Text(
-                  'Analisis empat kategori dijalankan otomatis setelah lokasi diperoleh. Ini adalah kajian data bahaya wilayah, bukan peringatan kejadian real-time atau pernyataan aman.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: context.ranah.textSecondary,
-                    height: 1.35,
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: primary,
+                    foregroundColor: ink,
+                  ),
+                  onPressed: _advisor.isBusy || _locationLoading
+                      ? null
+                      : _analyzeEvacuation,
+                  icon: _advisor.isBusy
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.route_outlined),
+                  label: Text(
+                    _advisor.isBusy
+                        ? 'Menganalisis…'
+                        : _advisor.hasResult
+                        ? 'Perbarui Analisis'
+                        : 'Tampilkan Jalur Evakuasi',
                   ),
                 ),
-                if (_analysisError != null) ...[
-                  const SizedBox(height: 8),
-                  _UnavailableCard(
-                    icon: Icons.cloud_off,
-                    title: 'Analisis belum dapat dimuat.',
-                    description: _analysisError!,
-                    action: TextButton.icon(
-                      key: const ValueKey('retry-hazard-analysis'),
-                      onPressed: _analysisLoading ? null : _retryHazards,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Coba lagi'),
-                    ),
-                  ),
-                ],
+                OutlinedButton.icon(
+                  onPressed: a == null ? null : _openSiagaPreview,
+                  icon: const Icon(Icons.shield_outlined),
+                  label: const Text('Lihat Panduan'),
+                ),
               ],
             ),
-            const SizedBox(height: RanahSpacing.sm),
-            LayoutBuilder(
-              builder: (context, box) {
-                final columns = mobile ? 1 : 2;
-                final gap = RanahSpacing.sm;
-                final cardWidth =
-                    (box.maxWidth - gap * (columns - 1)) / columns;
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: [
-                    for (final hazard in _hazardTypes)
-                      SizedBox(
-                        width: cardWidth,
-                        child: _analysisResult == null
-                            ? _UnavailableCard(
-                                icon: hazard.$1,
-                                title: _analysisLoading
-                                    ? 'Menganalisis ${hazard.$2}...'
-                                    : hazard.$2,
-                                description: _analysisLoading
-                                    ? 'Menunggu hasil untuk koordinat lokasi yang dipilih.'
-                                    : _analysisError != null
-                                    ? 'Layanan analisis tidak tersedia.'
-                                    : hazard.$2 == 'Letusan Gunung Api'
-                                    ? 'Informasi kawasan rawan gunung api belum dapat ditentukan untuk lokasi ini.'
-                                    : 'Belum dianalisis pada tahap ini.',
-                              )
-                            : switch (hazard.$2) {
-                                'Tsunami' => _RasterHazardCard(
-                                  icon: hazard.$1,
-                                  label: hazard.$2,
-                                  result: _analysisResult!.tsunami,
-                                  analyzedAt: _analysisResult!.analyzedAt,
-                                  locationUncertain:
-                                      location.accuracyMeters == null ||
-                                      location.accuracyMeters! > 1000,
-                                ),
-                                'Banjir' => _RasterHazardCard(
-                                  icon: hazard.$1,
-                                  label: hazard.$2,
-                                  result: _analysisResult!.flood,
-                                  analyzedAt: _analysisResult!.analyzedAt,
-                                  locationUncertain:
-                                      location.accuracyMeters == null ||
-                                      location.accuracyMeters! > 1000,
-                                ),
-                                'Gempa Bumi' => _RasterHazardCard(
-                                  icon: hazard.$1,
-                                  label: hazard.$2,
-                                  result: _analysisResult!.earthquake,
-                                  analyzedAt: _analysisResult!.analyzedAt,
-                                  locationUncertain:
-                                      location.accuracyMeters == null ||
-                                      location.accuracyMeters! > 1000,
-                                ),
-                                'Letusan Gunung Api' => _VolcanoHazardCard(
-                                  result: _analysisResult!,
-                                  locationUncertain:
-                                      location.accuracyMeters == null ||
-                                      location.accuracyMeters! > 1000,
-                                ),
-                                _ => const SizedBox.shrink(),
-                              },
-                      ),
-                  ],
-                );
-              },
-            ),
-          ],
+          ),
+        ],
+      ),
+    );
+    final province =
+        v.province ??
+        (v.isResolvingAddress ? null : _estimatedProvince(v.position));
+    final items = province == null
+        ? <NearbyVolcano>[]
+        : volcanoesForProvince(
+            records: _records,
+            province: province,
+            origin: _fix!,
+          );
+    final n = width < 680
+        ? 1
+        : width >= 1024 && scale < 1.25
+        ? 3
+        : 2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 20),
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 4, child: left),
+              const SizedBox(width: 16),
+              Expanded(flex: 6, child: right),
+            ],
+          )
+        else ...[
+          left,
+          const SizedBox(height: 14),
+          right,
+        ],
+        ListenableBuilder(
+          listenable: _advisor,
+          builder: (context, _) => AnimatedSize(
+            duration: duration,
+            alignment: Alignment.topCenter,
+            child: !_advisor.hasResult
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: EvacuationPanel(
+                      advisor: _advisor,
+                      onAnalyze: _analyzeEvacuation,
+                      desktop: wide,
+                      resultsOnly: true,
+                    ),
+                  ),
+          ),
         ),
-      );
+        const SizedBox(height: 24),
+        if (province == null && !v.isResolvingAddress)
+          Text('Provinsi belum diidentifikasi.', style: small),
+        if (province != null) ...[
+          Text(
+            'Gunung Terdekat · $province${v.province == null ? ' (perkiraan)' : ''}${_sim ? ' (Simulasi)' : ''}',
+            style: heading,
+          ),
+          const SizedBox(height: 12),
+          if (widget.gunungLoading)
+            const LinearProgressIndicator()
+          else if (widget.gunungError != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: widget.onRetryGunung,
+                child: const Text('Perbarui data gunung'),
+              ),
+            )
+          else if (items.isEmpty)
+            Text('Belum ada data gunung untuk $province.', style: small),
+          LayoutBuilder(
+            builder: (context, c) => Wrap(
+              spacing: 14,
+              runSpacing: 14,
+              children: [
+                for (final item in items)
+                  SizedBox(
+                    width: (c.maxWidth - 14 * (n - 1)) / n,
+                    child: Builder(
+                      builder: (context) {
+                        final r = item.record;
+                        final level = _status(normalizeVolcanoName(r.nama));
+                        return RanahGlassBentoCard(
+                          key: ValueKey('map-volcano-${r.id}'),
+                          onTap: () => widget.onOpenReport(r),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  CircleAvatar(
+                                    backgroundColor: t.accentSoft,
+                                    child: Icon(
+                                      Icons.landscape_outlined,
+                                      color: t.accent,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(r.nama, style: heading),
+                                        Text(
+                                          [
+                                            r.kabupaten,
+                                            r.provinsi,
+                                          ].whereType<String>().join(', '),
+                                          style: small,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.north_east,
+                                    size: 18,
+                                    color: t.textSecondary,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                item.distanceKm == null
+                                    ? 'Jarak tidak ditampilkan: koordinat belum terverifikasi.'
+                                    : 'Jarak garis lurus: ${item.distanceKm!.toStringAsFixed(1)} km',
+                                style: small,
+                              ),
+                              const SizedBox(height: 8),
+                              badge(
+                                level ?? 'Status belum tersedia',
+                                switch (eruptionActivityLevel(level)) {
+                                  4 => t.eruptionText,
+                                  3 || 2 => t.warningText,
+                                  1 => t.accent,
+                                  _ => t.textSecondary,
+                                },
+                              ),
+                              if (r.waktuPengambilan != null)
+                                Text(
+                                  'Data diambil: ${_formatDate(r.waktuPengambilan!)}',
+                                  style: small,
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
-
-const _hazardTypes = <(IconData, String)>[
-  (Icons.waves_rounded, 'Tsunami'),
-  (Icons.water_rounded, 'Banjir'),
-  (Icons.vibration_rounded, 'Gempa Bumi'),
-  (Icons.landscape_rounded, 'Letusan Gunung Api'),
-];
 
 class _InteractiveMap extends StatelessWidget {
   const _InteractiveMap({
+    required this.advisor,
+    required this.krbKey,
     required this.location,
     required this.tilesEnabled,
     required this.statuses,
@@ -1509,6 +1190,8 @@ class _InteractiveMap extends StatelessWidget {
     super.key,
   });
 
+  final RanahEvacuationAdvisorService advisor;
+  final String? krbKey;
   final BrowserLocation? location;
   final bool tilesEnabled;
   final Map<String, String?> statuses;
@@ -1610,7 +1293,7 @@ class _InteractiveMap extends StatelessWidget {
                       );
                   return MarkerLayer(
                     markers: [
-                      // Markers show reported activity level; no KRB overlay.
+                      // Marker colors show activity level, independent of KRB zones.
                       for (final volcano in volcanoReferences.values)
                         Marker(
                           point: LatLng(volcano.latitude, volcano.longitude),
@@ -1629,7 +1312,9 @@ class _InteractiveMap extends StatelessWidget {
                               image: true,
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
-                                onTap: () => onVolcanoTap(volcano),
+                                onTap: onTap != null
+                                    ? null
+                                    : () => onVolcanoTap(volcano),
                                 child: Icon(
                                   Icons.terrain,
                                   color: eruptionActivityColor(
@@ -1735,7 +1420,13 @@ class _InteractiveMap extends StatelessWidget {
                   );
                 },
               ),
-              if (active) SimulationRoadLayer(controller: session!),
+              EvacuationRoadLayer(
+                advisor: advisor,
+                krbKey: krbKey,
+                simulatedPosition: active
+                    ? session!.simulatedUserPosition
+                    : null,
+              ),
               if (tilesEnabled)
                 const RichAttributionWidget(
                   attributions: [
@@ -1767,287 +1458,6 @@ class _InteractiveMap extends StatelessWidget {
       ),
     );
   }
-}
-
-class _OsmFeatureQuickDetail extends StatelessWidget {
-  const _OsmFeatureQuickDetail({required this.feature, this.onShowRoute});
-
-  final OsmAssemblyPoint feature;
-  final VoidCallback? onShowRoute;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.ranah;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              feature.name ?? 'Objek OpenStreetMap',
-              style: TextStyle(
-                color: tokens.textPrimary,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 7),
-            Text(
-              'Geometri: ${feature.geometryType}',
-              style: TextStyle(color: tokens.textSecondary),
-            ),
-            Text(
-              'Sumber: OpenStreetMap · ${feature.id}',
-              style: TextStyle(color: tokens.textSecondary),
-            ),
-            Text(feature.status, style: TextStyle(color: tokens.warningText)),
-            const SizedBox(height: 6),
-            Text(
-              'Data ini belum diverifikasi sebagai fasilitas evakuasi dan tidak menetapkan keamanan tsunami.',
-              style: TextStyle(color: tokens.textPrimary),
-            ),
-            if (feature.geometryType == 'Polygon')
-              Text(
-                'Area ditampilkan apa adanya; penanda pilihannya bukan akses masuk.',
-                style: TextStyle(color: tokens.textSecondary),
-              ),
-            if (feature.geometryType == 'Polygon')
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'Rute tidak tersedia: dataset belum menyediakan titik akses yang valid untuk area ini.',
-                  style: TextStyle(color: tokens.warningText),
-                ),
-              ),
-            if (onShowRoute != null) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  key: ValueKey('show-route-${feature.id}'),
-                  onPressed: onShowRoute,
-                  icon: const Icon(Icons.alt_route_rounded),
-                  label: const Text('Tampilkan Jalur'),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ignore: unused_element
-class _RouteSimulationPanel extends StatelessWidget {
-  const _RouteSimulationPanel({
-    required this.selectedFeature,
-    required this.features,
-    required this.loading,
-    required this.error,
-    required this.route,
-    required this.onSelectFeature,
-    required this.onShowRoute,
-    required this.onClose,
-  });
-
-  final OsmAssemblyPoint? selectedFeature;
-  final List<OsmAssemblyPoint> features;
-  final bool loading;
-  final String? error;
-  final RouteSimulationResult? route;
-  final ValueChanged<OsmAssemblyPoint> onSelectFeature;
-  final VoidCallback? onShowRoute;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.ranah;
-    final selected = selectedFeature;
-    return Container(
-      key: const ValueKey('route-simulation-panel'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(RanahRadii.md),
-        border: Border.all(color: tokens.line),
-        boxShadow: tokens.elevation,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.alt_route_rounded, color: tokens.accent),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Simulasi rute pejalan kaki',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: tokens.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          Text(
-            'Jika Anda menyetujui lokasi dan simulasi jalur, satu titik Point OSM terdekat dalam cakupan Padang dapat diminta otomatis melalui Laravel. Anda juga dapat memilih Point lain. Polygon tidak digunakan sebagai pintu masuk.',
-            style: TextStyle(color: tokens.textSecondary, fontSize: 12),
-          ),
-          if (features.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 7,
-              runSpacing: 4,
-              children: [
-                for (final feature in features)
-                  OutlinedButton.icon(
-                    key: ValueKey('select-route-destination-${feature.id}'),
-                    onPressed: loading ? null : () => onSelectFeature(feature),
-                    icon: Icon(
-                      feature.geometryType == 'Point'
-                          ? Icons.location_on_outlined
-                          : Icons.crop_square_rounded,
-                      size: 17,
-                    ),
-                    label: Text(
-                      feature.geometryType == 'Point'
-                          ? 'Pilih tujuan: ${feature.name ?? feature.id}'
-                          : 'Pilih area: ${feature.name ?? feature.id}',
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: RanahColors.line),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-          if (selected != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Tujuan: ${selected.name ?? 'Objek OSM tanpa nama'}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            Text(
-              selected.status,
-              style: const TextStyle(color: Color(0xFFFFD37A), fontSize: 12),
-            ),
-            if (selected.geometryType == 'Polygon')
-              Padding(
-                padding: const EdgeInsets.only(top: 5),
-                child: Text(
-                  'Tidak ada garis rute: area Polygon tidak digunakan sebagai pintu masuk.',
-                  style: TextStyle(color: tokens.warningText, fontSize: 12),
-                ),
-              ),
-          ],
-          if (loading) ...[
-            const SizedBox(height: 8),
-            const LinearProgressIndicator(),
-            const SizedBox(height: 5),
-            Text(
-              'Mencari rute jalan kaki…',
-              style: TextStyle(color: tokens.textSecondary, fontSize: 12),
-            ),
-          ],
-          if (error != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              error!,
-              key: const ValueKey('route-error'),
-              style: TextStyle(color: tokens.warningText, fontSize: 12),
-            ),
-          ],
-          if (route case final currentRoute?) ...[
-            const SizedBox(height: 8),
-            if (currentRoute.durationSeconds != null)
-              Text(
-                'Perkiraan durasi berjalan kaki: ${_formatRouteDuration(currentRoute.durationSeconds!)}',
-                key: const ValueKey('route-estimated-duration'),
-                style: TextStyle(
-                  color: tokens.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            Text(
-              'Jarak jaringan jalan: ${currentRoute.distanceKm.toStringAsFixed(2)} km',
-              key: const ValueKey('route-distance'),
-              style: TextStyle(
-                color: tokens.textPrimary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            Text(
-              currentRoute.warning,
-              key: const ValueKey('route-warning'),
-              style: TextStyle(
-                color: tokens.warningText,
-                fontSize: 12,
-                height: 1.35,
-              ),
-            ),
-            Text(
-              '${currentRoute.method} · ${currentRoute.attribution}',
-              style: TextStyle(color: tokens.textMuted, fontSize: 11),
-            ),
-          ],
-          if (selected != null && selected.geometryType == 'Point') ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                FilledButton.icon(
-                  key: const ValueKey('calculate-selected-route'),
-                  onPressed: loading ? null : onShowRoute,
-                  icon: const Icon(Icons.alt_route_rounded),
-                  label: Text(
-                    loading ? 'Menghitung...' : 'Tampilkan simulasi rute',
-                  ),
-                ),
-                if (route != null || error != null)
-                  TextButton.icon(
-                    key: const ValueKey('close-simulated-route'),
-                    onPressed: loading ? null : onClose,
-                    icon: const Icon(Icons.close),
-                    label: const Text('Tutup rute'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: tokens.textPrimary,
-                    ),
-                  ),
-              ],
-            ),
-          ],
-          if (selected == null)
-            Padding(
-              padding: const EdgeInsets.only(top: 7),
-              child: Text(
-                'Belum ada tujuan dipilih. Rute tidak diminta otomatis.',
-                style: TextStyle(color: tokens.textSecondary, fontSize: 12),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-String _formatRouteDuration(double seconds) {
-  final minutes = (seconds / 60).ceil();
-  if (minutes < 60) return '$minutes menit';
-  final hours = minutes ~/ 60;
-  final remainingMinutes = minutes % 60;
-  return remainingMinutes == 0
-      ? '$hours jam'
-      : '$hours jam $remainingMinutes menit';
 }
 
 class _MapTitleBanner extends StatelessWidget {
@@ -2086,1067 +1496,10 @@ class _MapTitleBanner extends StatelessWidget {
   }
 }
 
-class _MapAction extends StatelessWidget {
-  const _MapAction({
-    required this.width,
-    required this.icon,
-    required this.label,
-    required this.description,
-    required this.onTap,
-    this.loading = false,
-    this.buttonKey,
-  });
-
-  final double width;
-  final IconData icon;
-  final String label;
-  final String description;
-  final VoidCallback? onTap;
-  final bool loading;
-  final Key? buttonKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.ranah;
-    final isPrimary = buttonKey != null;
-    return SizedBox(
-      width: width,
-      child: Column(
-        children: [
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              key: buttonKey,
-              onPressed: onTap,
-              icon: loading
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: isPrimary ? tokens.onAccent : tokens.textPrimary,
-                      ),
-                    )
-                  : Icon(icon, size: 17),
-              label: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: isPrimary ? tokens.accent : tokens.surface,
-                minimumSize: const Size(48, 52),
-                side: isPrimary
-                    ? BorderSide.none
-                    : BorderSide(color: tokens.line),
-                foregroundColor: isPrimary
-                    ? tokens.onAccent
-                    : tokens.textPrimary,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(RanahRadii.md),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            description,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: tokens.textSecondary, fontSize: 12),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CurrentLocationCard extends StatelessWidget {
-  const _CurrentLocationCard({
-    required this.location,
-    required this.area,
-    required this.loading,
-    required this.error,
-    required this.onRetryArea,
-    required this.locationLoading,
-    required this.onRefreshLocation,
-  });
-
-  final BrowserLocation location;
-  final BrowserAdministrativeArea? area;
-  final bool loading;
-  final String? error;
-  final VoidCallback onRetryArea;
-  final bool locationLoading;
-  final VoidCallback onRefreshLocation;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.ranah;
-    final simulation = RanahSimulationScope.maybeOf(context);
-    final active = simulation?.isActive == true;
-    final accuracy = location.accuracyMeters;
-    final lowAccuracy = accuracy != null && accuracy > 1000;
-    final street = _usableAddress(area?.street);
-    final locality = _usableAddress(area?.locality);
-    final regency = _usableAddress(area?.regency);
-    final province = _usableAddress(area?.province);
-    final primaryCandidates = [
-      street,
-      locality,
-      regency,
-      province,
-    ].whereType<String>().toList(growable: false);
-    final primary = active
-        ? simulation!.simulatedAddress
-        : primaryCandidates.isEmpty
-        ? null
-        : primaryCandidates.first;
-    final candidates = <(String, String?)>[
-      ('Wilayah setempat', locality),
-      ('Kecamatan', _usableAddress(area?.district)),
-      ('Kota/Kabupaten', regency),
-      ('Provinsi', province),
-    ];
-    final seen = <String>{if (primary != null) primary.toLowerCase()};
-    final addressDetails = <(String, String)>[];
-    for (final candidate in candidates) {
-      final value = candidate.$2;
-      if (value != null && seen.add(value.toLowerCase())) {
-        addressDetails.add((candidate.$1, value));
-      }
-    }
-    return Container(
-      key: const ValueKey('current-device-location'),
-      padding: const EdgeInsets.all(RanahSpacing.lg),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(RanahRadii.md),
-        border: Border.all(color: tokens.line),
-        boxShadow: tokens.elevation,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.location_pin, color: tokens.eruption, size: 25),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Lokasi Anda',
-                            style: TextStyle(
-                              fontSize: 18,
-                              height: 1.25,
-                              fontWeight: FontWeight.w600,
-                              color: tokens.textPrimary,
-                            ),
-                          ),
-                        ),
-                        if (active)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: tokens.eruptionBg,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: tokens.eruptionBorder),
-                            ),
-                            child: Text(
-                              'SIMULASI',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: tokens.eruptionText,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    Text(
-                      primary ??
-                          (loading
-                              ? 'Mengambil perkiraan alamat...'
-                              : 'Alamat belum dapat ditampilkan.'),
-                      key: const ValueKey('device-location-street'),
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.4,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.textPrimary,
-                      ),
-                    ),
-                    if (loading && primary != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          'Memperbarui alamat...',
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.4,
-                            color: tokens.textSecondary,
-                          ),
-                        ),
-                      ),
-                    if (error != null)
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              error!,
-                              style: TextStyle(
-                                fontSize: 13,
-                                height: 1.4,
-                                color: tokens.warningText,
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: loading ? null : onRetryArea,
-                            style: TextButton.styleFrom(
-                              foregroundColor: tokens.accent,
-                            ),
-                            child: const Text('Coba Lagi'),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          Divider(color: tokens.line, height: 14),
-          Text(
-            active
-                ? '${RanahSimulationController.locationLabel} · '
-                      '${location.latitude.toStringAsFixed(5)}, '
-                      '${location.longitude.toStringAsFixed(5)}'
-                : accuracy == null
-                ? 'Akurasi perangkat: tidak tersedia'
-                : 'Akurasi perangkat: sekitar ±${accuracy.round()} meter${lowAccuracy ? ' · akurasi rendah' : ''}',
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.45,
-              color: active
-                  ? tokens.eruptionText
-                  : lowAccuracy
-                  ? tokens.warningText
-                  : tokens.textSecondary,
-            ),
-          ),
-          Material(
-            color: Colors.transparent,
-            child: ExpansionTile(
-              title: Text(
-                'Detail lokasi',
-                style: TextStyle(color: tokens.textPrimary),
-              ),
-              iconColor: tokens.accent,
-              collapsedIconColor: tokens.textSecondary,
-              expandedCrossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final detail in addressDetails)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      '${detail.$1}: ${detail.$2}',
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.4,
-                        color: tokens.textPrimary,
-                      ),
-                    ),
-                  ),
-                Text(
-                  'Koordinat: ${location.latitude.toStringAsFixed(6)}, ${location.longitude.toStringAsFixed(6)}',
-                  key: const ValueKey('device-location-coordinates'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: tokens.textSecondary,
-                  ),
-                ),
-                Text(
-                  'Lokasi diukur: ${location.measuredAt == null ? 'waktu tidak tersedia' : _formatDate(location.measuredAt!)}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.4,
-                    color: tokens.textMuted,
-                  ),
-                ),
-                if (area?.source != null && area!.source!.trim().isNotEmpty)
-                  Text(
-                    'Sumber alamat: ${area!.source}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: tokens.textMuted,
-                    ),
-                  ),
-                if (area?.retrievedAt != null)
-                  Text(
-                    'Alamat diperbarui: ${_formatDate(area!.retrievedAt!)}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: tokens.textMuted,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: const ValueKey('refresh-device-location'),
-              onPressed: locationLoading ? null : onRefreshLocation,
-              icon: locationLoading
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh),
-              label: Text(
-                locationLoading ? 'Memperbarui lokasi...' : 'Perbarui Lokasi',
-              ),
-              style: TextButton.styleFrom(foregroundColor: tokens.accent),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              'Alamat perkiraan · © OpenStreetMap contributors · ODbL',
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: tokens.textMuted,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-String? _usableAddress(String? value) {
-  final trimmed = value?.trim();
-  return trimmed == null || trimmed.isEmpty ? null : trimmed;
-}
-
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.trailing,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-      final compact = constraints.maxWidth < 460 || largeText;
-      final titleContent = Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: context.ranah.accentSoft,
-              borderRadius: BorderRadius.circular(RanahRadii.sm),
-              border: Border.all(
-                color: context.ranah.accent.withValues(alpha: .4),
-              ),
-            ),
-            child: Icon(icon, color: context.ranah.accent, size: 19),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 18,
-                    height: 1.25,
-                    fontWeight: FontWeight.w600,
-                    color: context.ranah.textPrimary,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.35,
-                    color: context.ranah.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      );
-      if (trailing == null) return titleContent;
-      if (compact) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            titleContent,
-            Align(alignment: Alignment.centerRight, child: trailing),
-          ],
-        );
-      }
-      return Row(
-        children: [
-          Expanded(child: titleContent),
-          trailing!,
-        ],
-      );
-    },
-  );
-}
-
-class _NearbyVolcanoList extends StatelessWidget {
-  const _NearbyVolcanoList({
-    required this.area,
-    required this.areaLoading,
-    required this.areaError,
-    required this.location,
-    required this.records,
-    required this.isLoading,
-    required this.error,
-    required this.onRetry,
-    required this.onOpenReport,
-  });
-
-  final BrowserAdministrativeArea? area;
-  final bool areaLoading;
-  final String? areaError;
-  final BrowserLocation location;
-  final List<GunungRecord> records;
-  final bool isLoading;
-  final String? error;
-  final VoidCallback onRetry;
-  final ValueChanged<GunungRecord> onOpenReport;
-
-  @override
-  Widget build(BuildContext context) {
-    final simulation = RanahSimulationScope.maybeOf(context);
-    final active = simulation?.isActive == true;
-    final province = active
-        ? RanahSimulationController.province
-        : area?.province;
-    if (areaLoading && province == null) {
-      return const _UnavailableCard(
-        icon: Icons.hourglass_top,
-        title: 'Mengidentifikasi provinsi...',
-        description: 'Daftar gunung akan difilter setelah wilayah tersedia.',
-      );
-    }
-    if (province == null || province.isEmpty) {
-      return _UnavailableCard(
-        icon: Icons.landscape_outlined,
-        title: 'Provinsi belum diidentifikasi.',
-        description: areaError ?? 'Daftar gunung tidak ditampilkan sampai provinsi tersedia dari perkiraan alamat.',
-      );
-    }
-    if (isLoading && records.isEmpty) {
-      return const LoadingSkeleton();
-    }
-    if (error != null && records.isEmpty) {
-      return _UnavailableCard(
-        icon: Icons.cloud_off,
-        title: 'Daftar gunung belum dapat dimuat.',
-        description: error!,
-        action: TextButton.icon(
-          onPressed: onRetry,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Coba lagi'),
-        ),
-      );
-    }
-    final items = volcanoesForProvince(
-      records: records,
-      province: province,
-      origin: location,
-    );
-    if (items.isEmpty) {
-      return _UnavailableCard(
-        icon: Icons.search_off,
-        title: 'Belum ada data gunung untuk $province.',
-        description: 'Data ini mengikuti kecocokan nama wilayah yang tersedia; bukan pernyataan bahwa wilayah bebas bahaya.',
-        action: error == null
-            ? null
-            : TextButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Coba lagi'),
-              ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (active)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              'Provinsi: $province (Simulasi)',
-              style: TextStyle(fontSize: 13, color: context.ranah.eruptionText),
-            ),
-          ),
-        for (final item in items)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _NearbyVolcanoCard(
-              item: item,
-              onTap: () => onOpenReport(item.record),
-            ),
-          ),
-        if (error != null)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Perbarui data gunung'),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _NearbyVolcanoCard extends StatelessWidget {
-  const _NearbyVolcanoCard({required this.item, required this.onTap});
-  final NearbyVolcano item;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final record = item.record;
-    final region = [
-      record.kabupaten,
-      record.provinsi,
-    ].where((value) => value != null && value.trim().isNotEmpty).join(', ');
-    return Container(
-      decoration: BoxDecoration(
-        color: context.ranah.surface,
-        borderRadius: BorderRadius.circular(RanahRadii.md),
-        border: Border.all(color: context.ranah.line),
-        boxShadow: context.ranah.elevation,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(RanahRadii.md),
-        child: ListTile(
-          key: ValueKey('map-volcano-${record.id}'),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 5,
-          ),
-          leading: CircleAvatar(
-            backgroundColor: context.ranah.accentSoft,
-            child: Icon(Icons.landscape_outlined, color: context.ranah.accent),
-          ),
-          title: Text(
-            record.nama,
-            style: TextStyle(
-              fontSize: 18,
-              height: 1.25,
-              color: context.ranah.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (region.isNotEmpty)
-                Text(
-                  region,
-                  style: TextStyle(
-                    color: context.ranah.textSecondary,
-                    fontSize: 14,
-                    height: 1.4,
-                  ),
-                ),
-              if (item.distanceKm case final distance?)
-                Text(
-                  'Jarak garis lurus: ${distance.toStringAsFixed(1)} km',
-                  style: TextStyle(
-                    color: context.ranah.textPrimary,
-                    fontSize: 14,
-                    height: 1.4,
-                  ),
-                )
-              else
-                Text(
-                  'Jarak tidak ditampilkan: koordinat belum terverifikasi.',
-                  style: TextStyle(
-                    color: context.ranah.textPrimary,
-                    fontSize: 14,
-                    height: 1.4,
-                  ),
-                ),
-              if (record.statusAktivitas?.trim().isNotEmpty == true)
-                Text(
-                  'Status tercatat: ${record.statusAktivitas}',
-                  style: TextStyle(
-                    color: context.ranah.textPrimary,
-                    fontSize: 14,
-                    height: 1.4,
-                  ),
-                ),
-              if (record.waktuPengambilan != null)
-                Text(
-                  'Data diambil: ${_formatDate(record.waktuPengambilan!)}',
-                  style: TextStyle(
-                    color: context.ranah.textMuted,
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-                ),
-            ],
-          ),
-          trailing: Icon(Icons.open_in_new, color: context.ranah.textSecondary),
-          onTap: onTap,
-        ),
-      ),
-    );
-  }
-}
-
 String _formatDate(DateTime value) {
   final local = value.toLocal();
   return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 }
-
-// ignore: unused_element
-class _OsmMapStatus extends StatelessWidget {
-  const _OsmMapStatus({
-    required this.loading,
-    required this.error,
-    required this.featureCount,
-    required this.onRetry,
-  });
-
-  final bool loading;
-  final String? error;
-  final int featureCount;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    if (loading) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Row(
-          children: [
-            const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Memuat referensi OpenStreetMap...',
-                softWrap: true,
-                style: TextStyle(
-                  color: context.ranah.textSecondary,
-                  fontSize: 11,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    if (error != null) {
-      return _UnavailableCard(
-        icon: Icons.cloud_off,
-        title: 'Referensi OSM tidak tersedia.',
-        description: error!,
-        action: TextButton.icon(
-          key: const ValueKey('retry-map-osm'),
-          onPressed: onRetry,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Coba lagi'),
-          style: TextButton.styleFrom(foregroundColor: context.ranah.accent),
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 5),
-      child: Text(
-        featureCount == 0
-            ? 'Belum ada fitur peta pendukung untuk ditampilkan.'
-            : '$featureCount titik referensi peta ditampilkan; bukan daftar fasilitas evakuasi terverifikasi.',
-        style: TextStyle(fontSize: 11, color: context.ranah.textSecondary),
-      ),
-    );
-  }
-}
-
-class _UnavailableCard extends StatelessWidget {
-  const _UnavailableCard({
-    required this.icon,
-    required this.title,
-    required this.description,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.ranah;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 72),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(RanahRadii.md),
-        border: Border.all(color: tokens.line),
-        boxShadow: tokens.elevation,
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: tokens.accent, size: 22),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.textPrimary,
-                  ),
-                ),
-                Text(
-                  description,
-                  style: TextStyle(fontSize: 12, color: tokens.textSecondary),
-                ),
-                ?action,
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-enum _HazardFinding { indicated, notIndicated, uncertain, unavailable }
-
-extension on _HazardFinding {
-  IconData get icon => switch (this) {
-    _HazardFinding.indicated => Icons.warning_rounded,
-    _HazardFinding.notIndicated => Icons.check_circle_rounded,
-    _HazardFinding.uncertain => Icons.help_outline_rounded,
-    _HazardFinding.unavailable => Icons.cloud_off_rounded,
-  };
-
-  String get label => switch (this) {
-    _HazardFinding.indicated => 'Terindikasi pada data yang diperiksa',
-    _HazardFinding.notIndicated => 'Tidak terindikasi pada data yang diperiksa',
-    _HazardFinding.uncertain => 'Belum dapat dipastikan',
-    _HazardFinding.unavailable => 'Data sementara tidak dapat dimuat',
-  };
-}
-
-class _HazardResultCard extends StatelessWidget {
-  const _HazardResultCard({
-    required this.icon,
-    required this.title,
-    required this.summary,
-    required this.finding,
-    required this.details,
-    required this.detailsKey,
-  });
-
-  final IconData icon;
-  final String title;
-  final String summary;
-  final _HazardFinding finding;
-  final List<String> details;
-  final Key detailsKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.ranah;
-    final findingColor = switch (finding) {
-      _HazardFinding.indicated => tokens.eruptionText,
-      _HazardFinding.notIndicated => tokens.safeText,
-      _HazardFinding.uncertain => tokens.warningText,
-      _HazardFinding.unavailable => tokens.textMuted,
-    };
-    return Container(
-      constraints: const BoxConstraints(minHeight: 72),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(RanahRadii.md),
-        border: Border.all(color: tokens.line),
-        boxShadow: tokens.elevation,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(icon, color: tokens.accent, size: 22),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(finding.icon, color: findingColor, size: 16),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: Text(
-                        finding.label,
-                        style: TextStyle(
-                          color: findingColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    summary,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: tokens.textSecondary,
-                      height: 1.35,
-                    ),
-                  ),
-                ),
-                if (details.isNotEmpty)
-                  Material(
-                    color: Colors.transparent,
-                    child: ExpansionTile(
-                      key: detailsKey,
-                      tilePadding: EdgeInsets.zero,
-                      childrenPadding: const EdgeInsets.only(bottom: 8),
-                      minTileHeight: 40,
-                      title: Text(
-                        'Detail Sumber',
-                        style: TextStyle(
-                          color: tokens.textPrimary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      collapsedTextColor: tokens.textPrimary,
-                      textColor: tokens.textPrimary,
-                      iconColor: tokens.accent,
-                      collapsedIconColor: tokens.textSecondary,
-                      children: [
-                        for (final detail in details)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 5),
-                              child: SelectableText(
-                                detail,
-                                style: TextStyle(
-                                  color: tokens.textSecondary,
-                                  fontSize: 11,
-                                  height: 1.3,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _VolcanoHazardCard extends StatelessWidget {
-  const _VolcanoHazardCard({
-    required this.result,
-    required this.locationUncertain,
-  });
-
-  final HazardAnalysisResult result;
-  final bool locationUncertain;
-
-  @override
-  Widget build(BuildContext context) {
-    final volcano = result.volcano;
-    final finding = volcano.status == 'layanan_gagal'
-        ? _HazardFinding.unavailable
-        : locationUncertain
-        ? _HazardFinding.uncertain
-        : volcano.status == 'hasil_tersedia'
-        ? _HazardFinding.indicated
-        : _HazardFinding.uncertain;
-    final summary = switch (volcano.status) {
-      'hasil_tersedia' when locationUncertain => 'Koordinat nominal beririsan dengan poligon KRB BIG, tetapi akurasi lokasi rendah atau tidak tersedia.',
-      'hasil_tersedia' => 'Titik yang diperiksa beririsan dengan poligon KRB BIG. Ini kajian spasial, bukan peringatan aktif.',
-      'di_luar_cakupan_layer' => 'Lokasi di luar cakupan layer yang diperiksa. Ini bukan bukti bahwa lokasi aman.',
-      'layanan_gagal' => 'Data KRB sementara tidak dapat dimuat.',
-      'no_data' => 'Data KRB untuk lokasi ini belum ditemukan. Ini bukan bukti bahwa lokasi aman.',
-      _ => 'Informasi kawasan rawan gunung api belum dapat ditentukan.',
-    };
-    final lines = <String>[volcano.explanation];
-    for (final feature in volcano.features) {
-      lines.add(
-        '${feature.volcanoName} · ${feature.zone} · Tahun peta ${feature.mapYear ?? 'tidak tersedia'} · ID fitur ${feature.sourceFeatureId}',
-      );
-    }
-    if (volcano.source.isNotEmpty) lines.add('Sumber: ${volcano.source}');
-    if (volcano.sourceUrl.isNotEmpty) lines.add(volcano.sourceUrl);
-    if (volcano.method.isNotEmpty) lines.add('Metode: ${volcano.method}');
-    if (result.analyzedAt != null) {
-      lines.add('Waktu analisis: ${_formatDate(result.analyzedAt!)}');
-    }
-    if (volcano.limitations.isNotEmpty) {
-      lines.add('Batasan: ${volcano.limitations}');
-    }
-    return _HazardResultCard(
-      icon: Icons.landscape_rounded,
-      title: 'Kawasan Rawan Gunung Api',
-      summary: summary,
-      finding: finding,
-      details: lines,
-      detailsKey: const ValueKey('hazard-details-krb'),
-    );
-  }
-}
-
-class _RasterHazardCard extends StatelessWidget {
-  const _RasterHazardCard({
-    required this.icon,
-    required this.label,
-    required this.result,
-    required this.analyzedAt,
-    required this.locationUncertain,
-  });
-
-  final IconData icon;
-  final String label;
-  final RasterHazardResult result;
-  final DateTime? analyzedAt;
-  final bool locationUncertain;
-
-  @override
-  Widget build(BuildContext context) {
-    final summary = switch (result.status) {
-      'klasifikasi_belum_diverifikasi' => 'Nilai data tersedia, tetapi klasifikasi bahaya tidak tersedia dan tidak disimpulkan.',
-      'no_data' =>
-        'Data untuk lokasi ini belum tersedia. Ini tidak berarti lokasi aman.',
-      'titik_di_luar_cakupan' => 'Lokasi berada di luar cakupan data. Ini bukan penilaian bahwa lokasi aman.',
-      'layanan_bermasalah' => 'Layanan data sementara tidak dapat dimuat.',
-      'belum_dianalisis' => 'Data belum dianalisis.',
-      _ => 'Tingkat bahaya untuk lokasi ini belum dapat ditentukan.',
-    };
-    final finding = result.status == 'layanan_bermasalah'
-        ? _HazardFinding.unavailable
-        : _HazardFinding.uncertain;
-    final details = <String>[result.explanation];
-    if (result.classification != null) {
-      details.add('Klasifikasi: ${result.classification}');
-    }
-    if (result.pixelValue != null) {
-      details.add('Nilai piksel raster (mentah): ${result.pixelValue}');
-    }
-    if (result.dataset != null) details.add('Dataset: ${result.dataset}');
-    if (result.valueType != null) {
-      details.add('Jenis nilai: ${result.valueType}');
-    }
-    if (result.dataType != null) {
-      details.add('Tipe raster: ${result.dataType}');
-    }
-    if (result.methodologyUrl != null) {
-      details.add('Metodologi: ${result.methodologyUrl}');
-    }
-    if (result.queryMethod != null) {
-      details.add('Metode: ${result.queryMethod}');
-    }
-    if (result.source != null) details.add('Sumber: ${result.source}');
-    if (result.sourceUrl != null) details.add(result.sourceUrl!);
-    if (result.year != null) details.add('Tahun data: ${result.year}');
-    if (result.pixelSizeMeters != null) {
-      details.add('Ukuran piksel: ${result.pixelSizeMeters} m');
-    }
-    if (result.spatialReference != null) {
-      details.add('Sistem koordinat data: ${result.spatialReference}');
-    }
-    if (analyzedAt != null) {
-      details.add('Waktu analisis: ${_formatDate(analyzedAt!)}');
-    }
-    if (result.limitations != null) {
-      details.add('Batasan: ${result.limitations}');
-    }
-    return _HazardResultCard(
-      icon: icon,
-      title: label,
-      summary: locationUncertain
-          ? '$summary Akurasi lokasi rendah atau tidak tersedia; hasil titik tidak dapat dipastikan.'
-          : summary,
-      finding: finding,
-      details: details,
-      detailsKey: ValueKey('hazard-details-${_hazardKey(label)}'),
-    );
-  }
-}
-
-String _hazardKey(String label) => switch (label) {
-  'Tsunami' => 'tsunami',
-  'Banjir' => 'banjir',
-  'Gempa Bumi' => 'gempa',
-  _ => 'gunung-api',
-};
 
 class _MapTag extends StatelessWidget {
   const _MapTag({required this.text});
@@ -3170,53 +1523,4 @@ class _MapTag extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Keeps map consent dialogs readable despite the app's light/dark theme.
-class _RanahConsentDialog extends StatelessWidget {
-  const _RanahConsentDialog({
-    required this.title,
-    required this.content,
-    required this.actions,
-  });
-
-  final Widget title;
-  final Widget content;
-  final List<Widget> actions;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.ranah;
-    return AlertDialog(
-      backgroundColor: tokens.surface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(RanahRadii.md),
-        side: BorderSide(color: tokens.lineStrong),
-      ),
-      titleTextStyle: TextStyle(
-        color: tokens.textPrimary,
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
-      ),
-      contentTextStyle: TextStyle(
-        color: tokens.textSecondary,
-        fontSize: 14,
-        height: 1.45,
-      ),
-      title: title,
-      content: content,
-      actionsAlignment: MainAxisAlignment.end,
-      actionsOverflowAlignment: OverflowBarAlignment.end,
-      actionsOverflowDirection: VerticalDirection.down,
-      actionsOverflowButtonSpacing: RanahSpacing.sm,
-      actionsPadding: const EdgeInsets.fromLTRB(
-        RanahSpacing.lg,
-        0,
-        RanahSpacing.lg,
-        RanahSpacing.lg,
-      ),
-      actions: actions,
-    );
-  }
 }

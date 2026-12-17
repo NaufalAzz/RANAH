@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BeritaController;
 use App\Http\Controllers\BmkgForecastController;
+use App\Http\Controllers\EvacuationAdviceController;
 use App\Http\Controllers\GunungController;
 use App\Http\Controllers\HazardMapAnalysisController;
 use App\Http\Controllers\NominatimReverseGeocodingController;
@@ -17,6 +18,9 @@ Route::get('/user', function (Request $request) {
 })->middleware('auth:sanctum');
 
 Route::get('/gunung', [GunungController::class, 'index']);
+
+Route::post('/evakuasi/rekomendasi-ai', [EvacuationAdviceController::class, 'store'])
+    ->middleware('throttle:15,1');
 
 Route::get('/gunung/{id}', [GunungController::class, 'show'])
     ->whereNumber('id');

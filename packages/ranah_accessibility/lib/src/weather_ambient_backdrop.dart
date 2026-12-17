@@ -346,80 +346,63 @@ class _SkyPainter extends CustomPainter {
   }
 
   void _cloudBank(Canvas canvas, Size size, double t, int layers, double tone) {
-    final light = const Color(0xFFF4F9FD);
-    final shade = const Color(0xFF9DB2C4);
-    final cloud = tokens.blendColor(light, const Color(0xFF2A445C));
-    final underside = tokens.blendColor(shade, const Color(0xFF152B3E));
-    for (var i = 0; i < layers; i++) {
-      final phase = _hash(i, 5) * math.pi * 2;
-      final speed = .35 + _hash(i, 11) * .55;
-      final drift =
-          math.sin(t * math.pi * 2 * speed + phase) * size.width * .16;
-      final cy = size.height * (.1 + _hash(i, 17) * .32);
-      final cx = size.width * (.18 + _hash(i, 23) * .8) + drift;
-      final scale =
-          (_full ? 1.0 : .72) * (.7 + _hash(i, 29) * .6) * (1 - i * .06);
-      _cloud(
-        canvas,
-        Offset(cx, cy),
-        size.width * .3 * scale,
-        size.height * .12 * scale,
-        cloud.withValues(alpha: (tokens.blend(.55, .42) * tone).clamp(0, 1)),
-        underside.withValues(alpha: (tokens.blend(.3, .22) * tone).clamp(0, 1)),
-      );
-    }
-  }
-
-  void _cloud(
-    Canvas canvas,
-    Offset center,
-    double width,
-    double height,
-    Color top,
-    Color bottom,
-  ) {
-    final rect = Rect.fromCenter(center: center, width: width, height: height);
-    final path = Path()
-      ..addOval(
-        Rect.fromCenter(
-          center: Offset(center.dx - width * .3, center.dy),
-          width: width * .62,
-          height: height * 1.5,
-        ),
-      )
-      ..addOval(
-        Rect.fromCenter(
-          center: Offset(center.dx + width * .05, center.dy - height * .32),
-          width: width * .7,
-          height: height * 1.85,
-        ),
-      )
-      ..addOval(
-        Rect.fromCenter(
-          center: Offset(center.dx + width * .36, center.dy + height * .02),
-          width: width * .58,
-          height: height * 1.35,
-        ),
-      )
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset(center.dx + width * .02, center.dy + height * .34),
-            width: width * 1.02,
-            height: height * .9,
-          ),
-          Radius.circular(height * .45),
-        ),
-      );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [top, bottom],
-        ).createShader(rect.inflate(width * .2)),
+    final light = tokens.blendColor(Colors.white, const Color(0xFF97B9D3));
+    final shadow = tokens.blendColor(
+      const Color(0xFF869FB9),
+      const Color(0xFF0E263B),
     );
+    final opacity = tone * (_full ? 1 : .68) * (isDay ? 1 : .72);
+    const bounds = Rect.fromLTRB(-1, -1, 1, 1);
+    final paint = Paint()
+      ..shader = RadialGradient(
+        radius: .5,
+        colors: [
+          light.withValues(alpha: tokens.blend(.38, .13) * opacity),
+          light.withValues(alpha: tokens.blend(.29, .09) * opacity),
+          light.withValues(alpha: 0),
+        ],
+        stops: const [0, .48, 1],
+      ).createShader(bounds);
+    final base = Paint()
+      ..shader = RadialGradient(
+        radius: .5,
+        colors: [
+          shadow.withValues(alpha: .32 * opacity),
+          shadow.withValues(alpha: 0),
+        ],
+      ).createShader(bounds);
+    final skyHeight = math.min(size.height, size.width * 1.6);
+    final phase = t * math.pi * 2;
+    // Each depth travels one full spacing per cycle. Adjacent copies meet offscreen.
+    for (var i = 0; i < layers; i++) {
+      final spacing = math.min(size.width, 640.0) * (.67 + i * .17);
+      final height = math.min(spacing * .18, skyHeight * .16);
+      final y =
+          skyHeight * (.13 + i * .091) + height * .09 * math.sin(phase + i * 2);
+      final offset = ((t + .32 + i * .61) % 1) * spacing;
+      for (
+        var x = offset - spacing;
+        x < size.width + spacing * .5;
+        x += spacing
+      ) {
+        if (x < -spacing * .5) continue;
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.scale(spacing, height);
+        for (var j = 0; j < 5; j++) {
+          final swell = math.sin(phase + j * 1.6 + i);
+          final rise = .25 + _hash(j, i + 13) * .43 + swell * .09;
+          canvas.save();
+          canvas.translate((j - 2) * .12 + .016 * swell, -.45 * rise);
+          canvas.scale(.16 + .055 * _hash(j, i + 31), rise);
+          canvas.drawRect(bounds, paint);
+          canvas.restore();
+        }
+        canvas.scale(.49, .56);
+        canvas.drawRect(bounds, base);
+        canvas.restore();
+      }
+    }
   }
 
   void _rain(Canvas canvas, Size size, double t, double intensity) {
@@ -507,6 +490,7 @@ class _SkyPainter extends CustomPainter {
   @override
   bool shouldRepaint(_SkyPainter oldDelegate) =>
       oldDelegate.atmosphere != atmosphere ||
+      oldDelegate.isDay != isDay ||
       oldDelegate.tokens != tokens ||
       oldDelegate.intensity != intensity;
 }

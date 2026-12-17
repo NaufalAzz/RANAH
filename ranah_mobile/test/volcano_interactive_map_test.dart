@@ -105,13 +105,23 @@ void main() {
     expect(officialPolygons.every((entry) => entry.official), isTrue);
     expect(
       officialPolygons.map((entry) => entry.volcano).toSet(),
-      hasLength(27),
+      hasLength(68),
     );
     expect(officialPolygons.map((entry) => entry.zone).toSet(), {
       'I',
       'II',
       'III',
     });
+    final sumbing = officialPolygons.where(
+      (entry) => entry.volcano == 'Sumbing',
+    );
+    expect(sumbing, isNotEmpty);
+    expect(
+      sumbing
+          .expand((entry) => entry.polygon.points)
+          .every((p) => p.longitude > 109 && p.longitude < 111),
+      isTrue,
+    );
     expect(
       officialPolygons
           .where((entry) => entry.volcano == 'Marapi')

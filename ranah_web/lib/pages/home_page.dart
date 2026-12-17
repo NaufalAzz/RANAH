@@ -76,7 +76,7 @@ class _HomePageState extends State<HomePage> {
       _simActive = active;
       _simPointKey = key;
       if (widget.onWeather != null) {
-        setState(() => _forecast = _loadWeather(forceRefresh: true));
+        _forecast = _loadWeather(forceRefresh: true);
       }
     }
   }
@@ -142,7 +142,10 @@ class _HomePageState extends State<HomePage> {
     if (place == null || !mounted) return;
     _manualPlace = place;
     await saveRanahWeatherPlace(place);
-    if (mounted) setState(() => _forecast = _loadWeather(forceRefresh: true));
+    if (!mounted) return;
+    setState(() {
+      _forecast = _loadWeather(forceRefresh: true);
+    });
   }
 
   Future<HomeForecast> _loadForecast(BmkgForecastRepository repository) async {

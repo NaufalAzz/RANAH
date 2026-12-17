@@ -432,6 +432,10 @@ class _RanahShellState extends State<RanahShell> {
     });
   }
 
+  Future<List<GunungRecord>>? _loadingRecords;
+  Future<List<GunungRecord>> _mapRecords() => _loadingRecords ??=
+      _gunungRepository.loadGunung().whenComplete(() => _loadingRecords = null);
+
   Future<void> _loadGunung() async {
     if (_gunungLoading) return;
     setState(() {
@@ -439,7 +443,7 @@ class _RanahShellState extends State<RanahShell> {
       _gunungError = null;
     });
     try {
-      final records = await _gunungRepository.loadGunung();
+      final records = await _mapRecords();
       if (!mounted) return;
       setState(() {
         _gunung = records;
@@ -796,7 +800,7 @@ class _RanahShellState extends State<RanahShell> {
   Widget _buildMapPage() {
     final session = RanahSimulationScope.maybeOf(context);
     final active = session?.isActive == true;
-    if (active && !_gunungLoaded && !_gunungLoading) {
+    if (active && !_gunungLoaded && !_gunungLoading && _gunungError == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_gunungLoaded && !_gunungLoading) _loadGunung();
       });
@@ -827,7 +831,7 @@ class _RanahShellState extends State<RanahShell> {
       gunungLoading: _gunungLoading,
       gunungError: _gunungError,
       onRetryGunung: _loadGunung,
-      volcanoLoader: _gunungRepository.loadGunung,
+      volcanoLoader: _mapRecords,
       reportLoader: _gunungRepository.loadDetail,
       onOpenReport: (volcano) => _openVolcanoReport(volcano, _Page.map),
       onOpenEvacuation: () => _navigate(_Page.evacuationRoute),

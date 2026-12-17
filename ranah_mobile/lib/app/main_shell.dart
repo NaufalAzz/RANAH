@@ -142,9 +142,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (changed) _refreshWeather(forceRefresh: true);
   }
 
-  void _refreshWeather({bool forceRefresh = false}) {
+  Future<HomeForecast> _refreshWeather({bool forceRefresh = false}) {
     final next = _loadWeather(forceRefresh: forceRefresh);
-    if (mounted) setState(() => _homeForecast = next);
+    setState(() {
+      _homeForecast = next;
+    });
+    return next;
   }
 
   Future<HomeForecast> _loadWeather({bool forceRefresh = false}) async {
@@ -182,10 +185,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
     if (bundle != null) return HomeForecast.fromWeather(bundle);
     // BMKG stays the honest fallback when Open-Meteo cannot answer.
-    return loadHomeForecast(_notificationsRepository);
+    try {
+      return await loadHomeForecast(_notificationsRepository);
+    } catch (_) {
+      return HomeForecast.notice(
+        'Prakiraan untuk ${place.label} belum tersedia.',
+      );
+    }
   }
 
-  Future<HomeForecast> _pickWeatherPlace() async {
+  Future<bool> _pickWeatherPlace() async {
     final place = await showRanahWeatherPlacePicker(
       context,
       useGps: () async {
@@ -208,13 +217,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         }
       },
     );
-    if (place != null) {
-      _weatherManualPlace = place;
-      await saveRanahWeatherPlace(place);
-    }
-    final next = _loadWeather(forceRefresh: true);
-    if (mounted) setState(() => _homeForecast = next);
-    return next;
+    if (place == null || !mounted) return false;
+    _weatherManualPlace = place;
+    unawaited(saveRanahWeatherPlace(place));
+    return true;
   }
 
   Future<void> _loadEarthquakeCount() async {
@@ -350,11 +356,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
   }
 
-  Future<HomeForecast> _reloadHomeForecast() {
-    final next = _loadWeather(forceRefresh: true);
-    if (mounted) setState(() => _homeForecast = next);
-    return next;
-  }
+  Future<HomeForecast> _reloadHomeForecast() =>
+      _refreshWeather(forceRefresh: true);
 
   void _openWeather() {
     Navigator.of(context).push(
@@ -574,7 +577,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         onWeather: _openWeather,
         forecast: _homeForecast,
         onReloadForecast: _reloadHomeForecast,
-        onPickLocation: _pickWeatherPlace,
+        onPickLocation: () async {
+          if (await _pickWeatherPlace() && mounted) _reloadHomeForecast();
+        },
         items: usesPreview ? homeNews?.items ?? const [] : _newsItems,
         isUsingFallback: usesPreview ? false : _newsUsingFallback,
         isFromCache: usesPreview

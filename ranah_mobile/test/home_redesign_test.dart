@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranah_accessibility/ranah_accessibility.dart';
 import 'package:ranah_mobile/models/news_item.dart';
 import 'package:ranah_mobile/pages/home_page.dart';
+import 'package:ranah_mobile/pages/weather_detail_page.dart';
 import 'package:ranah_mobile/theme/app_theme.dart';
 
 import 'test_helpers.dart';
@@ -36,10 +39,7 @@ Widget _home({
 }) => MaterialApp(
   theme: theme ?? AppTheme.light,
   home: MediaQuery(
-    data: MediaQueryData(
-      textScaler: textScaler,
-      disableAnimations: true,
-    ),
+    data: MediaQueryData(textScaler: textScaler, disableAnimations: true),
     child: Scaffold(
       body: HomePage(
         forecast: Future.value(_forecast),
@@ -53,6 +53,57 @@ Widget _home({
 
 void main() {
   setUp(setUpPhoneMocks);
+
+  testWidgets(
+    'Weather keeps the forecast on cancel and until a new place loads',
+    (tester) async {
+      final next = Completer<HomeForecast>();
+      var accepted = false;
+      var reloads = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: WeatherDetailPage(
+              forecast: Future.value(_forecast),
+              onPickPlace: () async => accepted,
+              onRetry: () {
+                reloads++;
+                return next.future;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final picker = find.byTooltip('Pilih lokasi cuaca');
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      expect(reloads, 0);
+      expect(find.text('Padang, Sumbar'), findsOneWidget);
+
+      accepted = true;
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      expect(reloads, 1);
+      expect(find.text('Memperbarui prakiraan…'), findsOneWidget);
+      expect(find.text('Padang, Sumbar'), findsOneWidget);
+      next.complete(
+        const HomeForecast(
+          location: 'Bukittinggi',
+          condition: 'Cerah',
+          temperature: 22,
+          humidity: 80,
+          windSpeed: 2,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Bukittinggi'), findsOneWidget);
+      expect(find.text('22°'), findsOneWidget);
+      expect(find.text('Padang, Sumbar'), findsNothing);
+    },
+  );
 
   testWidgets('Home is a utility screen without the editorial hero', (
     tester,

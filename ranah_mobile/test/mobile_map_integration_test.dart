@@ -13,9 +13,36 @@ import 'package:ranah_mobile/services/mobile_location_provider.dart';
 import 'package:ranah_mobile/services/mobile_map_repository.dart';
 
 void main() {
+  testWidgets(
+    'manual pin resolves address and KRB without GPS accuracy or automatic routing',
+    (tester) async {
+      final repository = _FakeMapRepository();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MapPage(
+            repository: repository,
+            gunungRepository: _FakeGunungRepository(),
+            tilesEnabled: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih Manual'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pumpAndSettle();
+      expect(find.text('Titik pilihan manual'), findsOneWidget);
+      expect(find.textContaining('Akurasi'), findsNothing);
+      expect(find.text('Kota Padang'), findsOneWidget);
+      expect(repository.addressCalls, 1);
+      expect(repository.hazardCalls, 1);
+      expect(find.byType(EvacuationPanel), findsNothing);
+    },
+  );
+
   for (final stalled in [false, true]) {
     testWidgets(
-      'Siaga mobile ${stalled ? 'timeout' : 'service failure'} keeps location and reports unknown',
+      'Siaga mobile ${stalled ? 'timeout' : 'service failure'} keeps GPS and waits for explicit routing',
       (tester) async {
         tester.view.physicalSize = const Size(390, 1600);
         tester.view.devicePixelRatio = 1;
@@ -37,10 +64,6 @@ void main() {
         await tester.tap(find.text('Temukan Lokasi Saya'));
         await tester.pump(const Duration(milliseconds: 300));
         if (stalled) {
-          expect(
-            tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).loading,
-            isTrue,
-          );
           await tester.pump(const Duration(seconds: 41));
         }
         await tester.pumpAndSettle();
@@ -48,13 +71,9 @@ void main() {
         expect(repository.addressCalls, 1);
         expect(repository.osmCalls, 0);
         expect(repository.routeCalls, 0);
-        expect(
-          find.text('Paparan erupsi belum dapat ditentukan'),
-          findsOneWidget,
-        );
-        final card = tester.widget<SiagaMapCard>(find.byType(SiagaMapCard));
-        expect(card.loading, isFalse);
-        expect(card.assessment!.kind, EruptionAssessmentKind.unknown);
+        expect(find.text('GPS'), findsOneWidget);
+        expect(find.text('Jalur Evakuasi'), findsOneWidget);
+        expect(find.byType(EvacuationPanel), findsNothing);
         final markers = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
         expect(
           markers.markers.map((m) => m.point),
@@ -129,10 +148,10 @@ void main() {
         findsNothing,
       );
       expect(find.textContaining('Sumber: MAGMA Indonesia'), findsOneWidget);
-      await tester.drag(find.byType(ListView), const Offset(0, -260));
+
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Lihat panduan'));
-      await tester.tap(find.text('Lihat panduan'));
+      await tester.ensureVisible(find.text('Panduan'));
+      await tester.tap(find.text('Panduan'));
       await tester.pumpAndSettle();
       expect(find.text('Siaga di Lokasi Saya'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -158,20 +177,13 @@ void main() {
       MapController.of(tester.element(find.byType(MarkerLayer)))
           .move(const LatLng(-0.381, 100.473), 10);
       await tester.pumpAndSettle();
-      final marapiMarker = tester
-          .widget<MarkerLayer>(find.byType(MarkerLayer))
-          .markers
-          .singleWhere(
-            (marker) =>
-                marker.child is Tooltip &&
-                (marker.child as Tooltip).key ==
-                    const ValueKey('overview-volcano-marapi'),
-          );
-      final marapiTap =
-          ((marapiMarker.child as Tooltip).child as Semantics).child
-              as GestureDetector;
+      final marker = find.byKey(const ValueKey('overview-volcano-marapi'));
       expect(
-        (marapiTap.child as Icon).color,
+        tester
+            .widget<Icon>(
+              find.descendant(of: marker, matching: find.byType(Icon)),
+            )
+            .color,
         eruptionActivityColor('Level II'),
       );
       await tester.tap(find.byKey(const ValueKey('overview-volcano-marapi')));
@@ -212,13 +224,8 @@ void main() {
           contains(LatLng(reference.latitude, reference.longitude)),
         );
       }
-      final tooltip = markers.first.child as Tooltip;
-      expect(tooltip.triggerMode, TooltipTriggerMode.manual);
-      expect(
-        (((tooltip.child as Semantics).child as GestureDetector).child as Icon)
-            .size,
-        inInclusiveRange(46, 96),
-      );
+      expect(find.byType(DraggableScrollableSheet), findsOneWidget);
+      expect(find.text('Jalur Evakuasi'), findsNothing);
       final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
       expect(map.options.initialCameraFit, isNotNull);
       final camera = MapCamera.of(tester.element(find.byType(MarkerLayer)));

@@ -20,16 +20,16 @@ void main() {
   test('parses official BIG metadata and Polygon/MultiPolygon features', () {
     expect(dataset.sourceUrl, bigKrbLayerUrl);
     expect(dataset.spatialReference, 'EPSG:4326');
-    expect(dataset.features, hasLength(151));
-    expect(
-      dataset.features.map((feature) => feature.databaseVolcanoId).toSet(),
-      hasLength(27),
-    );
-    expect(dataset.features.map((feature) => feature.zone).toSet(), {
-      'I',
-      'II',
-      'III',
-    });
+    expect(dataset.features, hasLength(389));
+    final zones = <int, Set<String>>{};
+    for (final feature in dataset.features) {
+      (zones[feature.databaseVolcanoId] ??= {}).add(feature.zone);
+    }
+    expect(zones, hasLength(68));
+    expect(zones.containsKey(42), isFalse); // Hobal has no independent area.
+    for (final entry in zones.entries) {
+      expect(entry.value, {'I', 'II', 'III'}, reason: 'ID ${entry.key}');
+    }
     expect(dataset.invalidFeatureCount, 0);
   });
 
@@ -49,6 +49,14 @@ void main() {
     });
     expect(dataset.forGunung(similarlyNamedDifferentVolcano), isEmpty);
     expect(dataset.forGunung(merapi), hasLength(4));
+    expect(
+      dataset.forGunung(GunungRecord(id: 14, nama: 'G.LEWOTOLO')),
+      hasLength(6),
+    );
+    expect(
+      dataset.forGunung(GunungRecord(id: 18, nama: 'Lewotobi Laki')),
+      hasLength(3),
+    );
   });
 
   test('preserves polygon holes and GeoJSON longitude/latitude order', () {
@@ -91,7 +99,7 @@ void main() {
     features[0] = first;
 
     final result = parseVerifiedKrbGeoJson(jsonEncode(decoded));
-    expect(result.features, hasLength(150));
+    expect(result.features, hasLength(dataset.features.length - 1));
     expect(result.invalidFeatureCount, 0);
     expect(result.forGunung(GunungRecord(id: 1, nama: 'Marapi')), hasLength(5));
   });
@@ -107,7 +115,7 @@ void main() {
 
     final result = parseVerifiedKrbGeoJson(jsonEncode(decoded));
     expect(result.invalidFeatureCount, 1);
-    expect(result.features, hasLength(150));
+    expect(result.features, hasLength(dataset.features.length - 1));
     expect(result.forGunung(GunungRecord(id: 1, nama: 'Marapi')), hasLength(5));
   });
 }

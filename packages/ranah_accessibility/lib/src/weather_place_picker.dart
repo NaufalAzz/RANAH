@@ -38,7 +38,7 @@ class _WeatherPlaceDialogState extends State<_WeatherPlaceDialog> {
   Future<void> _useGps() async {
     setState(() => _locating = true);
     final place = await widget.useGps();
-    if (!mounted) return;
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     if (place == null) {
       setState(() => _locating = false);
       return;

@@ -22,6 +22,40 @@ void main() {
     dataset = parseVerifiedKrbGeoJson(source);
   });
 
+  for (final gunung in const [
+    GunungRecord(id: 2, nama: 'Anak Krakatau'),
+    GunungRecord(id: 7, nama: 'Banda Api'),
+    GunungRecord(id: 14, nama: 'Ili Lewotolok'),
+  ]) {
+    testWidgets('${gunung.nama} renders all three BIG zones and legend', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VolcanoInteractiveMap(
+              gunung: gunung,
+              showKrb: true,
+              tilesEnabled: false,
+              krbDataset: Future.value(dataset),
+            ),
+          ),
+        ),
+      );
+      await _pumpFrames(tester);
+      final layer = tester.widget<PolygonLayer>(find.byType(PolygonLayer));
+      expect(
+        layer.polygons.map((polygon) => polygon.borderColor).toSet(),
+        hasLength(3),
+      );
+      for (final zone in ['I', 'II', 'III']) {
+        expect(find.text('KRB $zone'), findsOneWidget);
+      }
+      expect(find.textContaining('Overlay KRB belum tersedia'), findsNothing);
+      expect(find.textContaining('(tidak ada)'), findsNothing);
+    });
+  }
+
   testWidgets('Bromo marker is the official MAGMA point inside its KRB III', (
     tester,
   ) async {

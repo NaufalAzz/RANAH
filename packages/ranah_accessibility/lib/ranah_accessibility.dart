@@ -55,4 +55,5 @@ export 'src/critical_alert.dart';
 export 'src/manual_coordinate_button.dart';
 
 export 'src/global_simulation.dart';
-export 'src/simulation_road.dart';
+export 'src/evacuation_advisor.dart';
+export 'src/ranah_map_location.dart';

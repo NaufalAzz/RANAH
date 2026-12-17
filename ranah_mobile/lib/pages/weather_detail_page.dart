@@ -12,7 +12,7 @@ class WeatherDetailPage extends StatefulWidget {
 
   final Future<HomeForecast> forecast;
   final Future<HomeForecast> Function() onRetry;
-  final Future<HomeForecast> Function()? onPickPlace;
+  final Future<bool> Function()? onPickPlace;
   final String? bmkgWarning;
 
   @override
@@ -23,15 +23,18 @@ class _WeatherDetailPageState extends State<WeatherDetailPage> {
   late Future<HomeForecast> _forecast = widget.forecast;
   int _dayIndex = 0;
 
-  void _retry() => setState(() => _forecast = widget.onRetry());
-
-  void _pick() {
-    final pick = widget.onPickPlace;
-    if (pick == null) return;
+  void _retry({bool changedPlace = false}) {
+    final next = widget.onRetry();
     setState(() {
-      _forecast = pick();
-      _dayIndex = 0;
+      _forecast = next;
+      if (changedPlace) _dayIndex = 0;
     });
+  }
+
+  Future<void> _pick() async {
+    final pick = widget.onPickPlace;
+    if (pick == null || !await pick() || !mounted) return;
+    _retry(changedPlace: true);
   }
 
   @override
@@ -81,12 +84,13 @@ class _WeatherDetailPageState extends State<WeatherDetailPage> {
                   children: [
                     _TopBar(
                       forecast: forecast,
+                      loading: loading,
                       onBack: () => Navigator.of(context).maybePop(),
                       onRefresh: _retry,
                       onPick: widget.onPickPlace == null ? null : _pick,
                     ),
                     Expanded(
-                      child: loading && forecast == null
+                      child: loading && !hasData
                           ? const Center(child: CircularProgressIndicator())
                           : hasData
                           ? _content(context, forecast)
@@ -375,12 +379,14 @@ class _WeatherDetailPageState extends State<WeatherDetailPage> {
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.forecast,
+    required this.loading,
     required this.onBack,
     required this.onRefresh,
     this.onPick,
   });
 
   final HomeForecast? forecast;
+  final bool loading;
   final VoidCallback onBack, onRefresh;
   final VoidCallback? onPick;
 
@@ -401,7 +407,9 @@ class _TopBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  forecast?.areaLabel ?? forecast?.location ?? 'Lokasi cuaca',
+                  forecast?.hasData == true
+                      ? forecast!.areaLabel ?? forecast!.location
+                      : 'Lokasi cuaca',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -411,8 +419,12 @@ class _TopBar extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  forecast?.simulated == true
+                  loading
+                      ? 'Memperbarui prakiraan…'
+                      : forecast?.simulated == true
                       ? 'SIMULASI · titik KRB Gunung Marapi'
+                      : forecast?.updatedAt == null
+                      ? 'Waktu pembaruan belum tersedia'
                       : 'Diperbarui ${_timeLabel(forecast?.updatedAt)} WIB',
                   style: TextStyle(color: tokens.textMuted, fontSize: 10.5),
                 ),
@@ -426,7 +438,7 @@ class _TopBar extends StatelessWidget {
               icon: const Icon(Icons.location_searching_rounded, size: 20),
             ),
           IconButton(
-            onPressed: onRefresh,
+            onPressed: loading ? null : onRefresh,
             tooltip: 'Perbarui cuaca',
             icon: const Icon(Icons.refresh_rounded, size: 20),
           ),

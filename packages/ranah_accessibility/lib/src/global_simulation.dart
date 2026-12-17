@@ -11,13 +11,30 @@ class RanahSimulationController extends ChangeNotifier {
   static const address =
       'Batu Palano, Kec. Sungai Pua, Kab. Agam, Sumatera Barat';
   static const province = 'Sumatera Barat';
-  static const locationLabel = 'Titik Simulasi · Dalam Zona KRB Gunung Marapi';
+  String get locationLabel => simulatedUserPosition == start
+      ? 'Titik Simulasi · Dalam Zona KRB Gunung Marapi'
+      : 'Titik simulasi pilihan';
   static const alerts = [
     'Gunung Marapi Level IV (Awas) — Posisi awal di dalam zona KRB',
     'Peringatan Dini Cuaca & Sebaran Abu Vulkanik BMKG — Wilayah Sekitar Marapi',
   ];
   String get targetVolcanoName => 'Marapi';
   VoidCallback? openMap;
+  bool _evacuationRequested = false;
+
+  void requestEvacuation() {
+    if (!isActive) return;
+    _evacuationRequested = true;
+    dismiss();
+    openMap?.call();
+  }
+
+  bool takeEvacuationRequest() {
+    final requested = _evacuationRequested;
+    _evacuationRequested = false;
+    return requested;
+  }
+
   bool isActive = false;
   bool emergencyPopupDismissed = false;
   LatLng simulatedUserPosition = start;
@@ -29,10 +46,12 @@ class RanahSimulationController extends ChangeNotifier {
   /// Immediate Level IV readiness card. The route and its outside-KRB end are
   /// practice only, so the card never claims the area is safe from ash.
   EruptionAssessment get simulatedAssessment => EruptionAssessment(
-    kind: EruptionAssessmentKind.normalInKrb,
+    kind: simulatedUserPosition == start
+        ? EruptionAssessmentKind.mappedPotential
+        : EruptionAssessmentKind.unknown,
     title: 'Gunung Marapi · Level IV (Awas) · SIMULASI',
     reason:
-        'Posisi simulasi berada di dalam KRB Gunung Marapi, sekitar '
+        'Jarak titik simulasi ke Gunung Marapi sekitar '
         '${simulatedDistanceToSummitKm.toStringAsFixed(1)} km dari puncak. '
         'Status Level IV ini hanya simulasi. Rute latihan di peta bukan jalur '
         'evakuasi resmi, dan paparan abu masih mungkin di luar KRB.',
@@ -47,6 +66,7 @@ class RanahSimulationController extends ChangeNotifier {
   void endSimulation() => _reset(false);
   void _reset(bool active) {
     isActive = active;
+    _evacuationRequested = false;
     simulatedUserPosition = start;
     simulatedAddress = address;
     emergencyPopupDismissed = false;
@@ -56,10 +76,12 @@ class RanahSimulationController extends ChangeNotifier {
   void select(LatLng point) {
     if (!isActive || point == simulatedUserPosition) return;
     simulatedUserPosition = point;
+    _evacuationRequested = false;
     // No geocoder on this path: keep a coordinate-accurate fallback address.
-    simulatedAddress =
-        'Titik simulasi ${point.latitude.toStringAsFixed(4)}, '
-        '${point.longitude.toStringAsFixed(4)}, Sumatera Barat';
+    simulatedAddress = point == start
+        ? address
+        : 'Titik simulasi ${point.latitude.toStringAsFixed(4)}, '
+              '${point.longitude.toStringAsFixed(4)}';
     notifyListeners();
   }
 
@@ -149,13 +171,10 @@ class _SimulationOverlay extends StatelessWidget {
                     child: EmergencySurface(
                       title: 'Gunung Marapi Level IV (Awas) & Peringatan BMKG',
                       body:
-                          'Posisi awal latihan berada di dalam KRB Marapi. Periksa rute jalan di Peta. Di luar KRB, paparan abu masih mungkin.',
+                          'Posisi awal latihan berada di dalam KRB Marapi. Lihat jalur untuk memeriksa titik simulasi melalui OSRM dan RANAH. Di luar KRB, paparan abu masih mungkin.',
                       meta: 'PVMBG · Level IV     BMKG · Peringatan Dini',
                       simulated: true,
-                      onAction: () {
-                        controller.dismiss();
-                        controller.openMap?.call();
-                      },
+                      onAction: controller.requestEvacuation,
                       onClose: controller.dismiss,
                     ),
                   ),

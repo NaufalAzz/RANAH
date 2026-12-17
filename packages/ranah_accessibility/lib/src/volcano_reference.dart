@@ -10,13 +10,38 @@ class VolcanoReference {
   static const checkedAt = '21 November 2026';
 }
 
+/// Normalizes official BIG/PVMBG names, MAGMA names and user input to one key.
 String normalizeVolcanoName(String name) {
   final key = name
       .toLowerCase()
-      .replaceFirst(RegExp(r'^\s*(?:gunung(?:\s+api)?|g\.)\s+'), '')
+      .replaceFirst(
+        RegExp(r'^\s*(?:gunung(?:\s+api)?|gn|g|mt|mount)(?:\.\s*|\s+)'),
+        '',
+      )
       .replaceAll(RegExp(r'[^a-z0-9]'), '');
-  return key == 'lewotobilaki' ? 'lewotobilakilaki' : key;
+  return _volcanoAliases[key] ?? key;
 }
+
+// Spelling variants used by different publishers for the same volcano.
+const _volcanoAliases = <String, String>{
+  'lewotobilaki': 'lewotobilakilaki',
+  'lewotolo': 'ililewotolok',
+  'ileboleng': 'iliboleng',
+  'lewotolok': 'ililewotolok',
+  'iliwerung': 'ilewerung',
+  'krakatau': 'anakkrakatau',
+  'krakatoa': 'anakkrakatau',
+  'anakkrakatoa': 'anakkrakatau',
+  'sindoro': 'sundoro',
+  'sangeang': 'sangeangapi',
+  'tangkubanperahu': 'tangkubanparahu',
+  'arjuno': 'arjunowelirang',
+  'welirang': 'arjunowelirang',
+  'peutsagoe': 'peutsague',
+  'peuetsagoe': 'peutsague',
+  'kelut': 'kelud',
+  'cereme': 'ciremai',
+};
 
 VolcanoReference? volcanoReference(String name) =>
     volcanoReferences[normalizeVolcanoName(name)];

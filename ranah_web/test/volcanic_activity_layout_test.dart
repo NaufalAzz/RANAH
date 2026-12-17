@@ -78,7 +78,7 @@ void main() {
             findsOneWidget,
           );
 
-          final waspada = find.widgetWithText(ChoiceChip, 'Level II Waspada');
+          final waspada = find.widgetWithText(ChoiceChip, 'Waspada · 13');
           await tester.ensureVisible(waspada);
           await tester.tap(waspada);
           await tester.pumpAndSettle();
@@ -94,7 +94,7 @@ void main() {
           expect(find.text(longName), findsOneWidget);
           expect(find.text('Gunung Marapi'), findsNothing);
 
-          final all = find.widgetWithText(ChoiceChip, 'Semua');
+          final all = find.widgetWithText(ChoiceChip, 'Semua · 15');
           await tester.ensureVisible(all);
           await tester.tap(all);
           await tester.pumpAndSettle();

@@ -38,7 +38,7 @@ void main() {
 
     await tester.tap(find.text('Peta'));
     await tester.pumpAndSettle();
-    expect(find.text('Peta dan Siaga Erupsi'), findsOneWidget);
+    expect(find.text('Pilih Manual'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Berita').last);

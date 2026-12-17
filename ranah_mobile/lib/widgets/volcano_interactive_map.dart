@@ -38,7 +38,6 @@ class VolcanoSimulationPolygon {
     required this.zone,
     required this.polygon,
     this.official = false,
-    this.locationVerified = false,
     this.sourceYear,
   });
 
@@ -46,7 +45,6 @@ class VolcanoSimulationPolygon {
   final String zone;
   final Polygon polygon;
   final bool official;
-  final bool locationVerified;
   final int? sourceYear;
 }
 
@@ -90,12 +88,8 @@ List<VolcanoSimulationPolygon> _parseKrbGeoJson(
   if (metadata is! Map<String, dynamic>) {
     throw const FormatException('GeoJSON metadata is missing.');
   }
-  final nameMatchedOnly =
-      official &&
-      metadata['status'] == 'OFFICIAL_BIG_LAYER_GEOMETRY_NAME_MATCH_ONLY';
   if (official) {
-    if ((metadata['status'] != 'OFFICIAL_BIG_LAYER_GEOMETRY' &&
-            !nameMatchedOnly) ||
+    if (metadata['status'] != 'OFFICIAL_BIG_LAYER_GEOMETRY' ||
         metadata['source_url'] != _bigKrbLayerUrl ||
         metadata['spatial_reference'] != 'EPSG:4326') {
       throw const FormatException('GeoJSON is not a verified BIG KRB export.');
@@ -126,10 +120,10 @@ List<VolcanoSimulationPolygon> _parseKrbGeoJson(
 
     final isVerifiedOfficial =
         official &&
-        properties['verification_status'] == 'VERIFIED_NAME_AND_LOCATION';
-    final isNameMatchedOfficial =
-        nameMatchedOnly &&
-        properties['verification_status'] == 'NAME_MATCHED_ONLY';
+        properties['verification_status'] == 'VERIFIED_NAME_AND_LOCATION' &&
+        properties['coordinate_validation_status'] == 'terverifikasi' &&
+        properties['source_url'] == _bigKrbLayerUrl &&
+        properties['spatial_reference'] == 'EPSG:4326';
     final isSimulation =
         !official &&
         properties['data_status'] == 'SYNTHETIC_DEMO_ONLY' &&
@@ -142,7 +136,7 @@ List<VolcanoSimulationPolygon> _parseKrbGeoJson(
         ? _officialZone(properties['indga']?.toString())
         : _simulationZone(properties['zone_class']?.toString());
     final coordinates = geometry['coordinates'];
-    if ((!isVerifiedOfficial && !isNameMatchedOfficial && !isSimulation) ||
+    if ((!isVerifiedOfficial && !isSimulation) ||
         volcano is! String ||
         volcano.trim().isEmpty ||
         zone == null ||
@@ -165,7 +159,6 @@ List<VolcanoSimulationPolygon> _parseKrbGeoJson(
           volcano: volcano.trim(),
           zone: zone,
           official: official,
-          locationVerified: isVerifiedOfficial,
           sourceYear: official
               ? int.tryParse(properties['thterbit']?.toString() ?? '')
               : null,
@@ -387,18 +380,11 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
   }
 
   Future<List<VolcanoSimulationPolygon>> _loadOfficialPolygons() async {
-    final sources = await Future.wait([
-      rootBundle.loadString(
+    return parseOfficialKrbGeoJson(
+      await rootBundle.loadString(
         'packages/ranah_accessibility/assets/geojson/ranah_krb_big_terverifikasi.geojson',
       ),
-      rootBundle.loadString(
-        'assets/geojson/ranah_krb_big_name_matched.geojson',
-      ),
-    ]);
-    return [
-      ...parseOfficialKrbGeoJson(sources[0]),
-      ...parseOfficialKrbGeoJson(sources[1]),
-    ];
+    );
   }
 
   Future<List<VolcanoSimulationPolygon>> _loadSimulationPolygons() async {
@@ -678,11 +664,7 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
                               child: Text(
-                                official.every(
-                                      (entry) => entry.locationVerified,
-                                    )
-                                    ? 'Sumber BIG MapServer 11 · tahun data: ${_sourceYears(official)}. Generalisasi untuk tampilan peta.'
-                                    : 'Sumber resmi BIG, nama gunung cocok. Titik gunung pada data aplikasi belum seluruhnya terverifikasi. Tahun data: ${_sourceYears(official)}. Referensi tampilan saja, bukan untuk keputusan evakuasi.',
+                                'Sumber BIG MapServer 11 · tahun data: ${_sourceYears(official)}. Generalisasi untuk tampilan peta.',
                                 style: TextStyle(
                                   color: tokens.textMuted,
                                   fontSize: 10,
@@ -804,12 +786,7 @@ class _VolcanoInteractiveMapState extends State<VolcanoInteractiveMap> {
 
 bool _sameVolcano(String first, String? second) {
   if (second == null) return false;
-  String normalize(String value) => value
-      .trim()
-      .toLowerCase()
-      .replaceFirst(RegExp(r'^(gunung|gn)\.?\s*'), '')
-      .replaceAll(RegExp(r'[^a-z0-9]'), '');
-  return normalize(first) == normalize(second);
+  return normalizeVolcanoName(first) == normalizeVolcanoName(second);
 }
 
 String _sourceYears(List<VolcanoSimulationPolygon> polygons) {

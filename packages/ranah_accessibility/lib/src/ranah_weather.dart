@@ -347,6 +347,13 @@ class RanahOpenMeteoService {
   static const _ttl = Duration(minutes: 10);
   static final _memory = <String, RanahWeatherBundle>{};
 
+  static String? cachedSummary(double latitude, double longitude) {
+    final bundle = _memory[_bucket(latitude, longitude)];
+    if (bundle == null || !_isFresh(bundle)) return null;
+    final now = bundle.now;
+    return '${bundle.condition}, angin ${now.windSpeed.round()} km/jam ${now.windDirection.round()}°';
+  }
+
   final http.Client _client;
 
   Future<RanahWeatherBundle?> load(
@@ -363,6 +370,7 @@ class RanahOpenMeteoService {
       }
     }
     if (!forceRefresh && cached != null && _isFresh(cached)) {
+      _memory[key] = cached;
       return cached;
     }
     try {

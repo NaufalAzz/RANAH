@@ -49,7 +49,7 @@ void main() {
         find.byKey(const ValueKey('device-location-marker')),
         findsOneWidget,
       );
-      expect(find.byType(SiagaMapCard), findsOneWidget);
+      expect(find.text('Status KRB & Siaga Erupsi'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('calculate-selected-route')),
         findsNothing,
@@ -92,20 +92,14 @@ void main() {
     expect(repository.calls, 1);
     expect(find.text('Paparan erupsi belum dapat ditentukan'), findsOneWidget);
     expect(find.textContaining('HTTP 503 private detail'), findsNothing);
-    expect(
-      tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).assessment!.kind,
-      EruptionAssessmentKind.unknown,
-    );
+    expect(find.text('KRB BELUM TERKONFIRMASI'), findsOneWidget);
     await _tapRefreshLocation(tester);
     expect(repository.calls, 2);
     expect(
       find.text('Lokasi Anda berada di luar zona bahaya gunung pada peta ini'),
       findsOneWidget,
     );
-    expect(
-      tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).loading,
-      isFalse,
-    );
+    expect(find.text('Memeriksa KRB.'), findsNothing);
     await _openLocationDetails(tester);
     expect(find.textContaining('-0.910000, 100.460000'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -185,9 +179,9 @@ void main() {
         find.textContaining('Arahan resmi untuk uji pratinjau.'),
         findsNothing,
       );
-      expect(find.textContaining('Sumber: MAGMA Indonesia'), findsOneWidget);
-      await tester.ensureVisible(find.text('Lihat panduan'));
-      await tester.tap(find.text('Lihat panduan'));
+      expect(find.textContaining('DI DALAM ZONA KRB'), findsOneWidget);
+      await tester.ensureVisible(find.text('Lihat Panduan'));
+      await tester.tap(find.text('Lihat Panduan'));
       await tester.pumpAndSettle();
       expect(find.text('Siaga di Lokasi Saya'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -309,10 +303,7 @@ void main() {
       expect(find.text('Peta dan Siaga Erupsi'), findsOneWidget);
       expect(find.text('Peta interaktif'), findsOneWidget);
       expect(find.text('Temukan Lokasi Saya'), findsOneWidget);
-      expect(
-        find.textContaining('Tekan tombol untuk melihat gunung terdekat'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Lihat gunung terdekat'), findsOneWidget);
       expect(find.byType(FlutterMap), findsOneWidget);
       expect(find.byType(MarkerLayer), findsOneWidget);
       expect(osmRequests, 0);
@@ -480,10 +471,7 @@ void main() {
       expect(routeLine.points.last, const LatLng(-0.8771866, 100.3833966));
       final markerLayer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
       expect(markerLayer.markers.last.point, const LatLng(-0.87718, 100.38339));
-      expect(
-        find.textContaining('Akurasi perangkat: sekitar Â±12 meter'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Akurasi ±12 meter'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
     skip: true /* QA-MAP-01: legacy UI is not mounted; see docs/qa/MAP_SKIP_AUDIT.md */,
@@ -706,7 +694,7 @@ void main() {
       expect(find.text('Lokasi Anda'), findsOneWidget);
       await _openLocationDetails(tester);
       expect(find.textContaining('-0.914700, 100.466800'), findsOneWidget);
-      expect(find.textContaining('Akurasi perangkat: sekitar'), findsOneWidget);
+      expect(find.textContaining('Akurasi'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('device-location-marker')),
         findsOneWidget,
@@ -778,7 +766,7 @@ void main() {
     expect(map.options.initialCenter, const LatLng(-1.2345678, 101.8765432));
     await _openLocationDetails(tester);
     expect(find.textContaining('-1.234568, 101.876543'), findsOneWidget);
-    expect(find.textContaining('Akurasi perangkat: sekitar'), findsOneWidget);
+    expect(find.textContaining('Akurasi'), findsOneWidget);
     expect(find.text('Sumatera Barat'), findsOneWidget);
     expect(requests, 2);
     expect(tester.takeException(), isNull);
@@ -840,7 +828,7 @@ void main() {
 
     expect(find.text('Kota Padang'), findsOneWidget);
     await _openLocationDetails(tester);
-    expect(find.text('Provinsi: Sumatera Barat'), findsOneWidget);
+    expect(find.text('Kota Padang, Sumatera Barat'), findsOneWidget);
     expect(find.textContaining('Tidak tersedia pada data peta'), findsNothing);
     expect(find.text('Mengambil perkiraan alamat...'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -901,10 +889,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Mengambil perkiraan alamat...'), findsNothing);
-    expect(
-      find.textContaining('Wilayah belum dapat dimuat.'),
-      findsNWidgets(2),
-    );
+    expect(find.text('Alamat belum tersedia'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, skip: false);
 
@@ -923,18 +908,12 @@ void main() {
 
     await _tapLocationButton(tester, settle: false);
     expect(repository.calls, 1);
-    expect(
-      tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).loading,
-      isTrue,
-    );
+    expect(find.text('Memeriksa KRB.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 41));
     await tester.pump();
 
     expect(find.text('Paparan erupsi belum dapat ditentukan'), findsOneWidget);
-    expect(
-      tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).loading,
-      isFalse,
-    );
+    expect(find.text('Memeriksa KRB.'), findsNothing);
     expect(tester.takeException(), isNull);
   }, skip: false);
 
@@ -1083,7 +1062,7 @@ void main() {
       );
       await _tapLocationButton(tester);
       expect(find.byType(FlutterMap), findsOneWidget, reason: '$size');
-      expect(find.byType(SiagaMapCard), findsOneWidget);
+      expect(find.text('Status KRB & Siaga Erupsi'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: '$size');
       await tester.pumpWidget(const SizedBox.shrink());
     }
@@ -1364,7 +1343,7 @@ void main() {
       expect(locationRequests, 2);
       await _openLocationDetails(tester);
       expect(find.textContaining('-0.914700, 100.466800'), findsOneWidget);
-      expect(find.textContaining('Akurasi perangkat: sekitar'), findsOneWidget);
+      expect(find.textContaining('Akurasi'), findsOneWidget);
       expect(cameraAfter.center, cameraBefore.center);
       expect(cameraAfter.zoom, cameraBefore.zoom);
       expect(tester.takeException(), isNull);
@@ -1522,14 +1501,7 @@ void main() {
     expect(find.textContaining('-1.200000, 101.200000'), findsOneWidget);
     expect(find.text('Hasil untuk koordinat lama.'), findsNothing);
     expect(find.text('Data untuk koordinat lama.'), findsNothing);
-    expect(
-      tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).loading,
-      isTrue,
-    );
-    expect(
-      tester.widget<SiagaMapCard>(find.byType(SiagaMapCard)).assessment,
-      isNull,
-    );
+    expect(find.text('Memeriksa KRB.'), findsOneWidget);
     secondResult.complete(
       const HazardAnalysisResult(
         analyzedAt: null,
@@ -1553,7 +1525,7 @@ void main() {
   }, skip: false);
 
   testWidgets(
-    'simulation point analyzes KRB exposure without device location',
+    'manual point resolves address and KRB without GPS or automatic routing',
     (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1;
@@ -1561,6 +1533,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await _pumpMap(
         tester,
+        areaLookup: (_) async =>
+            const BrowserAdministrativeArea(province: 'Sumatera Barat'),
         hazardAnalysisRepository: _FakeHazardAnalysisRepository(
           () async => const HazardAnalysisResult(
             analyzedAt: null,
@@ -1601,178 +1575,36 @@ void main() {
         ),
       );
       final simulate = find.byKey(const ValueKey('simulate-point'));
-      expect(find.textContaining('bukan lokasi perangkat'), findsOneWidget);
+      expect(find.text('Tampilkan Jalur Evakuasi'), findsNothing);
       await tester.ensureVisible(simulate);
       await tester.tap(simulate);
       await tester.pumpAndSettle();
-      expect(find.text('Lokasi manual'), findsOneWidget);
-      expect(find.textContaining('bukan lokasi perangkat'), findsWidgets);
+      expect(find.text('Batal'), findsOneWidget);
       tester.widget<FlutterMap>(find.byType(FlutterMap)).options.onTap!(
         const TapPosition(Offset.zero, Offset.zero),
         const LatLng(-0.45, 100.5),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('simulation-point-marker')),
-        findsOneWidget,
-      );
-      expect(find.text('Titik -0.4500, 100.5000'), findsOneWidget);
-      final analyze = find.byKey(const ValueKey('analyze-simulation-point'));
-      await tester.ensureVisible(analyze);
-      await tester.tap(analyze);
-      await tester.pumpAndSettle();
-      expect(find.byType(SiagaMapCard), findsOneWidget);
+      expect(find.text('Batal'), findsNothing);
+      expect(find.text('LOKASI MANUAL'), findsOneWidget);
+      expect(find.textContaining('Titik pilihan manual'), findsOneWidget);
+      expect(find.textContaining('Akurasi'), findsNothing);
+      expect(find.text('Gunung Terdekat · Sumatera Barat'), findsOneWidget);
       expect(
         find.text('Lokasi yang dipilih masuk KRB II Gunung Marapi'),
         findsOneWidget,
       );
-      expect(find.textContaining('1,1 km'), findsOneWidget);
-      expect(
-        find.textContaining('Jalur dari lokasi ini belum terverifikasi'),
-        findsOneWidget,
-      );
-      final change = find.byKey(const ValueKey('change-simulation-point'));
-      await tester.ensureVisible(change);
-      await tester.tap(change);
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('simulation-point-marker')),
-        findsNothing,
-      );
-      expect(find.textContaining('bukan lokasi perangkat'), findsWidgets);
+      expect(find.text('Tampilkan Jalur Evakuasi'), findsOneWidget);
+      expect(find.byType(EvacuationPanel), findsNothing);
       await tester.ensureVisible(simulate);
       await tester.tap(simulate);
       await tester.pumpAndSettle();
-      expect(find.text('Lokasi manual'), findsNothing);
-      expect(find.text('Atur Lokasi Manual'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Batal'));
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(find.text('LOKASI MANUAL'), findsOneWidget);
     },
   );
-
-  testWidgets('simulation failure keeps the point and can retry', (
-    tester,
-  ) async {
-    late final _FakeHazardAnalysisRepository repository;
-    repository = _FakeHazardAnalysisRepository(() async {
-      if (repository.calls == 1) {
-        throw const RanahApiException('HTTP 503 private detail');
-      }
-      return const HazardAnalysisResult(
-        analyzedAt: null,
-        volcano: VolcanoHazardResult(
-          status: 'no_data',
-          explanation: '',
-          method: '',
-          source: '',
-          sourceUrl: '',
-          limitations: '',
-          features: [],
-        ),
-      );
-    });
-    await _pumpMap(tester, hazardAnalysisRepository: repository);
-    final simulate = find.byKey(const ValueKey('simulate-point'));
-    await tester.ensureVisible(simulate);
-    await tester.tap(simulate);
-    await tester.pumpAndSettle();
-    tester.widget<FlutterMap>(find.byType(FlutterMap)).options.onTap!(
-      const TapPosition(Offset.zero, Offset.zero),
-      const LatLng(-0.45, 100.5),
-    );
-    await tester.pumpAndSettle();
-    final analyze = find.byKey(const ValueKey('analyze-simulation-point'));
-    await tester.ensureVisible(analyze);
-    await tester.tap(analyze);
-    await tester.pumpAndSettle();
-    expect(repository.calls, 1);
-    expect(
-      find.text('Analisis lokasi manual belum dapat dimuat. Coba lagi.'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('HTTP 503'), findsNothing);
-    expect(find.text('Titik -0.4500, 100.5000'), findsOneWidget);
-    await tester.tap(analyze);
-    await tester.pumpAndSettle();
-    expect(repository.calls, 2);
-    expect(
-      find.text(
-        'Lokasi yang dipilih berada di luar zona bahaya gunung pada peta ini',
-      ),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('simulation mode never asks for the device location', (
-    tester,
-  ) async {
-    var locationCalls = 0;
-    await _pumpMap(
-      tester,
-      locationReader: () async {
-        locationCalls++;
-        return const BrowserLocation(
-          latitude: -0.91,
-          longitude: 100.46,
-          accuracyMeters: 15,
-        );
-      },
-    );
-    final simulate = find.byKey(const ValueKey('simulate-point'));
-    await tester.ensureVisible(simulate);
-    await tester.tap(simulate);
-    await tester.pumpAndSettle();
-    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
-    expect(map.options.initialZoom, 10);
-    expect(map.options.onTap, isNotNull);
-    expect(find.byKey(const ValueKey('device-location-marker')), findsNothing);
-    expect(locationCalls, 0);
-  });
-
-  testWidgets('late simulation result after ending the mode is discarded', (
-    tester,
-  ) async {
-    final pending = Completer<HazardAnalysisResult>();
-    await _pumpMap(
-      tester,
-      hazardAnalysisRepository: _FakeHazardAnalysisRepository(
-        () => pending.future,
-      ),
-    );
-    final simulate = find.byKey(const ValueKey('simulate-point'));
-    await tester.ensureVisible(simulate);
-    await tester.tap(simulate);
-    await tester.pumpAndSettle();
-    tester.widget<FlutterMap>(find.byType(FlutterMap)).options.onTap!(
-      const TapPosition(Offset.zero, Offset.zero),
-      const LatLng(-0.45, 100.5),
-    );
-    await tester.pumpAndSettle();
-    final analyze = find.byKey(const ValueKey('analyze-simulation-point'));
-    await tester.ensureVisible(analyze);
-    await tester.tap(analyze);
-    await tester.pump();
-    await tester.ensureVisible(simulate);
-    await tester.tap(simulate);
-    await tester.pumpAndSettle();
-    pending.complete(
-      const HazardAnalysisResult(
-        analyzedAt: null,
-        volcano: VolcanoHazardResult(
-          status: 'hasil_tersedia',
-          explanation: '',
-          method: '',
-          source: '',
-          sourceUrl: '',
-          limitations: '',
-          features: [],
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Lokasi manual'), findsNothing);
-    expect(find.byKey(const ValueKey('simulation-point-marker')), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
 }
 
 Future<void> _tapLocationButton(
@@ -1875,7 +1707,7 @@ Map<String, dynamic> _routePayload() => {
     'jarak_km': 0.12,
     'durasi_detik': 2585.046,
     'sumber_jaringan': 'OpenStreetMap melalui Valhalla demo',
-    'atribusi': 'Â© OpenStreetMap contributors',
+    'atribusi': '© OpenStreetMap contributors',
     'url_atribusi': 'https://www.openstreetmap.org/copyright',
     'metode': 'Valhalla costing pedestrian',
     'peringatan': routeSimulationDisclaimer,

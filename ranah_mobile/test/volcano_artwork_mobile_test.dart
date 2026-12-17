@@ -20,7 +20,7 @@ class _Repository implements GunungDataRepository {
         'id': 1,
         'nama': 'Dempo',
         'provinsi': 'Sumatera Barat',
-        'status_aktivitas': 'Level II (Waspada)',
+        'status_aktivitas': 'Level IV (Awas)',
       },
     ],
     lastCheckedAt: null,
@@ -92,13 +92,13 @@ void main() {
       );
       expect(find.text('Dempo'), findsNothing);
 
-      final awas = find.widgetWithText(ChoiceChip, 'Level IV Awas');
+      final awas = find.widgetWithText(ChoiceChip, 'Awas · 1');
       await tester.scrollUntilVisible(awas, -160, scrollable: list);
       await tester.tap(awas);
       await tester.pumpAndSettle();
       expect(find.text('Bromo'), findsNothing);
 
-      final waspada = find.widgetWithText(ChoiceChip, 'Level II Waspada');
+      final waspada = find.widgetWithText(ChoiceChip, 'Waspada · 1');
       await tester.scrollUntilVisible(waspada, -160, scrollable: list);
       await tester.tap(waspada);
       await tester.pumpAndSettle();

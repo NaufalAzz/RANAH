@@ -40,6 +40,15 @@ return [
         'foot_walking_url' => 'https://api.openrouteservice.org/v2/directions/foot-walking/geojson',
     ],
 
+    'ai_evacuation' => [
+        'enabled' => env('AI_EVACUATION_ENABLED', true),
+        'endpoint' => env('AI_EVACUATION_ENDPOINT'),
+        'model' => env('AI_EVACUATION_MODEL'),
+        'api_key' => env('AI_EVACUATION_API_KEY'),
+        'timeout' => (int) env('AI_EVACUATION_TIMEOUT', 25),
+        'max_tokens' => (int) env('AI_EVACUATION_MAX_TOKENS', 450),
+    ],
+
     'routing' => [
         'provider' => env('ROUTING_PROVIDER', 'ors'),
         'valhalla_base_url' => env('VALHALLA_BASE_URL', 'https://valhalla1.openstreetmap.de'),

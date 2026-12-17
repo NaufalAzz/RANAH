@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:ranah_accessibility/ranah_accessibility.dart'
+    show normalizeVolcanoName;
 
 import 'gunung_data.dart';
 
@@ -50,7 +52,8 @@ class VerifiedKrbFeature {
 
   bool matches(GunungRecord gunung) =>
       databaseVolcanoId == gunung.id &&
-      _normalizeName(databaseVolcanoName) == _normalizeName(gunung.nama);
+      normalizeVolcanoName(databaseVolcanoName) ==
+          normalizeVolcanoName(gunung.nama);
 }
 
 class VerifiedKrbDataset {
@@ -258,9 +261,3 @@ String? _optionalText(dynamic value) {
   final text = value?.toString().trim();
   return text == null || text.isEmpty ? null : text;
 }
-
-String _normalizeName(String value) => value
-    .trim()
-    .toLowerCase()
-    .replaceFirst(RegExp(r'^(gunung|gn)\.?\s*'), '')
-    .replaceAll(RegExp(r'[^a-z0-9]'), '');

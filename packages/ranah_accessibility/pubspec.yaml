@@ -29,6 +29,7 @@ flutter:
     - assets/indonesia-coastline.webp
     - assets/geojson/ranah_krb_big_terverifikasi.geojson
     - assets/geojson/marapi_driving.json
+    - assets/geojson/marapi_alternatives.json
     - assets/volcano-atlas.webp
     - assets/volcano-atlas-1.webp
     - assets/volcano-atlas-2.webp
